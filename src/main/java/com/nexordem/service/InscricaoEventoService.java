@@ -419,7 +419,7 @@ public class InscricaoEventoService {
         return repository.findAll(especificacao(eventoId, f), pageable).map(this::toResumo);
     }
 
-    Specification<InscricaoEvento> especificacao(Long eventoId, Filtro f) {
+    public Specification<InscricaoEvento> especificacao(Long eventoId, Filtro f) {
         Specification<InscricaoEvento> spec = (root, q, cb) -> cb.equal(root.get("evento").get("id"), eventoId);
         if (f.status() != null) {
             spec = spec.and((root, q, cb) -> cb.equal(root.get("status"), f.status()));

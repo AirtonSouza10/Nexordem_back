@@ -29,6 +29,7 @@ public class SessaoEventoService {
     private final EventoService eventoService;
     private final EventoAcessoService acesso;
     private final AuditoriaService auditoria;
+    private final com.nexordem.repository.PresencaRepository presencas;
 
     @Transactional(readOnly = true)
     public List<SessaoEventoDTO> listar(Long eventoId) {
@@ -68,6 +69,10 @@ public class SessaoEventoService {
     public void excluir(Long eventoId, Long id) {
         Evento evento = editavel(eventoId);
         SessaoEvento s = carregar(eventoId, id);
+        if (presencas.existsBySessaoId(id)) {
+            throw new NegocioException("SESSAO_COM_PRESENCAS",
+                    "Esta sessão já tem presenças registradas. Remova as presenças antes de excluí-la.");
+        }
         SessaoEventoDTO antes = toDTO(s);
         repository.delete(s);
         repository.flush();
