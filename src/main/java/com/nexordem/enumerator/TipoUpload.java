@@ -1,0 +1,26 @@
+package com.nexordem.enumerator;
+
+import java.util.Set;
+
+/** Tipos de arquivo aceitos em cada upload. Limites: imagens ate 5 MB, PDF ate 10 MB. */
+public enum TipoUpload {
+    IMAGEM(Set.of("image/png", "image/jpeg", "image/webp")),
+    PDF(Set.of("application/pdf")),
+    IMAGEM_OU_PDF(Set.of("image/png", "image/jpeg", "image/webp", "application/pdf"));
+
+    private static final long MB = 1024L * 1024;
+
+    private final Set<String> tipos;
+
+    TipoUpload(Set<String> tipos) {
+        this.tipos = tipos;
+    }
+
+    public boolean aceita(String contentType) {
+        return tipos.contains(contentType);
+    }
+
+    public static long tamanhoMaximo(String contentType) {
+        return "application/pdf".equals(contentType) ? 10 * MB : 5 * MB;
+    }
+}

@@ -13,6 +13,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import lombok.extern.slf4j.Slf4j;
@@ -62,6 +65,17 @@ public class ApiExceptionHandler {
         log.warn("Violação de integridade: {}", ex.getMostSpecificCause().getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(ErroResponse.of("CONFLITO", "O registro conflita com dados já existentes."));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErroResponse> uploadGrande(MaxUploadSizeExceededException ex) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body(ErroResponse.of("ARQUIVO_GRANDE", "O arquivo passa do tamanho permitido."));
+    }
+
+    @ExceptionHandler({ MissingServletRequestPartException.class, MissingServletRequestParameterException.class })
+    public ResponseEntity<ErroResponse> parteAusente(Exception ex) {
+        return ResponseEntity.badRequest().body(ErroResponse.of("REQUISICAO_INVALIDA", "Requisição incompleta."));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

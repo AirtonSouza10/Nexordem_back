@@ -1,0 +1,5 @@
+package com.nexordem.enumerator;
+
+public enum FuncaoEquipe {
+    ORGANIZADOR, COORDENADOR, PALESTRANTE, MEDIADOR, DEBATEDOR, MESTRE_CERIMONIAS, APOIO, CHECKIN, OUTRO
+}

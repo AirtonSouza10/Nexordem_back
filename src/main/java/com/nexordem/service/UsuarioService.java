@@ -150,6 +150,9 @@ public class UsuarioService {
         if (perfil == Perfil.SUPER_ADMIN) {
             return new HashSet<>(); // administrador enxerga todas as unidades
         }
+        if (perfil == Perfil.EQUIPE_EVENTO) {
+            return new HashSet<>(); // so acessa os eventos em que esta na equipe
+        }
         if (ids == null || ids.isEmpty()) {
             throw new NegocioException("UNIDADE_OBRIGATORIA", "Vincule o gestor a pelo menos uma unidade.");
         }

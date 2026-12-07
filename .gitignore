@@ -35,3 +35,6 @@ build/
 ### Segredos locais ###
 .env
 logs/
+
+### Arquivos enviados (storage local) ###
+arquivos/
