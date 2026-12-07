@@ -1,0 +1,30 @@
+package com.nexordem.repository;
+
+import java.util.Collection;
+import java.util.List;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import com.nexordem.entidade.ModeloEmail;
+import com.nexordem.enumerator.FinalidadeEmail;
+
+public interface ModeloEmailRepository extends JpaRepository<ModeloEmail, Long> {
+
+    @Query("""
+            select m from ModeloEmail m left join fetch m.unidade
+            where m.unidade is null or m.unidade.id in :unidades
+            order by m.finalidade, m.nome""")
+    List<ModeloEmail> listarVisiveis(@Param("unidades") Collection<Long> unidades);
+
+    @Query("select m from ModeloEmail m left join fetch m.unidade order by m.finalidade, m.nome")
+    List<ModeloEmail> listarTodos();
+
+    /** Modelos ativos da finalidade para a unidade: os da unidade vem antes dos do sistema todo. */
+    @Query("""
+            select m from ModeloEmail m
+            where m.ativo = true and m.finalidade = :finalidade and (m.unidade is null or m.unidade.id = :unidadeId)
+            order by case when m.unidade is null then 1 else 0 end, m.atualizadoEm desc""")
+    List<ModeloEmail> ativosPara(@Param("finalidade") FinalidadeEmail finalidade, @Param("unidadeId") Long unidadeId);
+}

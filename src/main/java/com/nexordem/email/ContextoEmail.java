@@ -1,0 +1,184 @@
+package com.nexordem.email;
+
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.util.HtmlUtils;
+
+import com.nexordem.entidade.Evento;
+import com.nexordem.entidade.InscricaoEvento;
+import com.nexordem.entidade.Pessoa;
+import com.nexordem.enumerator.ModalidadeEvento;
+import com.nexordem.enumerator.StatusInscricao;
+import com.nexordem.repository.InscricaoEventoRepository;
+import com.nexordem.service.QrCodeService;
+import com.nexordem.utils.CpfUtils;
+
+import lombok.RequiredArgsConstructor;
+
+/** Monta os valores das variaveis dos e-mails a partir de uma inscricao (ou dados ficticios para a previa). */
+@Component
+@RequiredArgsConstructor
+public class ContextoEmail {
+
+    public static final Locale PT_BR = Locale.of("pt", "BR");
+    private static final DateTimeFormatter EXTENSO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", PT_BR);
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm", PT_BR);
+    /** Imagem embutida na mensagem (Content-ID). */
+    public static final String CID_QRCODE = "qrcode";
+
+    public record Contexto(Map<String, String> valores, Map<String, String> brutos, String unidade) {
+    }
+
+    private final QrCodeService qrCode;
+    private final InscricaoEventoRepository inscricoes;
+
+    @Value("${api.front.url:http://localhost:4200}")
+    private String frontUrl;
+
+    /**
+     * @param paraEnvio true: QR code como imagem embutida (cid); false (previa na tela): imagem em base64.
+     */
+    public Contexto daInscricao(InscricaoEvento i, boolean paraEnvio) {
+        Evento e = i.getEvento();
+        Pessoa p = i.getPessoa();
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put("participante.nome", p.getNomeCompleto());
+        v.put("participante.primeiroNome", primeiroNome(p.getNomeCompleto()));
+        v.put("participante.cpf", p.getCpf() == null ? "" : CpfUtils.mascarar(p.getCpf()));
+        v.put("participante.oab", p.getOabNumero() == null ? "" : p.getOabNumero() + "/" + p.getOabUf());
+        v.put("participante.email", p.getEmail());
+        evento(v, e);
+        v.put("inscricao.codigo", i.getCodigo());
+        v.put("inscricao.situacao", situacao(i.getStatus()));
+        v.put("inscricao.categoria", i.getCategoria().getNome());
+        v.put("inscricao.valor", valor(i));
+        v.put("inscricao.motivo", i.getMotivoCancelamento() == null ? "" : i.getMotivoCancelamento());
+        v.put("inscricao.linkConsulta", frontUrl + "/minha-inscricao?codigo=" + i.getCodigo());
+        Map<String, String> brutos = new LinkedHashMap<>();
+        brutos.put("inscricao.qrcode", qrcode(i.getCodigo(), paraEnvio));
+        brutos.put("inscricao.orientacao", orientacao(i));
+        return new Contexto(v, brutos, e.getUnidade().getNome());
+    }
+
+    /** Dados de exemplo das variaveis, para pre-visualizar um modelo sem inscricao real. */
+    public Contexto ficticio() {
+        Map<String, String> v = new LinkedHashMap<>();
+        for (TemplateEmail.Variavel x : TemplateEmail.VARIAVEIS) {
+            v.put(x.nome(), x.exemplo());
+        }
+        Map<String, String> brutos = new LinkedHashMap<>();
+        brutos.put("inscricao.qrcode", qrcode("EVT-7K3P9Q", false));
+        brutos.put("inscricao.orientacao", "<p>Sua inscrição está confirmada. Guarde o QR code para a entrada.</p>");
+        return new Contexto(v, brutos, "Subseção de Ceilândia");
+    }
+
+    private void evento(Map<String, String> v, Evento e) {
+        v.put("evento.titulo", e.getTitulo());
+        v.put("evento.dataInicio", e.getDataInicio().format(EXTENSO));
+        v.put("evento.horaInicio", e.getDataInicio().format(HORA));
+        v.put("evento.dataFim", e.getDataFim().format(EXTENSO));
+        v.put("evento.horaFim", e.getDataFim().format(HORA));
+        String local = e.getLocal();
+        if ((local == null || local.isBlank()) && e.getModalidade() == ModalidadeEvento.ONLINE) {
+            local = "Online";
+        }
+        v.put("evento.local", local == null ? "" : local);
+        v.put("evento.endereco", e.getEndereco() == null ? "" : e.getEndereco());
+        v.put("evento.linkTransmissao", e.getLinkTransmissao() == null ? "" : e.getLinkTransmissao());
+        v.put("evento.cargaHoraria", cargaHoraria(e.getCargaHorariaTotal()));
+        v.put("evento.link", frontUrl + "/agenda/" + e.getSlug());
+        v.put("evento.instrucoesPagamento", e.getInstrucoesPagamento() == null ? "" : e.getInstrucoesPagamento());
+        v.put("unidade.nome", e.getUnidade().getNome());
+        v.put("comissao.nome", e.getComissao() == null ? "" : e.getComissao().getNome());
+    }
+
+    /** Proximo passo do participante, em HTML (os textos de fora sao escapados). */
+    private String orientacao(InscricaoEvento i) {
+        return switch (i.getStatus()) {
+            case PENDENTE_PAGAMENTO -> {
+                String instrucoes = i.getEvento().getInstrucoesPagamento();
+                StringBuilder sb = new StringBuilder("<p><strong>Valor a pagar:</strong> ")
+                        .append(HtmlUtils.htmlEscape(valor(i))).append("</p>");
+                if (instrucoes != null && !instrucoes.isBlank()) {
+                    sb.append("<p><strong>Como pagar:</strong><br>")
+                            .append(HtmlUtils.htmlEscape(instrucoes).replace("\n", "<br>")).append("</p>");
+                }
+                yield sb.append("<p>Depois de pagar, envie o comprovante em \"Minha inscrição\". A equipe confere e")
+                        .append(" confirma a sua vaga.</p>").toString();
+            }
+            case PENDENTE_APROVACAO -> "<p>A equipe vai conferir o comprovante da sua categoria. Se ainda não"
+                    + " enviou, envie em \"Minha inscrição\".</p>";
+            case LISTA_ESPERA -> "<p>As vagas estão ocupadas e você está na lista de espera (posição "
+                    + posicaoNaLista(i) + "). Avisaremos por e-mail se uma vaga abrir.</p>";
+            case CONFIRMADA -> "<p>Sua inscrição está confirmada. Guarde o QR code para a entrada.</p>";
+            case CANCELADA, RECUSADA -> "";
+        };
+    }
+
+    private int posicaoNaLista(InscricaoEvento i) {
+        return (int) inscricoes.listarPorStatus(i.getEvento().getId(), Set.of(StatusInscricao.LISTA_ESPERA)).stream()
+                .filter(o -> o.getDataInscricao().isBefore(i.getDataInscricao())
+                        || (o.getDataInscricao().isEqual(i.getDataInscricao()) && o.getId() < i.getId()))
+                .count() + 1;
+    }
+
+    private String qrcode(String codigo, boolean paraEnvio) {
+        String src = paraEnvio ? "cid:" + CID_QRCODE
+                : "data:image/png;base64," + Base64.getEncoder().encodeToString(qrCode.png(codigo, 220));
+        return "<img src=\"" + src + "\" width=\"180\" height=\"180\" alt=\"QR code da inscrição "
+                + HtmlUtils.htmlEscape(codigo) + "\">";
+    }
+
+    public static String situacao(StatusInscricao s) {
+        return switch (s) {
+            case PENDENTE_PAGAMENTO -> "Aguardando pagamento";
+            case PENDENTE_APROVACAO -> "Aguardando conferência do comprovante";
+            case CONFIRMADA -> "Confirmada";
+            case LISTA_ESPERA -> "Lista de espera";
+            case CANCELADA -> "Cancelada";
+            case RECUSADA -> "Recusada";
+        };
+    }
+
+    private static String valor(InscricaoEvento i) {
+        if (i.isIsento()) {
+            return "Isento";
+        }
+        BigDecimal v = i.getValorFinal();
+        return v == null || v.signum() == 0 ? "Gratuito" : NumberFormat.getCurrencyInstance(PT_BR).format(v);
+    }
+
+    static String primeiroNome(String nome) {
+        if (nome == null || nome.isBlank()) {
+            return "";
+        }
+        return nome.trim().split("\\s+")[0];
+    }
+
+    /** 480 -> "8 horas"; 90 -> "1 hora e 30 minutos". */
+    public static String cargaHoraria(int minutos) {
+        int h = minutos / 60;
+        int m = minutos % 60;
+        String horas = h == 1 ? "1 hora" : h + " horas";
+        if (m == 0) {
+            return h == 0 ? "" : horas;
+        }
+        String min = m + (m == 1 ? " minuto" : " minutos");
+        return h == 0 ? min : horas + " e " + min;
+    }
+
+    /** Usado em testes e na previa: data por extenso. */
+    public static String extenso(LocalDateTime d) {
+        return d.format(EXTENSO);
+    }
+}

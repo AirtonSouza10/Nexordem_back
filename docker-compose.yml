@@ -1,4 +1,4 @@
-# PostgreSQL para desenvolvimento local do Nexordem.
+# PostgreSQL e Mailpit para desenvolvimento local do Nexordem.
 # Uso: docker compose up -d   (le as variaveis do arquivo .env)
 services:
   postgres:
@@ -12,6 +12,15 @@ services:
       - "5434:5432"
     volumes:
       - nexordem-pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  # Caixa de e-mail falsa para desenvolvimento: SMTP na 1025, mensagens em http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: nexordem-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
     restart: unless-stopped
 
 volumes:

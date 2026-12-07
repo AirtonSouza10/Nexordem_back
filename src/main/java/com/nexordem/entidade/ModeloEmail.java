@@ -1,0 +1,48 @@
+package com.nexordem.entidade;
+
+import com.nexordem.enumerator.FinalidadeEmail;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+/** Modelo de e-mail com variaveis {{...}}. Sem unidade = vale para o sistema todo. */
+@Entity
+@Table(name = "modelo_email")
+@Getter
+@Setter
+@NoArgsConstructor
+public class ModeloEmail extends EntidadeBase {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "unidade_id")
+    private Unidade unidade;
+
+    @Column(nullable = false, length = 120)
+    private String nome;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private FinalidadeEmail finalidade;
+
+    @Column(nullable = false, length = 200)
+    private String assunto;
+
+    @Column(name = "corpo_html", nullable = false, columnDefinition = "text")
+    private String corpoHtml;
+
+    @Column(nullable = false)
+    private boolean ativo = true;
+
+    /** Modelo que veio com o sistema (nao pode ser excluido, so editado). */
+    @Column(nullable = false)
+    private boolean padrao;
+}

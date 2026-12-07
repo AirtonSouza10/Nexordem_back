@@ -1,0 +1,79 @@
+package com.nexordem.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.nexordem.dto.ModeloEmailDTO;
+import com.nexordem.dto.ModeloEmailRequestDTO;
+import com.nexordem.dto.PreviaEmailDTO;
+import com.nexordem.dto.PreviaEmailRequestDTO;
+import com.nexordem.dto.VariavelEmailDTO;
+import com.nexordem.service.ModeloEmailService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping(RequestMappingConstants.MODELOS_EMAIL)
+@Tag(name = "Modelos de e-mail")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','GESTOR')")
+@RequiredArgsConstructor
+public class ModeloEmailController {
+
+    private final ModeloEmailService service;
+
+    @Operation(summary = "Modelos visíveis ao usuário (do sistema e das unidades dele)")
+    @GetMapping
+    public List<ModeloEmailDTO> listar() {
+        return service.listar();
+    }
+
+    @Operation(summary = "Variáveis que podem ser usadas no assunto e no texto")
+    @GetMapping("/variaveis")
+    public List<VariavelEmailDTO> variaveis() {
+        return service.variaveis();
+    }
+
+    @Operation(summary = "Pré-visualiza um modelo com uma inscrição real (código) ou com dados de exemplo")
+    @PostMapping("/pre-visualizar")
+    public PreviaEmailDTO previsualizar(@RequestBody @Valid PreviaEmailRequestDTO dto) {
+        return service.previsualizar(dto);
+    }
+
+    @GetMapping("/{id}")
+    public ModeloEmailDTO buscar(@PathVariable Long id) {
+        return service.buscar(id);
+    }
+
+    @Operation(summary = "Cria modelo (sem unidade = sistema todo, só SUPER_ADMIN)")
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ModeloEmailDTO criar(@RequestBody @Valid ModeloEmailRequestDTO dto) {
+        return service.criar(dto);
+    }
+
+    @PutMapping("/{id}")
+    public ModeloEmailDTO atualizar(@PathVariable Long id, @RequestBody @Valid ModeloEmailRequestDTO dto) {
+        return service.atualizar(id, dto);
+    }
+
+    @Operation(summary = "Exclui modelo (os do sistema só podem ser desativados)")
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id) {
+        service.excluir(id);
+    }
+}

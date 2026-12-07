@@ -24,4 +24,11 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from Evento e where e.id = :id")
     Optional<Evento> travar(@Param("id") Long id);
+
+    /** Eventos nas situacoes dadas que comecam entre as datas (lembretes). */
+    @Query("""
+            select e from Evento e join fetch e.unidade
+            where e.status in :status and e.dataInicio > :de and e.dataInicio <= :ate""")
+    java.util.List<Evento> comecandoEntre(@Param("status") java.util.Collection<com.nexordem.enumerator.StatusEvento> status,
+            @Param("de") java.time.LocalDateTime de, @Param("ate") java.time.LocalDateTime ate);
 }
