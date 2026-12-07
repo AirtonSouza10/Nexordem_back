@@ -1,0 +1,18 @@
+# PostgreSQL para desenvolvimento local do Nexordem.
+# Uso: docker compose up -d   (le as variaveis do arquivo .env)
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: nexordem-postgres
+    environment:
+      POSTGRES_DB: nexordem
+      POSTGRES_USER: ${DB_USERNAME:-nexordem}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
+    ports:
+      - "5434:5432"
+    volumes:
+      - nexordem-pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  nexordem-pgdata:

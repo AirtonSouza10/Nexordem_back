@@ -1,0 +1,52 @@
+package com.nexordem.entidade;
+
+import com.nexordem.enumerator.TipoPessoa;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Table;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Entity
+@Table(name = "pessoa")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Pessoa extends EntidadeBase {
+
+    @Column(name = "nome_completo", nullable = false, length = 200)
+    private String nomeCompleto;
+
+    /** Somente digitos. */
+    @Column(nullable = false, length = 11, unique = true, columnDefinition = "bpchar(11)")
+    private String cpf;
+
+    @Column(name = "oab_numero", length = 20)
+    private String oabNumero;
+
+    @Column(name = "oab_uf", nullable = false, length = 2, columnDefinition = "bpchar(2)")
+    private String oabUf = "DF";
+
+    @Column(length = 150)
+    private String email;
+
+    @Column(length = 20)
+    private String telefone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TipoPessoa tipo;
+
+    @Column(name = "licenciado_oab", nullable = false)
+    private boolean licenciadoOab = false;
+
+    @Column(name = "instituicao_ensino", length = 200)
+    private String instituicaoEnsino;
+
+    @Column(nullable = false)
+    private boolean ativo = true;
+}
