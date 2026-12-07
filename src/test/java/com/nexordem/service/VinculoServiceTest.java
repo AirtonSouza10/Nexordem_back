@@ -21,7 +21,7 @@ import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.VinculoComissao;
 import com.nexordem.enumerator.Cargo;
 import com.nexordem.enumerator.StatusVinculo;
-import com.nexordem.enumerator.TipoPessoa;
+import com.nexordem.entidade.TipoPessoa;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.mapper.PessoaMapper;
 import com.nexordem.repository.UsuarioRepository;
@@ -56,7 +56,7 @@ class VinculoServiceTest {
         comissao.setAtivo(true);
         advogado = new Pessoa();
         advogado.setId(10L);
-        advogado.setTipo(TipoPessoa.ADVOGADO);
+        advogado.setTipo(TipoPessoa.novo("ADVOGADO", "Advogado(a)", Cargo.MEMBRO, true));
         advogado.setOabNumero("12345");
         advogado.setAtivo(true);
     }
@@ -91,7 +91,7 @@ class VinculoServiceTest {
     void estudanteNaoPodeSerMembro() {
         Pessoa estudante = new Pessoa();
         estudante.setId(11L);
-        estudante.setTipo(TipoPessoa.ESTUDANTE);
+        estudante.setTipo(TipoPessoa.novo("ESTUDANTE", "Estudante", Cargo.ESTUDANTE, false));
         estudante.setAtivo(true);
         when(comissaoService.carregarComAcesso(1L)).thenReturn(comissao);
         when(pessoaService.carregar(11L)).thenReturn(estudante);

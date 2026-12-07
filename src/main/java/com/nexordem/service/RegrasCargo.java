@@ -1,17 +1,16 @@
 package com.nexordem.service;
 
+import java.util.stream.Collectors;
+
 import com.nexordem.entidade.Pessoa;
+import com.nexordem.entidade.TipoPessoa;
 import com.nexordem.enumerator.Cargo;
-import com.nexordem.enumerator.TipoPessoa;
 import com.nexordem.exceptions.NegocioException;
 
 /**
- * Regras de compatibilidade entre tipo de pessoa e cargo (secao 3 da especificacao):
- * <ul>
- * <li>Cargos de diretoria e MEMBRO exigem ADVOGADO com OAB informada.</li>
- * <li>ESTUDANTE so pode ter cargo ESTUDANTE.</li>
- * <li>MEMBRO_OUVINTE so pode ter cargo OUVINTE.</li>
- * </ul>
+ * Regras de compatibilidade entre tipo de pessoa e cargo (secao 3 da especificacao), agora vindas do cadastro
+ * de tipos: cada tipo tem um cargo padrao (Membro, Estudante ou Ouvinte) e pode ou nao ocupar a diretoria.
+ * Cargos de diretoria e MEMBRO exigem OAB informada.
  */
 public final class RegrasCargo {
 
@@ -23,27 +22,26 @@ public final class RegrasCargo {
     }
 
     public static void validar(TipoPessoa tipo, String oabNumero, Cargo cargo) {
-        switch (tipo) {
-            case ADVOGADO -> {
-                if (cargo != Cargo.MEMBRO && !cargo.isDiretoria()) {
-                    throw new NegocioException("CARGO_INCOMPATIVEL",
-                            "Advogado só pode ocupar cargo de diretoria ou de membro.");
-                }
-                if (oabNumero == null || oabNumero.isBlank()) {
-                    throw new NegocioException("OAB_OBRIGATORIA",
-                            "Para cargo de diretoria ou de membro, informe a OAB do advogado.");
-                }
-            }
-            case ESTUDANTE -> {
-                if (cargo != Cargo.ESTUDANTE) {
-                    throw new NegocioException("CARGO_INCOMPATIVEL", "Estudante só pode ter o cargo Estudante.");
-                }
-            }
-            case MEMBRO_OUVINTE -> {
-                if (cargo != Cargo.OUVINTE) {
-                    throw new NegocioException("CARGO_INCOMPATIVEL", "Membro ouvinte só pode ter o cargo Ouvinte.");
-                }
-            }
+        if (!tipo.cargosPermitidos().contains(cargo)) {
+            String possiveis = tipo.cargosPermitidos().stream().map(RegrasCargo::nome).collect(Collectors.joining(", "));
+            throw new NegocioException("CARGO_INCOMPATIVEL",
+                    "Para o tipo " + tipo.getNome() + ", os cargos possíveis são: " + possiveis + ".");
         }
+        if ((cargo == Cargo.MEMBRO || cargo.isDiretoria()) && (oabNumero == null || oabNumero.isBlank())) {
+            throw new NegocioException("OAB_OBRIGATORIA",
+                    "Para cargo de diretoria ou de membro, informe a OAB da pessoa.");
+        }
+    }
+
+    private static String nome(Cargo c) {
+        return switch (c) {
+            case PRESIDENTE -> "Presidente";
+            case VICE_PRESIDENTE -> "Vice-Presidente";
+            case SECRETARIO_GERAL -> "Secretário(a)-Geral";
+            case SECRETARIO_ADJUNTO -> "Secretário(a) Adjunto(a)";
+            case MEMBRO -> "Membro";
+            case ESTUDANTE -> "Estudante";
+            case OUVINTE -> "Ouvinte";
+        };
     }
 }

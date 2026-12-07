@@ -20,7 +20,6 @@ import com.nexordem.dto.PessoaResponseDTO;
 import com.nexordem.dto.PessoaResumoDTO;
 import com.nexordem.dto.PessoaVinculoDTO;
 import com.nexordem.dto.StatusRequestDTO;
-import com.nexordem.enumerator.TipoPessoa;
 import com.nexordem.service.PessoaService;
 
 @RestController
@@ -34,7 +33,7 @@ public class PessoaController {
     @Operation(summary = "Busca pessoas por nome, CPF ou OAB (CPF mascarado)")
     @GetMapping
     public Page<PessoaResumoDTO> listar(@RequestParam(required = false) String termo,
-            @RequestParam(required = false) TipoPessoa tipo,
+            @RequestParam(required = false) String tipo,
             @RequestParam(required = false) Boolean ativo,
             @RequestParam(required = false) Long unidadeId,
             @PageableDefault(size = 20, sort = "nomeCompleto", direction = Sort.Direction.ASC) Pageable pageable) {

@@ -1,7 +1,5 @@
 package com.nexordem.dto;
 
-import com.nexordem.enumerator.TipoPessoa;
-
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -15,7 +13,7 @@ public record PessoaRequestDTO(
         @Pattern(regexp = "^([A-Za-z]{2})?$", message = "UF da OAB inválida") String oabUf,
         @Email(message = "E-mail inválido") @Size(max = 150) String email,
         @Size(max = 20, message = "Telefone inválido") String telefone,
-        @NotNull(message = "Informe o tipo") TipoPessoa tipo,
+        @NotBlank(message = "Informe o tipo") @Size(max = 30) String tipo,
         Boolean licenciadoOab,
         @Size(max = 200, message = "Máximo de 200 caracteres") String instituicaoEnsino) {
 }

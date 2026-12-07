@@ -9,7 +9,9 @@ import com.nexordem.dto.ComissaoPublicaDTO;
 import com.nexordem.dto.InscricaoPublicaDTO;
 import com.nexordem.dto.InscricaoRecebidaDTO;
 import com.nexordem.dto.UnidadePublicaDTO;
+import com.nexordem.dto.TipoPessoaDTO;
 import com.nexordem.service.InscricaoService;
+import com.nexordem.service.TipoPessoaService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -23,6 +25,13 @@ import lombok.RequiredArgsConstructor;
 public class PublicoController {
 
     private final InscricaoService inscricaoService;
+    private final TipoPessoaService tipoPessoaService;
+
+    @Operation(summary = "Tipos de inscrição disponíveis no formulário")
+    @GetMapping("/tipos-pessoa")
+    public List<TipoPessoaDTO> tipos() {
+        return tipoPessoaService.publicos();
+    }
 
     @Operation(summary = "Unidades ativas, para o formulário de inscrição")
     @GetMapping("/unidades")

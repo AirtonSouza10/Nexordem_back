@@ -19,7 +19,7 @@ import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.VinculoComissao;
 import com.nexordem.enumerator.AcaoAuditoria;
 import com.nexordem.enumerator.StatusVinculo;
-import com.nexordem.enumerator.TipoPessoa;
+import com.nexordem.entidade.TipoPessoa;
 import com.nexordem.exceptions.AcessoNegadoException;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
@@ -49,9 +49,10 @@ public class PessoaService {
     private final PessoaMapper pessoaMapper;
     private final EscopoUnidadeService escopo;
     private final AuditoriaService auditoria;
+    private final TipoPessoaService tipos;
 
     @Transactional(readOnly = true)
-    public Page<PessoaResumoDTO> listar(String termo, TipoPessoa tipo, Boolean ativo, Long unidadeId, Pageable pageable) {
+    public Page<PessoaResumoDTO> listar(String termo, String tipo, Boolean ativo, Long unidadeId, Pageable pageable) {
         Specification<Pessoa> spec = (root, query, cb) -> cb.conjunction();
         if (termo != null && !termo.isBlank()) {
             String t = termo.trim().toLowerCase();
@@ -66,7 +67,7 @@ public class PessoaService {
             });
         }
         if (tipo != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("tipo"), tipo));
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("tipo").get("codigo"), tipo));
         }
         if (ativo != null) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("ativo"), ativo));
@@ -152,7 +153,7 @@ public class PessoaService {
 
         // os vinculos ativos precisam continuar compativeis com o novo tipo/OAB
         // (cadastros importados sem OAB so sao cobrados quando o tipo muda ou a OAB e removida)
-        if (tipoAntes != pessoa.getTipo() || (tinhaOab && pessoa.getOabNumero() == null)) {
+        if (!tipoAntes.getId().equals(pessoa.getTipo().getId()) || (tinhaOab && pessoa.getOabNumero() == null)) {
             vinculoRepository.findByPessoaComComissao(id).stream()
                     .filter(v -> !ENCERRADOS.contains(v.getStatus()))
                     .forEach(v -> RegrasCargo.validar(pessoa, v.getCargo()));
@@ -199,7 +200,7 @@ public class PessoaService {
     }
 
     private static boolean temDocumento(Pessoa pessoa) {
-        return pessoa.getCpf() != null || (pessoa.getTipo() == TipoPessoa.ADVOGADO && pessoa.getOabNumero() != null);
+        return pessoa.getCpf() != null || (pessoa.getTipo().exigeOab() && pessoa.getOabNumero() != null);
     }
 
     /**
@@ -214,9 +215,10 @@ public class PessoaService {
         if (cpf != null && !CpfUtils.isValido(cpf)) {
             throw new NegocioException("CPF_INVALIDO", "CPF inválido.");
         }
-        if (exigirDocumento && cpf == null && (dto.tipo() != TipoPessoa.ADVOGADO || oab == null)) {
-            throw new NegocioException("DOCUMENTO_OBRIGATORIO", dto.tipo() == TipoPessoa.ADVOGADO
-                    ? "Informe o CPF ou a OAB do advogado."
+        TipoPessoa tipo = tipos.paraCadastro(dto.tipo(), pessoa.getTipo());
+        if (exigirDocumento && cpf == null && (!tipo.exigeOab() || oab == null)) {
+            throw new NegocioException("DOCUMENTO_OBRIGATORIO", tipo.exigeOab()
+                    ? "Informe o CPF ou a OAB."
                     : "Informe o CPF.");
         }
         if (cpf != null) {
@@ -238,9 +240,9 @@ public class PessoaService {
         pessoa.setEmail(dto.email() == null || dto.email().isBlank() ? null : dto.email().trim().toLowerCase());
         String tel = dto.telefone() == null ? null : dto.telefone().replaceAll("\\D", "");
         pessoa.setTelefone(tel == null || tel.isEmpty() ? null : tel);
-        pessoa.setTipo(dto.tipo());
+        pessoa.setTipo(tipo);
         pessoa.setLicenciadoOab(Boolean.TRUE.equals(dto.licenciadoOab()));
-        pessoa.setInstituicaoEnsino(dto.tipo() == TipoPessoa.ESTUDANTE && dto.instituicaoEnsino() != null
+        pessoa.setInstituicaoEnsino(tipo.isEstudante() && dto.instituicaoEnsino() != null
                 && !dto.instituicaoEnsino().isBlank() ? dto.instituicaoEnsino().trim() : null);
     }
 

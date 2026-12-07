@@ -28,7 +28,7 @@ import com.nexordem.enumerator.Cargo;
 import com.nexordem.enumerator.OrigemVinculo;
 import com.nexordem.enumerator.StatusContato;
 import com.nexordem.enumerator.StatusVinculo;
-import com.nexordem.enumerator.TipoPessoa;
+import com.nexordem.entidade.TipoPessoa;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.mapper.PessoaMapper;
@@ -52,6 +52,7 @@ public class InscricaoService {
     private final EscopoUnidadeService escopo;
     private final PessoaMapper mapper;
     private final AuditoriaService auditoria;
+    private final TipoPessoaService tipos;
 
     // ---------------------------- publico ----------------------------
 
@@ -89,7 +90,8 @@ public class InscricaoService {
         String oab = dto.oabNumero() == null ? null : dto.oabNumero().replaceAll("[^0-9A-Za-z]", "").toUpperCase();
         oab = oab == null || oab.isEmpty() ? null : oab;
         String oabUf = dto.oabUf() == null || dto.oabUf().isBlank() ? "DF" : dto.oabUf().trim().toUpperCase();
-        if (dto.tipo() == TipoPessoa.ADVOGADO && oab == null) {
+        TipoPessoa tipoInformado = tipos.paraFormulario(dto.tipo());
+        if (tipoInformado.exigeOab() && oab == null) {
             throw new NegocioException("OAB_OBRIGATORIA", "Informe o número da OAB.");
         }
 
@@ -102,8 +104,8 @@ public class InscricaoService {
             throw new NegocioException("COMISSAO_INVALIDA", "Selecione comissões ativas da unidade escolhida.");
         }
 
-        Pessoa pessoa = localizarOuCriar(dto, cpf, oab, oabUf);
-        Cargo cargo = cargoPadrao(pessoa.getTipo());
+        Pessoa pessoa = localizarOuCriar(dto, tipoInformado, cpf, oab, oabUf);
+        Cargo cargo = pessoa.getTipo().getCargoPadrao();
         RegrasCargo.validar(pessoa, cargo);
 
         for (Comissao comissao : comissoes) {
@@ -131,7 +133,7 @@ public class InscricaoService {
         return InscricaoRecebidaDTO.PADRAO;
     }
 
-    private Pessoa localizarOuCriar(InscricaoPublicaDTO dto, String cpf, String oab, String oabUf) {
+    private Pessoa localizarOuCriar(InscricaoPublicaDTO dto, TipoPessoa tipo, String cpf, String oab, String oabUf) {
         Optional<Pessoa> porCpf = pessoaRepository.findByCpf(cpf);
         Optional<Pessoa> porOab = oab == null ? Optional.empty() : pessoaRepository.findByOabNumeroAndOabUf(oab, oabUf);
         boolean conflito = porCpf.isPresent() && porOab.isPresent() && !porCpf.get().getId().equals(porOab.get().getId())
@@ -150,13 +152,13 @@ public class InscricaoService {
             pessoa = new Pessoa();
             pessoa.setNomeCompleto(dto.nomeCompleto().trim().replaceAll("\\s+", " "));
             pessoa.setCpf(cpf);
-            pessoa.setOabNumero(dto.tipo() == TipoPessoa.ADVOGADO || Boolean.TRUE.equals(dto.licenciadoOab()) ? oab : null);
+            pessoa.setOabNumero(tipo.exigeOab() || Boolean.TRUE.equals(dto.licenciadoOab()) ? oab : null);
             pessoa.setOabUf(oabUf);
             pessoa.setEmail(email);
             pessoa.setTelefone(telefone.isEmpty() ? null : telefone);
-            pessoa.setTipo(dto.tipo());
+            pessoa.setTipo(tipo);
             pessoa.setLicenciadoOab(Boolean.TRUE.equals(dto.licenciadoOab()));
-            pessoa.setInstituicaoEnsino(dto.tipo() == TipoPessoa.ESTUDANTE ? instituicao : null);
+            pessoa.setInstituicaoEnsino(tipo.isEstudante() ? instituicao : null);
             pessoaRepository.saveAndFlush(pessoa);
             auditoria.registrar("Pessoa", pessoa.getId(), AcaoAuditoria.CRIACAO, null, mapper.toResponse(pessoa));
             return pessoa;
@@ -169,7 +171,7 @@ public class InscricaoService {
             pessoa.setCpf(cpf);
             mudou = true;
         }
-        if (pessoa.getOabNumero() == null && oab != null && porOab.isEmpty() && pessoa.getTipo() == TipoPessoa.ADVOGADO) {
+        if (pessoa.getOabNumero() == null && oab != null && porOab.isEmpty() && pessoa.getTipo().exigeOab()) {
             pessoa.setOabNumero(oab);
             pessoa.setOabUf(oabUf);
             mudou = true;
@@ -182,7 +184,7 @@ public class InscricaoService {
             pessoa.setTelefone(telefone);
             mudou = true;
         }
-        if (pessoa.getInstituicaoEnsino() == null && instituicao != null && pessoa.getTipo() == TipoPessoa.ESTUDANTE) {
+        if (pessoa.getInstituicaoEnsino() == null && instituicao != null && pessoa.getTipo().isEstudante()) {
             pessoa.setInstituicaoEnsino(instituicao);
             mudou = true;
         }
@@ -197,19 +199,11 @@ public class InscricaoService {
         return pessoa;
     }
 
-    static Cargo cargoPadrao(TipoPessoa tipo) {
-        return switch (tipo) {
-            case ADVOGADO -> Cargo.MEMBRO;
-            case ESTUDANTE -> Cargo.ESTUDANTE;
-            case MEMBRO_OUVINTE -> Cargo.OUVINTE;
-        };
-    }
-
     // ---------------------------- gestao ----------------------------
 
     /** Fila de inscricoes (por padrao, as PENDENTES) das unidades do escopo do usuario. */
     @Transactional(readOnly = true)
-    public Page<VinculoResponseDTO> listar(StatusVinculo status, Long unidadeId, Long comissaoId, TipoPessoa tipo,
+    public Page<VinculoResponseDTO> listar(StatusVinculo status, Long unidadeId, Long comissaoId, String tipo,
             LocalDate de, LocalDate ate, String termo, Pageable pageable) {
         if (unidadeId != null) {
             escopo.verificarAcesso(unidadeId);
@@ -227,7 +221,7 @@ public class InscricaoService {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("comissao").get("id"), comissaoId));
         }
         if (tipo != null) {
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("pessoa").get("tipo"), tipo));
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("pessoa").get("tipo").get("codigo"), tipo));
         }
         if (de != null) {
             spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.get("dataInscricao"), de.atStartOfDay()));

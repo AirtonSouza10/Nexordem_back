@@ -44,6 +44,11 @@ Na primeira execução o Flyway cria as tabelas, a Sede OAB/DF, a subseção Cei
 | GET | `/api/v1/inscricoes` (filtros `status`, `unidadeId`, `comissaoId`, `tipo`, `de`, `ate`, `termo`) | SUPER_ADMIN e GESTOR (escopo) |
 | POST | `/api/v1/vinculos/{id}/aprovar` (cargo opcional), `/api/v1/vinculos/{id}/rejeitar` (motivo opcional) | idem |
 | POST | `/api/v1/inscricoes/aprovar-lote`, `/api/v1/inscricoes/rejeitar-lote` | idem (cada item é processado separadamente) |
+| GET | `/api/v1/tipos-pessoa` | autenticado |
+| POST/PUT | `/api/v1/tipos-pessoa`, `/api/v1/tipos-pessoa/{id}` (nome, cargo padrão MEMBRO/ESTUDANTE/OUVINTE, diretoria, formulário público) | SUPER_ADMIN |
+| PATCH | `/api/v1/tipos-pessoa/{id}/status` (tipos padrão do sistema não podem ser inativados) | SUPER_ADMIN |
+| GET | `/api/v1/publico/tipos-pessoa` (tipos ativos marcados para o formulário) | público |
+| GET | `/api/v1/dashboard/unidades/{id}` (totais e uma linha por comissão ativa) | SUPER_ADMIN e GESTOR (escopo) |
 
 Erros seguem o formato `{codigo, mensagem, campos[]}`.
 

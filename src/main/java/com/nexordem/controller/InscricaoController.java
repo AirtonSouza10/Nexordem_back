@@ -14,7 +14,6 @@ import com.nexordem.dto.LoteRequestDTO;
 import com.nexordem.dto.ResultadoLoteDTO;
 import com.nexordem.dto.VinculoResponseDTO;
 import com.nexordem.enumerator.StatusVinculo;
-import com.nexordem.enumerator.TipoPessoa;
 import com.nexordem.service.InscricaoService;
 import com.nexordem.service.LoteService;
 
@@ -37,7 +36,7 @@ public class InscricaoController {
     @GetMapping
     public Page<VinculoResponseDTO> listar(@RequestParam(required = false) StatusVinculo status,
             @RequestParam(required = false) Long unidadeId, @RequestParam(required = false) Long comissaoId,
-            @RequestParam(required = false) TipoPessoa tipo,
+            @RequestParam(required = false) String tipo,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
             @RequestParam(required = false) String termo,

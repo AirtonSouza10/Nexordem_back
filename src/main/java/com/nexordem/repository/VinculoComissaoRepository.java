@@ -39,5 +39,12 @@ public interface VinculoComissaoRepository
     @Query("select distinct v.comissao.unidade.id from VinculoComissao v where v.pessoa.id = :pessoaId")
     Set<Long> findUnidadesDaPessoa(@Param("pessoaId") Long pessoaId);
 
+    /** Pessoas distintas com vinculo APROVADO em comissoes ativas da unidade. Linhas: [codigo, nome, quantidade]. */
+    @Query("select p.tipo.codigo, p.tipo.nome, count(distinct p.id) from VinculoComissao v join v.pessoa p "
+            + "where v.comissao.unidade.id = :unidadeId and v.comissao.ativo = true "
+            + "and v.status = com.nexordem.enumerator.StatusVinculo.APROVADO "
+            + "group by p.tipo.codigo, p.tipo.nome, p.tipo.ordem order by p.tipo.ordem, p.tipo.nome")
+    List<Object[]> contarPessoasPorTipo(@Param("unidadeId") Long unidadeId);
+
     boolean existsByPessoaIdAndStatusNotIn(Long pessoaId, Collection<StatusVinculo> status);
 }

@@ -33,9 +33,9 @@ import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.Unidade;
 import com.nexordem.entidade.Usuario;
 import com.nexordem.enumerator.Perfil;
-import com.nexordem.enumerator.TipoPessoa;
 import com.nexordem.enumerator.TipoUnidade;
 import com.nexordem.repository.PessoaRepository;
+import com.nexordem.repository.TipoPessoaRepository;
 import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.repository.UsuarioRepository;
 import com.nexordem.utils.CpfUtilsTest;
@@ -59,6 +59,8 @@ class InscricaoIntegrationTest {
     private UnidadeRepository unidadeRepository;
     @Autowired
     private PessoaRepository pessoaRepository;
+    @Autowired
+    private TipoPessoaRepository tipoPessoaRepository;
     @Autowired
     private PasswordEncoder passwordEncoder;
 
@@ -218,7 +220,7 @@ class InscricaoIntegrationTest {
     void cadastroImportadoSemDocumentoPodeSerEditado() throws Exception {
         Pessoa p = new Pessoa();
         p.setNomeCompleto("Ouvinte Sem Documento " + SEQ.incrementAndGet());
-        p.setTipo(TipoPessoa.MEMBRO_OUVINTE);
+        p.setTipo(tipoPessoaRepository.findByCodigo("MEMBRO_OUVINTE").orElseThrow());
         p.setOabUf("DF");
         pessoaRepository.save(p);
 

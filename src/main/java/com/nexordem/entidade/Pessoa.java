@@ -1,9 +1,10 @@
 package com.nexordem.entidade;
 
-import com.nexordem.enumerator.TipoPessoa;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
@@ -37,8 +38,8 @@ public class Pessoa extends EntidadeBase {
     @Column(length = 20)
     private String telefone;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "tipo", referencedColumnName = "codigo", nullable = false)
     private TipoPessoa tipo;
 
     @Column(name = "licenciado_oab", nullable = false)

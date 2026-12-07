@@ -15,9 +15,13 @@ import com.nexordem.utils.CpfUtils;
 public interface PessoaMapper {
 
     @Mapping(target = "cpfMascarado", expression = "java(CpfUtils.mascarar(pessoa.getCpf()))")
+    @Mapping(target = "tipo", source = "tipo.codigo")
+    @Mapping(target = "tipoNome", source = "tipo.nome")
     PessoaResumoDTO toResumo(Pessoa pessoa);
 
     @Mapping(target = "cpf", expression = "java(CpfUtils.formatar(pessoa.getCpf()))")
+    @Mapping(target = "tipo", source = "tipo.codigo")
+    @Mapping(target = "tipoNome", source = "tipo.nome")
     PessoaResponseDTO toResponse(Pessoa pessoa);
 
     @Mapping(target = "vinculoId", source = "id")
@@ -31,7 +35,8 @@ public interface PessoaMapper {
     @Mapping(target = "comissaoNome", source = "comissao.nome")
     @Mapping(target = "pessoaId", source = "pessoa.id")
     @Mapping(target = "pessoaNome", source = "pessoa.nomeCompleto")
-    @Mapping(target = "pessoaTipo", source = "pessoa.tipo")
+    @Mapping(target = "pessoaTipo", source = "pessoa.tipo.codigo")
+    @Mapping(target = "pessoaTipoNome", source = "pessoa.tipo.nome")
     @Mapping(target = "cpfMascarado", expression = "java(CpfUtils.mascarar(vinculo.getPessoa().getCpf()))")
     @Mapping(target = "oabNumero", source = "pessoa.oabNumero")
     @Mapping(target = "oabUf", source = "pessoa.oabUf")
