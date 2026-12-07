@@ -1,23 +1,104 @@
 # Nexordem — Backend
 
-API da Gestão Institucional da OAB/DF (unidades, comissões, pessoas e vínculos).
+API da Gestão Institucional da OAB/DF: unidades (sede e subseções), comissões temáticas, pessoas
+(advogados, estudantes, ouvintes e outros tipos cadastráveis), vínculos com cargos, inscrições públicas,
+painel por unidade, exportação em Excel e auditoria.
 
-**Stack:** Java 25, Spring Boot 4.2, Spring Security + JWT (auth0 java-jwt, mesmo padrão do JWTSpring3, com refresh token), Spring Data JPA, PostgreSQL 17, Flyway, MapStruct, springdoc-openapi.
+O frontend Angular está em [Nexordem_front](https://github.com/AirtonSouza10/Nexordem_front).
+
+## Stack
+
+- Java 25, Spring Boot 4.2 (Web MVC, Data JPA, Validation, Security, Actuator)
+- Spring Security + JWT (auth0 java-jwt, mesmo padrão do JWTSpring3) com access token curto e refresh token
+- PostgreSQL 17 + Flyway (migrations em `src/main/resources/db/migration`)
+- MapStruct, Lombok, springdoc-openapi (Swagger), Apache POI (planilhas .xlsx)
+- Testes: JUnit 5, MockMvc e Testcontainers (PostgreSQL)
+
+## Pré-requisitos
+
+- JDK 25 (`JAVA_HOME` apontando para ele)
+- Docker (para o PostgreSQL e para os testes)
+- Maven não é necessário: use o wrapper `./mvnw` (ou `mvnw.cmd` no Windows)
 
 ## Como rodar
 
-1. Crie o arquivo `.env` a partir do `.env.example` (o `.env` não vai para o Git).
-2. Suba o PostgreSQL: `docker compose up -d` (porta 5434).
-3. Rode a API: `mvn spring-boot:run` (porta 8080).
-4. Swagger: http://localhost:8080/swagger-ui.html
+1. Copie `.env.example` para `.env` e preencha (o `.env` não vai para o Git).
+2. Suba o PostgreSQL: `docker compose up -d` (porta 5434, dados no volume `nexordem-pgdata`).
+3. Rode a API: `./mvnw spring-boot:run` (porta 8080).
+4. Abra o Swagger: http://localhost:8080/swagger-ui.html. Faça login em `POST /api/v1/auth/login`,
+   copie o `accessToken` e use o botão **Authorize**.
 
-Na primeira execução o Flyway cria as tabelas, a Sede OAB/DF, a subseção Ceilândia e o SUPER_ADMIN (`ADMIN_EMAIL` / `ADMIN_SENHA` do `.env`).
+Na primeira execução o Flyway cria as tabelas, a Sede OAB/DF, a subseção Ceilândia, os tipos de pessoa
+padrão e o SUPER_ADMIN (`ADMIN_EMAIL` / `ADMIN_SENHA` do `.env`). Troque essa senha depois do primeiro acesso.
+
+Para gerar o jar: `./mvnw clean package` e depois `java -jar target/nexordem-back-*.jar`
+(as variáveis podem vir do ambiente em vez do `.env`).
+
+## Variáveis de ambiente
+
+| Variável | Para que serve | Padrão |
+|---|---|---|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | conexão com o PostgreSQL | `jdbc:postgresql://localhost:5432/nexordem`, `nexordem`, sem senha |
+| `JWT_SECRET` | segredo HMAC do JWT (mínimo 32 caracteres) | obrigatório |
+| `JWT_ACCESS_MINUTOS`, `JWT_REFRESH_HORAS` | validade dos tokens | 15 min, 168 h |
+| `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | SUPER_ADMIN criado na primeira execução | `ADMIN_SENHA` obrigatória |
+| `CORS_ORIGENS` | origens do frontend, separadas por vírgula | `http://localhost:4200` |
+| `INSCRICAO_LIMITE`, `INSCRICAO_JANELA_MINUTOS` | limite de envios do formulário público por IP | 5 a cada 10 min |
+| `SWAGGER_HABILITADO` | liga/desliga o Swagger (desligue em produção) | `true` |
+
+## Perfis e escopo
+
+| Perfil | Acesso |
+|---|---|
+| `SUPER_ADMIN` | tudo: unidades, gestores, tipos de pessoa, auditoria |
+| `GESTOR` | só as unidades a que está vinculado (gestor de uma sede também vê as subseções dela): comissões, pessoas, vínculos, inscrições, painel e exportações |
+| público | formulário de inscrição (`/api/v1/publico/**`) |
+
+O escopo é aplicado no backend: pedir dados de outra unidade devolve 403.
+
+## Regras de negócio principais
+
+- Cada cargo de diretoria (Presidente, Vice, Secretário(a)-Geral, Secretário(a) Adjunto(a)) é único por comissão entre os vínculos aprovados.
+- O tipo da pessoa define os cargos possíveis: tipos "Membro" exigem OAB e podem ou não ocupar diretoria; "Estudante" só cargo Estudante; "Ouvinte" só cargo Ouvinte. Novos tipos são cadastrados pelo SUPER_ADMIN.
+- A mesma pessoa não entra duas vezes na mesma comissão.
+- O status da diretoria é calculado (OK com os 4 cargos preenchidos, senão "Falta integrantes") e pode ser marcado à mão como "Sem contato".
+- Nada é apagado: registros são inativados (`ativo = false`).
+- Criações, edições, inativações, aprovações, rejeições e exportações ficam na auditoria com quem fez, quando, e os dados antes e depois.
+
+## Segurança e LGPD
+
+- Senhas com BCrypt; JWT com expiração curta e refresh token.
+- CPF mascarado nas listagens e nas planilhas (`***.456.789-**`); completo só na ficha da pessoa.
+- Formulário público com limite de envios por IP e campo "isca" contra robôs.
+- Dados pessoais não são escritos nos logs. Segredos só no `.env` ou em variáveis de ambiente.
 
 ## Testes
 
-`mvn test` — precisa do Docker aberto (os testes de integração usam Testcontainers com PostgreSQL).
+`./mvnw test` — precisa do Docker aberto (os testes de integração sobem um PostgreSQL com Testcontainers).
+Cobrem as regras de cargo, o escopo por unidade (gestor de uma unidade não acessa outra), inscrição e aprovação,
+tipos de pessoa, painel, exportação e auditoria.
 
-## Endpoints já disponíveis
+## Estrutura
+
+```
+src/main/java/com/nexordem
+  config/       OpenAPI e web
+  controller/   endpoints REST (prefixo /api/v1)
+  dto/          entrada e saída da API (entidades nunca são expostas)
+  entidade/     entidades JPA
+  enumerator/   enums de domínio
+  exceptions/   erros padronizados {codigo, mensagem, campos[]}
+  mapper/       MapStruct
+  repository/   Spring Data JPA
+  security/     JWT, filtros, escopo por unidade, limite do formulário público
+  service/      regras de negócio
+  utils/        CPF, textos, geração de .xlsx
+src/main/java/db/migration   migration Java do SUPER_ADMIN (V3)
+src/main/resources/db/migration   migrations SQL
+scripts/      importação das planilhas de Ceilândia
+```
+
+## Endpoints
 
 | Método | Rota | Acesso |
 |---|---|---|
@@ -51,6 +132,8 @@ Na primeira execução o Flyway cria as tabelas, a Sede OAB/DF, a subseção Cei
 | GET | `/api/v1/dashboard/unidades/{id}` (totais e uma linha por comissão ativa) | SUPER_ADMIN e GESTOR (escopo) |
 | GET | `/api/v1/exportacao/unidades/{id}/comissoes` (.xlsx: resumo, integrantes e uma aba por comissão) | SUPER_ADMIN e GESTOR (escopo) |
 | GET | `/api/v1/exportacao/pessoas`, `/api/v1/exportacao/inscricoes` (.xlsx, mesmos filtros das listagens) | idem |
+| GET | `/api/v1/auditoria` (filtros `entidade`, `entidadeId`, `usuarioId`, `acao`, `de`, `ate`; mais recentes primeiro) | SUPER_ADMIN |
+| GET | `/api/v1/auditoria/entidades` | SUPER_ADMIN |
 
 As exportações saem com CPF mascarado, até 20.000 linhas, e cada uma fica registrada na auditoria (só os filtros usados).
 
