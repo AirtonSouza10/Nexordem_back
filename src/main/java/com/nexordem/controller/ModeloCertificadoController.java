@@ -1,6 +1,7 @@
 package com.nexordem.controller;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -13,8 +14,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.dto.FundoCertificadoDTO;
 import com.nexordem.dto.ModeloCertificadoDTO;
 import com.nexordem.dto.ModeloCertificadoRequestDTO;
 import com.nexordem.dto.PreviaCertificadoRequestDTO;
@@ -50,6 +54,20 @@ public class ModeloCertificadoController {
     @PostMapping("/pre-visualizar")
     public ResponseEntity<byte[]> previsualizar(@RequestBody @Valid PreviaCertificadoRequestDTO dto) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(service.previsualizar(dto));
+    }
+
+    @Operation(summary = "Envia o fundo de um modelo (PNG, JPG ou PDF de uma página, até 10 MB)")
+    @PostMapping(path = "/fundos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public FundoCertificadoDTO fundo(@RequestPart("arquivo") MultipartFile arquivo) {
+        return service.receberFundo(arquivo);
+    }
+
+    @Operation(summary = "Imagem do fundo para o editor (PDF vem como PNG da primeira página)")
+    @GetMapping("/fundos/{id}")
+    public ResponseEntity<byte[]> verFundo(@PathVariable UUID id) {
+        ModeloCertificadoService.ImagemFundo f = service.imagemFundo(id);
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(f.contentType())).body(f.conteudo());
     }
 
     @GetMapping("/{id}")

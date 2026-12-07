@@ -52,7 +52,13 @@ public class ContextoCertificado {
             int cargaHoraria, String codigo, LocalDateTime emitidoEm, String nomeImpresso) {
     }
 
-    public record Contexto(Map<String, String> valores, Map<String, String> brutos) {
+    /**
+     * @param valores variaveis simples (escapadas no HTML)
+     * @param brutos blocos HTML gerados pelo sistema
+     * @param textoPuro texto do certificado sem HTML (modelo com fundo)
+     */
+    public record Contexto(Map<String, String> valores, Map<String, String> brutos, String textoPuro,
+            String urlValidacao, List<FundoCertificadoPdf.AssinaturaImagem> assinaturas) {
     }
 
     private static final Locale PT_BR = ContextoEmail.PT_BR;
@@ -144,7 +150,8 @@ public class ContextoCertificado {
         brutos.put("certificado.qrcode", qrcode(urlValidacao(d.codigo())));
         brutos.put("assinaturas", assinaturas(assinaturasJson));
         brutos.put("evento.programacao", programacao(e));
-        return new Contexto(v, brutos);
+        return new Contexto(v, brutos, template.puro(textoTemplate, v), urlValidacao(d.codigo()),
+                assinaturasComImagem(assinaturasJson));
     }
 
     /** Dados de exemplo para ver um modelo sem evento. */
@@ -163,7 +170,10 @@ public class ContextoCertificado {
                 <tr><td>08/12/2026</td><td>Oficina: contratos eletrônicos</td><td>4 horas</td></tr>
                 <tr><td>09/12/2026</td><td>Inteligência artificial e prática jurídica</td><td>4 horas</td></tr>
                 </tbody></table>""");
-        return new Contexto(v, brutos);
+        String texto = textoTemplate == null ? TEXTO_PARTICIPANTE : textoTemplate;
+        return new Contexto(v, brutos, template.puro(texto, v), v.get("certificado.urlValidacao"), List.of(
+                new FundoCertificadoPdf.AssinaturaImagem("Dra. Ana Lúcia Ribeiro", "Presidente da Subseção", null),
+                new FundoCertificadoPdf.AssinaturaImagem("Dr. Carlos Eduardo Lima", "Presidente da Comissão", null)));
     }
 
     private static void unidade(Map<String, String> v, Unidade u) {
@@ -247,6 +257,13 @@ public class ContextoCertificado {
         }
         return json.readValue(assinaturasJson, new TypeReference<List<Assinatura>>() {
         });
+    }
+
+    private List<FundoCertificadoPdf.AssinaturaImagem> assinaturasComImagem(String assinaturasJson) {
+        return lerAssinaturas(assinaturasJson).stream().map(a -> new FundoCertificadoPdf.AssinaturaImagem(a.nome(),
+                a.cargo(), a.arquivoId() == null ? null
+                        : arquivos.findById(a.arquivoId()).map(arquivoService::conteudo).orElse(null)))
+                .toList();
     }
 
     private String assinaturas(String assinaturasJson) {

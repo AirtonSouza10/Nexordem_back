@@ -111,6 +111,7 @@ public class CertificadoService {
     private final PresencaService presencas;
     private final InscricaoPublicaEventoService inscricaoPublica;
     private final TemplateCertificado template;
+    private final com.nexordem.certificado.GeradorCertificado gerador;
     private final ContextoCertificado contexto;
     private final ArquivoService arquivos;
     private final AuditoriaService auditoria;
@@ -578,9 +579,7 @@ public class CertificadoService {
                     ContextoCertificado.TEXTO_EQUIPE);
         };
         var ctx = contexto.montar(dados, texto, cfg.getAssinaturas(), template);
-        var layout = new TemplateCertificado.Layout(m.getHtmlConteudo(), m.getCssConteudo(), m.getVersoHtml(),
-                m.getOrientacao());
-        return template.pdf(layout, ctx.valores(), ctx.brutos(), cfg.isIncluirVerso() && m.getVersoHtml() != null);
+        return gerador.gerar(gerador.de(m), ctx, cfg.isIncluirVerso());
     }
 
     private static int cargaEquipe(Evento e, EquipeEvento q, CargaEquipe carga) {

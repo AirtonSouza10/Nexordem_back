@@ -24,4 +24,6 @@ public interface ModeloCertificadoRepository extends JpaRepository<ModeloCertifi
             select m from ModeloCertificado m where m.ativo = true and (m.unidade is null or m.unidade.id = :unidadeId)
             order by case when m.unidade is null then 1 else 0 end, m.padrao desc, m.id""")
     List<ModeloCertificado> ativosPara(@Param("unidadeId") Long unidadeId);
+
+    List<ModeloCertificado> findByImagemFundoId(java.util.UUID arquivoId);
 }

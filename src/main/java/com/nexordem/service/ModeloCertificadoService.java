@@ -1,11 +1,28 @@
 package com.nexordem.service;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.List;
+import java.util.UUID;
+
+import javax.imageio.ImageIO;
+
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.PDFRenderer;
+import org.springframework.web.multipart.MultipartFile;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nexordem.certificado.CampoPosicionado;
 import com.nexordem.certificado.ContextoCertificado;
+import com.nexordem.certificado.GeradorCertificado;
+import com.nexordem.dto.FundoCertificadoDTO;
+import com.nexordem.entidade.Arquivo;
+import com.nexordem.enumerator.TipoUpload;
+import com.nexordem.repository.ArquivoRepository;
 import com.nexordem.certificado.TemplateCertificado;
 import com.nexordem.dto.ModeloCertificadoDTO;
 import com.nexordem.dto.ModeloCertificadoRequestDTO;
@@ -42,12 +59,18 @@ public class ModeloCertificadoService {
     private final AuditoriaService auditoria;
     private final TemplateCertificado template;
     private final ContextoCertificado contexto;
+    private final GeradorCertificado gerador;
+    private final ArquivoService arquivos;
+    private final ArquivoRepository arquivoRepository;
+
+    /** Nome com que o fundo e guardado: marca de que o arquivo foi enviado como fundo de certificado. */
+    private static final String NOME_FUNDO = "fundo-certificado";
 
     @Transactional(readOnly = true)
     public List<ModeloCertificadoDTO> listar() {
         exigirGestorOuAdmin();
         return escopo.unidadesPermitidas().map(repository::listarVisiveis).orElseGet(repository::listarTodos)
-                .stream().map(ModeloCertificadoService::toDTO).toList();
+                .stream().map(this::toDTO).toList();
     }
 
     @Transactional(readOnly = true)
@@ -63,7 +86,7 @@ public class ModeloCertificadoService {
     @Transactional
     public ModeloCertificadoDTO criar(ModeloCertificadoRequestDTO dto) {
         ModeloCertificado m = new ModeloCertificado();
-        m.setTipo(TipoModeloCertificado.HTML);
+        m.setTipo(dto.tipo() == null ? TipoModeloCertificado.HTML : dto.tipo());
         m.setUnidade(unidadeDoModelo(dto.unidadeId()));
         preencher(m, dto);
         repository.saveAndFlush(m);
@@ -107,22 +130,137 @@ public class ModeloCertificadoService {
     }
 
     /** PDF com dados de exemplo, para o editor. */
+    @Transactional(readOnly = true)
     public byte[] previsualizar(PreviaCertificadoRequestDTO dto) {
         exigirGestorOuAdmin();
-        template.validar(dto.htmlConteudo());
-        template.validar(dto.versoHtml());
+        TipoModeloCertificado tipo = dto.tipo() == null ? TipoModeloCertificado.HTML : dto.tipo();
+        validarConteudo(tipo, dto.htmlConteudo(), dto.versoHtml(), dto.imagemFundoId(), dto.campos());
+        if (tipo == TipoModeloCertificado.IMAGEM_FUNDO) {
+            fundoAcessivel(dto.imagemFundoId());
+        }
         var ctx = contexto.ficticio(template, null);
-        var layout = new TemplateCertificado.Layout(dto.htmlConteudo(), dto.cssConteudo(), dto.versoHtml(),
-                dto.orientacao() == null ? OrientacaoCertificado.PAISAGEM : dto.orientacao());
-        return template.pdf(layout, ctx.valores(), ctx.brutos(), dto.verso());
+        var modelo = new GeradorCertificado.Modelo(tipo,
+                dto.orientacao() == null ? OrientacaoCertificado.PAISAGEM : dto.orientacao(), dto.htmlConteudo(),
+                dto.cssConteudo(), dto.versoHtml(), dto.imagemFundoId(),
+                dto.campos() == null ? List.of() : dto.campos());
+        return gerador.gerar(modelo, ctx, Boolean.TRUE.equals(dto.verso()));
+    }
+
+    /** Recebe o fundo (PNG, JPG ou PDF; do PDF so a primeira pagina e usada). */
+    @Transactional
+    public FundoCertificadoDTO receberFundo(MultipartFile arquivo) {
+        exigirGestorOuAdmin();
+        byte[] conteudo;
+        try {
+            conteudo = arquivo == null ? new byte[0] : arquivo.getBytes();
+        } catch (IOException e) {
+            throw new NegocioException("ARQUIVO_VAZIO", "Envie um arquivo.");
+        }
+        if (conteudo.length == 0) {
+            throw new NegocioException("ARQUIVO_VAZIO", "Envie um arquivo.");
+        }
+        Arquivo a = arquivos.gravar(conteudo, NOME_FUNDO, TipoUpload.IMAGEM_OU_PDF, false);
+        if ("image/webp".equals(a.getContentType())) {
+            throw new NegocioException("TIPO_ARQUIVO_INVALIDO", "Para o fundo, envie PNG, JPG ou PDF.");
+        }
+        if ("application/pdf".equals(a.getContentType())) {
+            try (PDDocument d = Loader.loadPDF(conteudo)) {
+                if (d.getNumberOfPages() == 0) {
+                    throw new NegocioException("FUNDO_INVALIDO", "O PDF não tem páginas.");
+                }
+            } catch (IOException e) {
+                throw new NegocioException("FUNDO_INVALIDO", "Não foi possível ler este PDF.");
+            }
+        }
+        return new FundoCertificadoDTO(a.getId(), a.getContentType());
+    }
+
+    /** Imagem do fundo para o editor (PDF vira PNG da primeira pagina). */
+    @Transactional(readOnly = true)
+    public ImagemFundo imagemFundo(UUID id) {
+        exigirGestorOuAdmin();
+        Arquivo a = fundoAcessivel(id);
+        byte[] conteudo = arquivos.conteudo(a);
+        if (!"application/pdf".equals(a.getContentType())) {
+            return new ImagemFundo(a.getContentType(), conteudo);
+        }
+        try (PDDocument d = Loader.loadPDF(conteudo); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            BufferedImage img = new PDFRenderer(d).renderImageWithDPI(0, 110);
+            ImageIO.write(img, "png", out);
+            return new ImagemFundo("image/png", out.toByteArray());
+        } catch (IOException e) {
+            throw new NegocioException("FUNDO_INVALIDO", "Não foi possível ler este PDF.");
+        }
+    }
+
+    /** O fundo enviado pelo proprio usuario ou usado por um modelo que ele ve; senao, 404. */
+    private Arquivo fundoAcessivel(UUID id) {
+        Arquivo a = arquivoRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Fundo", id));
+        boolean enviadoPorMim = a.getNomeOriginal().startsWith(NOME_FUNDO)
+                && escopo.usuarioLogado().getId().equals(a.getCriadoPor());
+        boolean deModeloVisivel = repository.findByImagemFundoId(id).stream()
+                .anyMatch(m -> m.getUnidade() == null || escopo.podeAcessar(m.getUnidade().getId()));
+        if (!enviadoPorMim && !deModeloVisivel) {
+            throw new RecursoNaoEncontradoException("Fundo", id);
+        }
+        return a;
+    }
+
+    public record ImagemFundo(String contentType, byte[] conteudo) {
+    }
+
+    private void validarConteudo(TipoModeloCertificado tipo, String html, String verso, UUID fundoId,
+            List<CampoPosicionado> campos) {
+        template.validar(verso);
+        if (tipo == TipoModeloCertificado.HTML) {
+            if (html == null || html.isBlank()) {
+                throw new NegocioException("HTML_OBRIGATORIO", "Informe o HTML da frente.");
+            }
+            template.validar(html);
+            return;
+        }
+        if (fundoId == null) {
+            throw new NegocioException("FUNDO_OBRIGATORIO", "Envie a imagem de fundo do certificado.");
+        }
+        if (campos == null) {
+            return;
+        }
+        if (campos.size() > 40) {
+            throw new NegocioException("CAMPOS_DEMAIS", "Use no máximo 40 campos.");
+        }
+        for (CampoPosicionado c : campos) {
+            if (c.tipo() == null || !dentro(c.x(), 0, 100) || !dentro(c.y(), 0, 100) || !dentro(c.largura(), 0.5, 100)
+                    || !dentro(c.altura(), 0, 100) || (c.tipo() == CampoPosicionado.Tipo.TEXTO
+                            && (!dentro(c.tamanho(), 4, 200) || c.conteudo() == null || c.conteudo().length() > 2000))
+                    || (c.cor() != null && !c.cor().matches("#[0-9a-fA-F]{6}"))) {
+                throw new NegocioException("CAMPO_INVALIDO", "Há um campo com posição, tamanho ou cor inválidos.");
+            }
+            if (c.tipo() == CampoPosicionado.Tipo.TEXTO) {
+                template.validar(c.conteudo());
+            }
+        }
+    }
+
+    private static boolean dentro(double v, double min, double max) {
+        return !Double.isNaN(v) && v >= min && v <= max;
     }
 
     private void preencher(ModeloCertificado m, ModeloCertificadoRequestDTO dto) {
-        template.validar(dto.htmlConteudo());
-        template.validar(dto.versoHtml());
+        validarConteudo(m.getTipo(), dto.htmlConteudo(), dto.versoHtml(), dto.imagemFundoId(), dto.campos());
+        if (m.getTipo() == TipoModeloCertificado.IMAGEM_FUNDO) {
+            UUID atual = m.getImagemFundo() == null ? null : m.getImagemFundo().getId();
+            if (!dto.imagemFundoId().equals(atual)) {
+                Arquivo a = fundoAcessivel(dto.imagemFundoId());
+                if (!a.getNomeOriginal().startsWith(NOME_FUNDO)) {
+                    throw new NegocioException("FUNDO_OBRIGATORIO", "Imagem de fundo não encontrada.");
+                }
+                m.setImagemFundo(a);
+            }
+            m.setCamposPosicionados(gerador.escreverCampos(dto.campos()));
+        }
         m.setNome(dto.nome().trim());
         m.setOrientacao(dto.orientacao());
-        m.setHtmlConteudo(dto.htmlConteudo());
+        m.setHtmlConteudo(dto.htmlConteudo() == null || dto.htmlConteudo().isBlank() ? null : dto.htmlConteudo());
         m.setCssConteudo(dto.cssConteudo());
         m.setVersoHtml(dto.versoHtml() == null || dto.versoHtml().isBlank() ? null : dto.versoHtml());
         m.setAtivo(dto.ativo() == null || dto.ativo());
@@ -173,16 +311,21 @@ public class ModeloCertificadoService {
         m.put("unidade", d.unidadeNome());
         m.put("orientacao", d.orientacao());
         m.put("ativo", d.ativo());
+        m.put("tipo", d.tipo());
         m.put("tamanhoHtml", d.htmlConteudo() == null ? 0 : d.htmlConteudo().length());
+        m.put("fundo", d.imagemFundoId());
+        m.put("campos", d.campos() == null ? 0 : d.campos().size());
         m.put("tamanhoCss", d.cssConteudo() == null ? 0 : d.cssConteudo().length());
         m.put("temVerso", d.versoHtml() != null);
         return m;
     }
 
-    static ModeloCertificadoDTO toDTO(ModeloCertificado m) {
+    ModeloCertificadoDTO toDTO(ModeloCertificado m) {
         return new ModeloCertificadoDTO(m.getId(), m.getUnidade() == null ? null : m.getUnidade().getId(),
                 m.getUnidade() == null ? null : m.getUnidade().getNome(), m.getNome(), m.getTipo(), m.getOrientacao(),
-                m.getHtmlConteudo(), m.getCssConteudo(), m.getVersoHtml(), m.isAtivo(), m.isPadrao(),
-                m.getAtualizadoEm());
+                m.getHtmlConteudo(), m.getCssConteudo(), m.getVersoHtml(),
+                m.getImagemFundo() == null ? null : m.getImagemFundo().getId(),
+                m.getImagemFundo() == null ? null : m.getImagemFundo().getContentType(),
+                gerador.lerCampos(m.getCamposPosicionados()), m.isAtivo(), m.isPadrao(), m.getAtualizadoEm());
     }
 }

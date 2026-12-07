@@ -44,6 +44,18 @@ public class TemplateCertificado {
     private final Mustache.Compiler compilador = Mustache.compiler().defaultValue("").escapeHTML(true)
             .emptyStringIsFalse(true);
 
+    /** Para os campos do modelo com fundo: texto puro (sem HTML, sem escape). */
+    private final Mustache.Compiler compiladorPuro = Mustache.compiler().defaultValue("").escapeHTML(false)
+            .emptyStringIsFalse(true);
+
+    public String puro(String template, Map<String, String> valores) {
+        try {
+            return compiladorPuro.compile(neutralizar(template)).execute(TemplateEmail.aninhar(valores)).trim();
+        } catch (MustacheException e) {
+            throw new NegocioException("MODELO_INVALIDO", "Campo com variável mal escrita: " + e.getMessage());
+        }
+    }
+
     public record Layout(String html, String css, String verso, OrientacaoCertificado orientacao) {
     }
 

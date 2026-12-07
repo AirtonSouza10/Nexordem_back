@@ -306,6 +306,86 @@ class CertificadoIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void modeloComFundoEnviadoEditorVisual() throws Exception {
+        // fundo em PDF de uma pagina
+        byte[] fundoPdf;
+        try (var d = new org.apache.pdfbox.pdmodel.PDDocument(); var out = new java.io.ByteArrayOutputStream()) {
+            d.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            d.save(out);
+            fundoPdf = out.toByteArray();
+        }
+        String fundo = mvc.perform(multipart("/api/v1/modelos-certificado/fundos")
+                .file(new MockMultipartFile("arquivo", "meu-fundo.pdf", "application/pdf", fundoPdf))
+                .header("Authorization", "Bearer " + gestor)).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.contentType", is("application/pdf"))).andReturn().getResponse()
+                .getContentAsString();
+        String fundoId = JsonPath.read(fundo, "$.id");
+        // o editor recebe o PDF como imagem
+        obter("/api/v1/modelos-certificado/fundos/" + fundoId, gestor).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType("image/png"));
+
+        String campos = """
+                [{"tipo":"TEXTO","conteudo":"{{participante.nome}}","x":10,"y":30,"largura":80,"altura":0,
+                  "fonte":"SERIF","tamanho":30,"cor":"#112233","alinhamento":"CENTRO","negrito":true,"italico":false},
+                 {"tipo":"TEXTO","conteudo":"{{certificado.texto}}","x":10,"y":45,"largura":80,"altura":0,
+                  "fonte":"SANS","tamanho":14,"cor":"#000000","alinhamento":"CENTRO","negrito":false,"italico":false},
+                 {"tipo":"QRCODE","conteudo":null,"x":85,"y":75,"largura":10,"altura":0,"fonte":null,"tamanho":0,
+                  "cor":null,"alinhamento":null,"negrito":false,"italico":false}]""";
+        byte[] previa = enviar(post("/api/v1/modelos-certificado/pre-visualizar"), gestor, """
+                {"tipo":"IMAGEM_FUNDO","orientacao":"PAISAGEM","imagemFundoId":"%s","campos":%s,"verso":false}"""
+                .formatted(fundoId, campos)).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsByteArray();
+        assertThat(texto(previa)).contains("Maria Aparecida Souza").contains("participou do evento");
+
+        // campo fora da pagina e recusado
+        enviar(post("/api/v1/modelos-certificado/pre-visualizar"), gestor, """
+                {"tipo":"IMAGEM_FUNDO","orientacao":"PAISAGEM","imagemFundoId":"%s","campos":[{"tipo":"TEXTO",
+                 "conteudo":"x","x":150,"y":0,"largura":10,"altura":0,"fonte":"SANS","tamanho":10,"cor":"#000000",
+                 "alinhamento":"ESQUERDA","negrito":false,"italico":false}],"verso":false}""".formatted(fundoId))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.codigo", is("CAMPO_INVALIDO")));
+
+        String modelo = enviar(post("/api/v1/modelos-certificado"), gestor, """
+                {"unidadeId":%d,"nome":"Fundo da subseção","tipo":"IMAGEM_FUNDO","orientacao":"PAISAGEM",
+                 "imagemFundoId":"%s","campos":%s,"ativo":true}""".formatted(ceilandia.getId(), fundoId, campos))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.campos", hasSize(3)))
+                .andExpect(jsonPath("$.imagemFundoTipo", is("application/pdf"))).andReturn().getResponse()
+                .getContentAsString();
+        Number modeloId = JsonPath.read(modelo, "$.id");
+
+        // usa no evento e emite
+        Long ev = evento();
+        String cpf = InscricaoEventoIntegrationTest.cpf();
+        String codigo = inscrever(slug(ev), "Helena Fundo Enviado", cpf);
+        enviar(post("/api/v1/eventos/" + ev + "/presencas/checkin"), gestor, "{\"codigo\":\"" + codigo + "\"}")
+                .andExpect(jsonPath("$.situacao", is("REGISTRADA")));
+        jaComecou(ev);
+        enviar(put(base(ev) + "/configuracao"), gestor, """
+                {"modeloParticipanteId":%d,"cargaEquipe":"EVENTO","emitirAoFinalizar":false,"incluirVerso":false}"""
+                .formatted(modeloId.longValue())).andExpect(status().isOk());
+        String c = enviar(post(base(ev) + "/emitir-um"), gestor,
+                "{\"inscricaoId\":" + inscricoes.findByCodigo(codigo).orElseThrow().getId() + "}")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Number certId = JsonPath.read(c, "$.id");
+        byte[] pdf = obter(base(ev) + "/" + certId + "/pdf", gestor).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsByteArray();
+        assertThat(texto(pdf)).contains("Helena Fundo Enviado").contains("participou do evento");
+        // desativa para nao virar o modelo padrao de Ceilandia nos outros testes
+        enviar(put("/api/v1/modelos-certificado/" + modeloId), gestor, """
+                {"unidadeId":%d,"nome":"Fundo da subseção","tipo":"IMAGEM_FUNDO","orientacao":"PAISAGEM",
+                 "imagemFundoId":"%s","campos":%s,"ativo":false}""".formatted(ceilandia.getId(), fundoId, campos))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.ativo", is(false)));
+
+        // fundo enviado por outra pessoa (e nao usado em modelo visivel) nao abre
+        String fundo2 = mvc.perform(multipart("/api/v1/modelos-certificado/fundos")
+                .file(new MockMultipartFile("arquivo", "x.pdf", "application/pdf", fundoPdf))
+                .header("Authorization", "Bearer " + admin)).andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString();
+        obter("/api/v1/modelos-certificado/fundos/" + JsonPath.read(fundo2, "$.id"), gestor)
+                .andExpect(status().isNotFound());
+    }
+
     // ------------------------------------------------------------------
 
     private static String quote(String s) {
