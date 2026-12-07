@@ -3,6 +3,7 @@ package com.nexordem.service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -31,6 +32,7 @@ import com.nexordem.entidade.Usuario;
 import com.nexordem.enumerator.AcaoAuditoria;
 import com.nexordem.enumerator.FuncaoEquipe;
 import com.nexordem.enumerator.PapelEvento;
+import com.nexordem.enumerator.StatusInscricao;
 import com.nexordem.enumerator.Perfil;
 import com.nexordem.enumerator.StatusEvento;
 import com.nexordem.enumerator.TipoEvento;
@@ -41,6 +43,8 @@ import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.repository.ComissaoRepository;
 import com.nexordem.repository.EquipeEventoRepository;
 import com.nexordem.repository.EventoRepository;
+import com.nexordem.repository.InscricaoEventoRepository;
+import com.nexordem.repository.PagamentoRepository;
 import com.nexordem.repository.LoteIngressoRepository;
 import com.nexordem.repository.PerguntaFormularioRepository;
 import com.nexordem.repository.RegraDescontoRepository;
@@ -63,6 +67,8 @@ public class EventoService {
     private static final String ENTIDADE = "Evento";
 
     private final EventoRepository eventoRepository;
+    private final InscricaoEventoRepository inscricaoRepository;
+    private final PagamentoRepository pagamentoRepository;
     private final SessaoEventoRepository sessaoRepository;
     private final LoteIngressoRepository loteRepository;
     private final RegraDescontoRepository regraRepository;
@@ -106,7 +112,26 @@ public class EventoService {
         if (f.ate() != null) {
             spec = spec.and((root, query, cb) -> cb.lessThanOrEqualTo(root.get("dataInicio"), f.ate()));
         }
-        return eventoRepository.findAll(spec, pageable).map(e -> toResumo(e, acesso.papel(e)));
+        Page<EventoResumoDTO> pagina = eventoRepository.findAll(spec, pageable).map(e -> toResumo(e, acesso.papel(e)));
+        return comNumeros(pagina);
+    }
+
+    /** Vagas ocupadas e arrecadacao confirmada da pagina toda em duas consultas agrupadas. */
+    private Page<EventoResumoDTO> comNumeros(Page<EventoResumoDTO> pagina) {
+        List<Long> ids = pagina.getContent().stream().map(EventoResumoDTO::id).toList();
+        if (ids.isEmpty()) {
+            return pagina;
+        }
+        Map<Long, Long> ocupadas = new HashMap<>();
+        for (Object[] l : inscricaoRepository.contarPorEventos(ids, StatusInscricao.OCUPAM_VAGA)) {
+            ocupadas.put((Long) l[0], (Long) l[1]);
+        }
+        Map<Long, BigDecimal> recebido = new HashMap<>();
+        for (Object[] l : pagamentoRepository.somarConfirmadosPorEventos(ids)) {
+            recebido.put((Long) l[0], (BigDecimal) l[1]);
+        }
+        return pagina.map(r -> r.comNumeros(ocupadas.getOrDefault(r.id(), 0L),
+                r.papel() == PapelEvento.CHECKIN ? null : recebido.getOrDefault(r.id(), BigDecimal.ZERO)));
     }
 
     @Transactional(readOnly = true)
@@ -487,7 +512,7 @@ public class EventoService {
                 e.getUnidade().getNome(), e.getComissao() == null ? null : e.getComissao().getId(),
                 e.getComissao() == null ? null : e.getComissao().getNome(), e.getCapacidade(), e.isGratuito(),
                 e.getValorBase(), e.isPublico(), ArquivoService.urlPublica(e.getBanner()), e.getCargaHorariaTotal(),
-                papel);
+                papel, null, null);
     }
 
     public EventoResponseDTO toResponse(Evento e, PapelEvento papel) {

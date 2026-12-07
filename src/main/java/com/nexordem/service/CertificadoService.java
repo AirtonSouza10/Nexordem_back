@@ -676,6 +676,8 @@ public class CertificadoService {
                 sem++;
             }
         }
+        auditoria.registrar("EnvioCertificado", eventoId, AcaoAuditoria.ENVIO, null, Map.of("enfileirados", ok,
+                "semEmail", sem, "certificados", lista.stream().map(Certificado::getId).toList()));
         return new ResultadoEnvioCertificadosDTO(ok, sem);
     }
 

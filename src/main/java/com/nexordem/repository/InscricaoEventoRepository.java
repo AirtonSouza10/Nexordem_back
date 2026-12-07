@@ -39,4 +39,11 @@ public interface InscricaoEventoRepository
     @Query("select i from InscricaoEvento i join fetch i.pessoa where i.evento.id = :eventoId and i.status in :status")
     List<InscricaoEvento> listarPorStatus(@Param("eventoId") Long eventoId,
             @Param("status") Collection<StatusInscricao> status);
+
+    /** Por evento da lista: quantas inscricoes em cada um, nas situacoes pedidas. */
+    @Query("""
+            select i.evento.id, count(i) from InscricaoEvento i where i.evento.id in :ids and i.status in :status
+            group by i.evento.id""")
+    List<Object[]> contarPorEventos(@Param("ids") Collection<Long> ids,
+            @Param("status") Collection<StatusInscricao> status);
 }

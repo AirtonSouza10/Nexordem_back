@@ -2,7 +2,10 @@
 
 API da Gestão Institucional da OAB/DF: unidades (sede e subseções), comissões temáticas, pessoas
 (advogados, estudantes, ouvintes e outros tipos cadastráveis), vínculos com cargos, inscrições públicas,
-painel por unidade, exportação em Excel e auditoria.
+painel por unidade, exportação em Excel e auditoria. Inclui o **módulo de eventos**: agenda pública,
+inscrições com lotes e descontos, pagamentos, check-in por QR code, presença por sessão, e-mails automáticos e
+campanhas, certificados em PDF com validação pública, painel e relatórios do evento
+(detalhes em [docs/eventos.md](docs/eventos.md)).
 
 O frontend Angular está em [Nexordem_front](https://github.com/AirtonSouza10/Nexordem_front).
 
@@ -12,7 +15,9 @@ O frontend Angular está em [Nexordem_front](https://github.com/AirtonSouza10/Ne
 - Spring Security + JWT (auth0 java-jwt, mesmo padrão do JWTSpring3) com access token curto e refresh token
 - PostgreSQL 17 + Flyway (migrations em `src/main/resources/db/migration`)
 - MapStruct, Lombok, springdoc-openapi (Swagger), Apache POI (planilhas .xlsx)
-- Testes: JUnit 5, MockMvc e Testcontainers (PostgreSQL)
+- Eventos: JMustache (variáveis dos e-mails e certificados), jsoup (limpeza do HTML), OpenHTMLtoPDF + PDFBox
+  (certificados e lista de presença em PDF), ZXing (QR codes), Spring Mail (SMTP)
+- Testes: JUnit 5, MockMvc, Testcontainers (PostgreSQL) e GreenMail (SMTP falso)
 
 ## Pré-requisitos
 
@@ -23,10 +28,15 @@ O frontend Angular está em [Nexordem_front](https://github.com/AirtonSouza10/Ne
 ## Como rodar
 
 1. Copie `.env.example` para `.env` e preencha (o `.env` não vai para o Git).
-2. Suba o PostgreSQL: `docker compose up -d` (porta 5434, dados no volume `nexordem-pgdata`).
+2. Suba o PostgreSQL e o Mailpit: `docker compose up -d` (PostgreSQL na porta 5434, dados no volume
+   `nexordem-pgdata`; Mailpit com SMTP na 1025).
 3. Rode a API: `./mvnw spring-boot:run` (porta 8080).
 4. Abra o Swagger: http://localhost:8080/swagger-ui.html. Faça login em `POST /api/v1/auth/login`,
    copie o `accessToken` e use o botão **Authorize**.
+5. Veja os e-mails enviados em desenvolvimento no Mailpit: http://localhost:8025 (nada sai para a internet).
+
+Os arquivos enviados (banners, comprovantes, assinaturas, fundos de certificado) ficam em `ARQUIVOS_DIR`
+(padrão `./arquivos`): inclua essa pasta no backup.
 
 Na primeira execução o Flyway cria as tabelas, a Sede OAB/DF, a subseção Ceilândia, os tipos de pessoa
 padrão e o SUPER_ADMIN (`ADMIN_EMAIL` / `ADMIN_SENHA` do `.env`). Troque essa senha depois do primeiro acesso.
@@ -45,6 +55,17 @@ Para gerar o jar: `./mvnw clean package` e depois `java -jar target/nexordem-bac
 | `CORS_ORIGENS` | origens do frontend, separadas por vírgula | `http://localhost:4200` |
 | `INSCRICAO_LIMITE`, `INSCRICAO_JANELA_MINUTOS` | limite de envios do formulário público por IP | 5 a cada 10 min |
 | `SWAGGER_HABILITADO` | liga/desliga o Swagger (desligue em produção) | `true` |
+| `ARQUIVOS_DIR` | pasta dos arquivos enviados (banners, comprovantes, assinaturas, fundos de certificado) | `./arquivos` |
+| `FRONT_URL` | endereço do frontend, usado nos links públicos, QR codes, validação de certificado e descadastro | `http://localhost:4200` |
+| `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY` | captcha Cloudflare Turnstile nos formulários públicos de eventos (vazio = desligado) | vazio |
+| `MAIL_HOST`, `MAIL_PORT` | servidor SMTP (em desenvolvimento, o Mailpit) | `localhost`, `1025` |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | autenticação no SMTP de produção (ex.: porta 587 + STARTTLS) | vazio, `false`, `false` |
+| `MAIL_FROM` | remetente dos e-mails | `Nexordem <nao-responda@nexordem.local>` |
+| `EMAIL_ENVIO_HABILITADO` | `false` deixa os e-mails na fila sem enviar (útil em homologação) | `true` |
+| `EMAIL_LIMITE_POR_MINUTO`, `EMAIL_MAX_TENTATIVAS` | ritmo da fila de e-mails e tentativas antes de marcar falha | 30, 3 |
+
+`JWT_SECRET` também assina os links de descadastro dos e-mails de campanha: trocar o segredo invalida os links
+já enviados.
 
 ## Perfis e escopo
 
@@ -63,7 +84,10 @@ O escopo é aplicado no backend: pedir dados de outra unidade devolve 403.
 - A mesma pessoa não entra duas vezes na mesma comissão.
 - O status da diretoria é calculado (OK com os 4 cargos preenchidos, senão "Falta integrantes") e pode ser marcado à mão como "Sem contato".
 - Nada é apagado: registros são inativados (`ativo = false`).
-- Criações, edições, inativações, aprovações, rejeições e exportações ficam na auditoria com quem fez, quando, e os dados antes e depois.
+- Criações, edições, inativações, aprovações, rejeições, exportações e envios de e-mail ficam na auditoria com quem fez, quando, e os dados antes e depois.
+- Eventos: a auditoria cobre mudanças de preço (lotes e regras de desconto), registro, confirmação, recusa e estorno
+  de pagamento, emissão, reemissão e revogação de certificados, envio de certificados por e-mail, criação,
+  cancelamento e reenvio de campanhas, e a exportação dos relatórios.
 
 ## Segurança e LGPD
 
@@ -76,7 +100,8 @@ O escopo é aplicado no backend: pedir dados de outra unidade devolve 403.
 
 `./mvnw test` — precisa do Docker aberto (os testes de integração sobem um PostgreSQL com Testcontainers).
 Cobrem as regras de cargo, o escopo por unidade (gestor de uma unidade não acessa outra), inscrição e aprovação,
-tipos de pessoa, painel, exportação e auditoria.
+tipos de pessoa, painel, exportação e auditoria e, nos eventos, o motor de descontos, inscrições e pagamentos,
+check-in e presença, e-mails (com GreenMail, sem SMTP real), certificados, campanhas e relatórios.
 
 ## Estrutura
 
@@ -136,6 +161,24 @@ scripts/      importação das planilhas de Ceilândia
 | GET | `/api/v1/auditoria/entidades` | SUPER_ADMIN |
 
 As exportações saem com CPF mascarado, até 20.000 linhas, e cada uma fica registrada na auditoria (só os filtros usados).
+
+### Eventos
+
+As rotas do módulo de eventos estão todas no Swagger, agrupadas pelas tags "Eventos: ...". Resumo:
+
+| Rota base | O que faz |
+|---|---|
+| `/api/v1/eventos` | eventos (a listagem traz vagas ocupadas e valor arrecadado), sessões, equipe, publicação |
+| `/api/v1/eventos/{id}/lotes`, `/regras-desconto`, `/simular-preco` | ingressos, descontos e simulação de preço |
+| `/api/v1/eventos/{id}/inscricoes` | inscrições, pagamentos, comprovantes, importação e exportação .xlsx |
+| `/api/v1/eventos/{id}/presencas`, `/checkin` | check-in por QR code e presença por sessão |
+| `/api/v1/categorias-participante`, `/api/v1/regras-desconto`, `/api/v1/modelos-email`, `/api/v1/modelos-certificado` | cadastros compartilhados: categorias, descontos padrão e modelos |
+| `/api/v1/eventos/{id}/emails`, `/emails-automaticos`, `/envios-email` | e-mails automáticos, fila e campanhas |
+| `/api/v1/eventos/{id}/certificados` | configuração, emissão, PDF, ZIP, revogação e envio por e-mail |
+| `/api/v1/eventos/{id}/relatorios` | painel do evento e exportação .xlsx (`/exportar`) |
+| `/api/v1/publico/eventos`, `/publico/inscricoes-evento`, `/publico/certificados/validar/{codigo}`, `/publico/descadastro/{token}` | agenda, inscrição, consulta, validação de certificado e descadastro, sem login |
+
+Detalhes do motor de descontos, das variáveis dos modelos e do fluxo de certificados em [docs/eventos.md](docs/eventos.md).
 
 Erros seguem o formato `{codigo, mensagem, campos[]}`.
 

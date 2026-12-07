@@ -293,6 +293,8 @@ public class CampanhaEmailService {
             env.setConcluidoEm(null);
         }
         repository.saveAndFlush(env);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.ENVIO, null,
+                Map.of("acao", "reenvio-falhas", "quantidade", falhas.size()));
         return toDTO(env);
     }
 

@@ -91,6 +91,8 @@ public class EmailEventoService {
         acesso.exigirOrganizacao(eventoService.carregar(eventoId));
         EmailMensagem m = carregar(eventoId, id);
         fila.reenviar(m);
+        auditoria.registrar("EmailMensagem", m.getId(), AcaoAuditoria.ENVIO, null,
+                java.util.Map.of("acao", "reenvio", "para", m.getDestinatario()));
         return toDTO(m);
     }
 
@@ -99,6 +101,10 @@ public class EmailEventoService {
         acesso.exigirOrganizacao(eventoService.carregar(eventoId));
         var falhas = mensagens.findByEventoIdAndStatus(eventoId, StatusEmail.FALHA);
         falhas.forEach(fila::reenviar);
+        if (!falhas.isEmpty()) {
+            auditoria.registrar("EmailMensagem", eventoId, AcaoAuditoria.ENVIO, null,
+                    java.util.Map.of("acao", "reenvio-falhas", "quantidade", falhas.size()));
+        }
         return falhas.size();
     }
 
