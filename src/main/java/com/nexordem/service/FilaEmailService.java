@@ -40,6 +40,8 @@ public class FilaEmailService {
     private final EmailMensagemRepository repository;
     private final JavaMailSender mailSender;
     private final QrCodeService qrCode;
+    private final com.nexordem.repository.CertificadoRepository certificados;
+    private final ArquivoService arquivos;
     private final ObjectMapper json;
     private final TransactionTemplate tx;
     private final String remetente;
@@ -47,13 +49,15 @@ public class FilaEmailService {
     private final int maxTentativas;
 
     public FilaEmailService(EmailMensagemRepository repository, JavaMailSender mailSender, QrCodeService qrCode,
-            ObjectMapper json, PlatformTransactionManager transacoes,
+            com.nexordem.repository.CertificadoRepository certificados, ArquivoService arquivos, ObjectMapper json, PlatformTransactionManager transacoes,
             @Value("${api.email.remetente:Nexordem <nao-responda@nexordem.local>}") String remetente,
             @Value("${api.email.limite-por-minuto:30}") int limitePorMinuto,
             @Value("${api.email.max-tentativas:3}") int maxTentativas) {
         this.repository = repository;
         this.mailSender = mailSender;
         this.qrCode = qrCode;
+        this.certificados = certificados;
+        this.arquivos = arquivos;
         this.json = json;
         this.tx = new TransactionTemplate(transacoes);
         this.remetente = remetente;
@@ -121,6 +125,7 @@ public class FilaEmailService {
                 atual.setStatus(StatusEmail.ENVIADO);
                 atual.setEnviadoEm(LocalDateTime.now());
                 atual.setErro(null);
+                marcarCertificadosEnviados(atual);
             } else {
                 atual.setErro(falha.length() > 500 ? falha.substring(0, 500) : falha);
                 if (atual.getTentativas() >= maxTentativas) {
@@ -150,10 +155,30 @@ public class FilaEmailService {
                 if ("QRCODE".equals(a.tipo())) {
                     h.addInline(ContextoEmail.CID_QRCODE, new ByteArrayResource(qrCode.png(a.valor(), 360)),
                             "image/png");
+                } else if ("CERTIFICADO".equals(a.tipo())) {
+                    var c = certificados.findById(Long.valueOf(a.valor())).orElse(null);
+                    if (c == null || c.getArquivo() == null) {
+                        throw new IllegalStateException("Certificado " + a.valor() + " não encontrado");
+                    }
+                    byte[] pdf = arquivos.conteudo(arquivos.buscar(c.getArquivo().getId()));
+                    h.addAttachment("certificado-" + c.getCodigoValidacao() + ".pdf", new ByteArrayResource(pdf),
+                            "application/pdf");
                 }
             }
         }
         return msg;
+    }
+
+    private void marcarCertificadosEnviados(EmailMensagem m) {
+        if (m.getAnexos() == null) {
+            return;
+        }
+        for (Anexo a : json.readValue(m.getAnexos(), new TypeReference<List<Anexo>>() {
+        })) {
+            if ("CERTIFICADO".equals(a.tipo())) {
+                certificados.findById(Long.valueOf(a.valor())).ifPresent(c -> c.setEnviadoPorEmailEm(LocalDateTime.now()));
+            }
+        }
     }
 
     /** Volta uma mensagem com falha (ou cancelada) para a fila. */

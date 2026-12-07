@@ -1,0 +1,830 @@
+package com.nexordem.service;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.security.SecureRandom;
+import java.text.Normalizer;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.nexordem.certificado.ContextoCertificado;
+import com.nexordem.certificado.TemplateCertificado;
+import com.nexordem.dominio.EventosDominio;
+import com.nexordem.dto.CertificadoParticipanteDTO;
+import com.nexordem.dto.CertificadoResumoDTO;
+import com.nexordem.dto.ConfiguracaoCertificadoDTO;
+import com.nexordem.dto.ConsultaInscricaoDTO;
+import com.nexordem.dto.ElegivelCertificadoDTO;
+import com.nexordem.dto.EmissaoCertificadosDTO;
+import com.nexordem.dto.EmitirCertificadosDTO;
+import com.nexordem.dto.EnviarCertificadosDTO;
+import com.nexordem.dto.PainelCertificadosDTO;
+import com.nexordem.dto.ResultadoEnvioCertificadosDTO;
+import com.nexordem.dto.ValidacaoCertificadoDTO;
+import com.nexordem.email.ContextoEmail;
+import com.nexordem.entidade.Arquivo;
+import com.nexordem.entidade.Certificado;
+import com.nexordem.entidade.ConfiguracaoCertificadoEvento;
+import com.nexordem.entidade.EmissaoCertificados;
+import com.nexordem.entidade.EquipeEvento;
+import com.nexordem.entidade.Evento;
+import com.nexordem.entidade.InscricaoEvento;
+import com.nexordem.entidade.ModeloCertificado;
+import com.nexordem.entidade.Pessoa;
+import com.nexordem.entidade.SessaoEvento;
+import com.nexordem.enumerator.AcaoAuditoria;
+import com.nexordem.enumerator.CargaEquipe;
+import com.nexordem.enumerator.FuncaoEquipe;
+import com.nexordem.enumerator.StatusCertificado;
+import com.nexordem.enumerator.StatusEmissao;
+import com.nexordem.enumerator.StatusEvento;
+import com.nexordem.enumerator.StatusInscricao;
+import com.nexordem.enumerator.TipoCertificado;
+import com.nexordem.enumerator.TipoUpload;
+import com.nexordem.exceptions.NegocioException;
+import com.nexordem.exceptions.RecursoNaoEncontradoException;
+import com.nexordem.repository.CertificadoRepository;
+import com.nexordem.repository.ConfiguracaoCertificadoEventoRepository;
+import com.nexordem.repository.EmissaoCertificadosRepository;
+import com.nexordem.repository.EquipeEventoRepository;
+import com.nexordem.repository.EventoRepository;
+import com.nexordem.repository.InscricaoEventoRepository;
+import com.nexordem.repository.ModeloCertificadoRepository;
+import com.nexordem.security.EventoAcessoService;
+import com.nexordem.security.UsuarioLogadoUtil;
+import com.nexordem.utils.CpfUtils;
+
+import lombok.RequiredArgsConstructor;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * Certificados do evento: configuracao, quem tem direito, emissao (individual e em lote, em segundo plano),
+ * reemissao, revogacao, download, envio por e-mail e validacao publica.
+ */
+@Service
+@RequiredArgsConstructor
+public class CertificadoService {
+
+    /** Quem recebe: um inscrito (participante) ou uma linha da equipe. */
+    public record Alvo(Long inscricaoId, Long equipeId) {
+    }
+
+    /** PDF para download. */
+    public record Pdf(String nome, byte[] conteudo) {
+    }
+
+    private static final String ENTIDADE = "Certificado";
+    private static final String ENTIDADE_CONFIG = "ConfiguracaoCertificadoEvento";
+    private static final String ALFABETO = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    private static final String PREFIXO_ASSINATURA = "assinatura-";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final EventoRepository eventos;
+    private final EventoAcessoService acesso;
+    private final CertificadoRepository repository;
+    private final ConfiguracaoCertificadoEventoRepository configuracoes;
+    private final ModeloCertificadoRepository modelos;
+    private final EmissaoCertificadosRepository emissoes;
+    private final InscricaoEventoRepository inscricoes;
+    private final EquipeEventoRepository equipes;
+    private final PresencaService presencas;
+    private final InscricaoPublicaEventoService inscricaoPublica;
+    private final TemplateCertificado template;
+    private final ContextoCertificado contexto;
+    private final ArquivoService arquivos;
+    private final AuditoriaService auditoria;
+    private final EmailsAutomaticosService emails;
+    private final ApplicationEventPublisher publicador;
+    private final ObjectMapper json;
+
+    // ------------------------------------------------------------------ configuracao
+
+    @Transactional(readOnly = true)
+    public ConfiguracaoCertificadoDTO configuracao(Long eventoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        return toDTO(configuracoes.findById(eventoId).orElseGet(() -> new ConfiguracaoCertificadoEvento(eventoId)));
+    }
+
+    @Transactional
+    public ConfiguracaoCertificadoDTO salvarConfiguracao(Long eventoId, ConfiguracaoCertificadoDTO dto) {
+        Evento e = evento(eventoId);
+        acesso.exigirGestao(e);
+        ConfiguracaoCertificadoEvento c = configuracoes.findById(eventoId)
+                .orElseGet(() -> new ConfiguracaoCertificadoEvento(eventoId));
+        ConfiguracaoCertificadoDTO antes = c.getCriadoEm() == null ? null : toDTO(c);
+        c.setModeloParticipante(modeloDoEvento(e, dto.modeloParticipanteId(), c.getModeloParticipante()));
+        c.setModeloPalestrante(modeloDoEvento(e, dto.modeloPalestranteId(), c.getModeloPalestrante()));
+        c.setModeloOrganizador(modeloDoEvento(e, dto.modeloOrganizadorId(), c.getModeloOrganizador()));
+        c.setTextoParticipante(texto(dto.textoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE));
+        c.setTextoPalestrante(texto(dto.textoPalestrante(), ContextoCertificado.TEXTO_EQUIPE));
+        c.setTextoOrganizador(texto(dto.textoOrganizador(), ContextoCertificado.TEXTO_EQUIPE));
+        c.setAssinaturas(assinaturas(eventoId, dto.assinaturas()));
+        c.setIncluirVerso(dto.incluirVerso());
+        c.setCargaEquipe(dto.cargaEquipe());
+        c.setEmitirAoFinalizar(dto.emitirAoFinalizar());
+        configuracoes.saveAndFlush(c);
+        ConfiguracaoCertificadoDTO depois = toDTO(c);
+        auditoria.registrar(ENTIDADE_CONFIG, eventoId, antes == null ? AcaoAuditoria.CRIACAO : AcaoAuditoria.EDICAO,
+                antes, depois);
+        return depois;
+    }
+
+    /** Imagem de assinatura (privada). Devolve o id para usar na configuracao. */
+    @Transactional
+    public UUID receberAssinatura(Long eventoId, MultipartFile arquivo) {
+        Evento e = evento(eventoId);
+        acesso.exigirGestao(e);
+        byte[] conteudo;
+        try {
+            conteudo = arquivo.getBytes();
+        } catch (IOException ex) {
+            throw new NegocioException("ARQUIVO_VAZIO", "Envie um arquivo.");
+        }
+        if (conteudo.length > 1024 * 1024) {
+            throw new NegocioException("ARQUIVO_GRANDE", "A imagem da assinatura deve ter até 1 MB.");
+        }
+        return arquivos.gravar(conteudo, PREFIXO_ASSINATURA + eventoId + ".png", TipoUpload.IMAGEM, false).getId();
+    }
+
+    /** Imagem de assinatura usada no evento (so as que estao na configuracao). */
+    @Transactional(readOnly = true)
+    public Pdf assinatura(Long eventoId, UUID arquivoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        boolean usada = configuracoes.findById(eventoId).map(c -> contexto.lerAssinaturas(c.getAssinaturas()))
+                .orElse(List.of()).stream().anyMatch(a -> arquivoId.equals(a.arquivoId()));
+        if (!usada) {
+            throw new RecursoNaoEncontradoException("Assinatura", arquivoId);
+        }
+        Arquivo a = arquivos.buscar(arquivoId);
+        return new Pdf(a.getContentType(), arquivos.conteudo(a));
+    }
+
+    /** PDF de exemplo com os dados reais do evento e a configuracao ainda nao salva. */
+    @Transactional(readOnly = true)
+    public byte[] previsualizar(Long eventoId, TipoCertificado tipo, ConfiguracaoCertificadoDTO dto) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        ConfiguracaoCertificadoEvento c = new ConfiguracaoCertificadoEvento(eventoId);
+        c.setModeloParticipante(modeloDoEvento(e, dto.modeloParticipanteId(), null));
+        c.setModeloPalestrante(modeloDoEvento(e, dto.modeloPalestranteId(), null));
+        c.setModeloOrganizador(modeloDoEvento(e, dto.modeloOrganizadorId(), null));
+        c.setTextoParticipante(texto(dto.textoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE));
+        c.setTextoPalestrante(texto(dto.textoPalestrante(), ContextoCertificado.TEXTO_EQUIPE));
+        c.setTextoOrganizador(texto(dto.textoOrganizador(), ContextoCertificado.TEXTO_EQUIPE));
+        c.setAssinaturas(assinaturas(eventoId, dto.assinaturas()));
+        c.setIncluirVerso(dto.incluirVerso());
+        Pessoa exemplo = new Pessoa();
+        exemplo.setNomeCompleto("Maria Aparecida Souza");
+        exemplo.setCpf("12345678909");
+        TipoCertificado t = tipo == null ? TipoCertificado.PARTICIPANTE : tipo;
+        String funcao = switch (t) {
+            case PARTICIPANTE -> null;
+            case PALESTRANTE -> "palestrante";
+            case ORGANIZADOR -> "organizadora";
+            case OUTRO -> "mediadora";
+        };
+        var dados = new ContextoCertificado.Dados(e, exemplo, t, funcao, null, e.getCargaHorariaTotal(),
+                "8F2K-91QX-7TZ3", LocalDateTime.now(), exemplo.getNomeCompleto());
+        return renderizar(e, c, dados);
+    }
+
+    // ------------------------------------------------------------------ painel
+
+    @Transactional(readOnly = true)
+    public PainelCertificadosDTO painel(Long eventoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        Levantamento l = levantar(e);
+        String motivo = motivoNaoEmite(e);
+        EmissaoCertificadosDTO emissao = emissoes.findFirstByEventoIdOrderByIdDesc(eventoId).map(this::toDTO)
+                .orElse(null);
+        return new PainelCertificadosDTO(l.participantes(), l.equipe(), e.getFrequenciaMinimaCertificado(),
+                motivo == null, motivo, repository.contar(eventoId, StatusCertificado.VALIDO),
+                repository.contar(eventoId, StatusCertificado.REVOGADO), emissao);
+    }
+
+    @Transactional(readOnly = true)
+    public EmissaoCertificadosDTO emissao(Long eventoId, Long emissaoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        EmissaoCertificados em = emissoes.findById(emissaoId).filter(x -> x.getEventoId().equals(eventoId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Emissão", emissaoId));
+        return toDTO(em);
+    }
+
+    private record Levantamento(List<ElegivelCertificadoDTO> participantes, List<ElegivelCertificadoDTO> equipe) {
+    }
+
+    private Levantamento levantar(Evento e) {
+        List<InscricaoEvento> confirmadas = inscricoes.listarPorStatus(e.getId(), List.of(StatusInscricao.CONFIRMADA));
+        Map<Long, Integer> freq = confirmadas.isEmpty() ? Map.of()
+                : presencas.frequencias(e.getId(), confirmadas.stream().map(InscricaoEvento::getId).toList());
+        Map<Long, Certificado> porInscricao = new HashMap<>();
+        Map<Long, Certificado> porEquipe = new HashMap<>();
+        for (Certificado c : repository.todosDoEvento(e.getId())) {
+            // o valido tem preferencia; senao, o mais recente (revogado)
+            if (c.getInscricao() != null) {
+                porInscricao.merge(c.getInscricao().getId(), c, CertificadoService::preferido);
+            } else if (c.getEquipe() != null) {
+                porEquipe.merge(c.getEquipe().getId(), c, CertificadoService::preferido);
+            }
+        }
+        int minimo = e.getFrequenciaMinimaCertificado();
+        List<ElegivelCertificadoDTO> participantes = new ArrayList<>();
+        for (InscricaoEvento i : confirmadas) {
+            int f = freq.getOrDefault(i.getId(), 0);
+            boolean ok = f >= minimo;
+            Pessoa p = i.getPessoa();
+            participantes.add(new ElegivelCertificadoDTO(TipoCertificado.PARTICIPANTE, i.getId(), null, p.getId(),
+                    p.getNomeCompleto(), cpf(p), p.getEmail(), "participante", null, f, e.getCargaHorariaTotal(), ok,
+                    ok ? null : "Frequência de " + f + "% (mínimo " + minimo + "%)",
+                    resumo(porInscricao.get(i.getId()))));
+        }
+        participantes.sort(Comparator.comparing(ElegivelCertificadoDTO::nome, String.CASE_INSENSITIVE_ORDER));
+        CargaEquipe carga = configuracoes.findById(e.getId()).map(ConfiguracaoCertificadoEvento::getCargaEquipe)
+                .orElse(CargaEquipe.SESSAO_OU_EVENTO);
+        List<ElegivelCertificadoDTO> equipe = new ArrayList<>();
+        for (EquipeEvento q : equipes.listarDoEvento(e.getId())) {
+            if (q.getFuncao() == FuncaoEquipe.CHECKIN) {
+                continue;
+            }
+            Pessoa p = q.getPessoa();
+            equipe.add(new ElegivelCertificadoDTO(ContextoCertificado.tipo(q.getFuncao()), null, q.getId(), p.getId(),
+                    p.getNomeCompleto(), cpf(p), p.getEmail(),
+                    ContextoCertificado.funcao(q.getFuncao(), q.getFuncaoDescricao()),
+                    q.getSessao() == null ? null : q.getSessao().getTitulo(), null, cargaEquipe(e, q, carga), true,
+                    null, resumo(porEquipe.get(q.getId()))));
+        }
+        return new Levantamento(participantes, equipe);
+    }
+
+    private static Certificado preferido(Certificado a, Certificado b) {
+        if (a.getStatus() == StatusCertificado.VALIDO) {
+            return a;
+        }
+        if (b.getStatus() == StatusCertificado.VALIDO) {
+            return b;
+        }
+        return a.getId() > b.getId() ? a : b;
+    }
+
+    /** Nulo quando pode emitir; senao, o motivo. */
+    static String motivoNaoEmite(Evento e) {
+        if (e.getStatus() == StatusEvento.RASCUNHO) {
+            return "O evento ainda não foi publicado.";
+        }
+        if (e.getStatus() == StatusEvento.CANCELADO) {
+            return "O evento foi cancelado.";
+        }
+        if (LocalDateTime.now().isBefore(e.getDataInicio())) {
+            return "Os certificados podem ser emitidos a partir do início do evento.";
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ emissao
+
+    /** Grava a emissao em lote; o processamento comeca depois do commit (em segundo plano). */
+    @Transactional
+    public EmissaoCertificadosDTO emitir(Long eventoId, EmitirCertificadosDTO dto) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        String motivo = motivoNaoEmite(e);
+        if (motivo != null) {
+            throw new NegocioException("CERTIFICADO_INDISPONIVEL", motivo);
+        }
+        Levantamento l = levantar(e);
+        Set<Long> insc = dto.inscricaoIds() == null ? Set.of() : new HashSet<>(dto.inscricaoIds());
+        Set<Long> eq = dto.equipeIds() == null ? Set.of() : new HashSet<>(dto.equipeIds());
+        List<Alvo> alvos = new ArrayList<>();
+        for (ElegivelCertificadoDTO x : l.participantes()) {
+            if (x.elegivel() && semValido(x) && (dto.todosElegiveis() || insc.contains(x.inscricaoId()))) {
+                alvos.add(new Alvo(x.inscricaoId(), null));
+            }
+        }
+        for (ElegivelCertificadoDTO x : l.equipe()) {
+            if (x.elegivel() && semValido(x) && (dto.todosElegiveis() || eq.contains(x.equipeId()))) {
+                alvos.add(new Alvo(null, x.equipeId()));
+            }
+        }
+        if (alvos.isEmpty()) {
+            throw new NegocioException("NADA_A_EMITIR",
+                    "Não há certificados a emitir: as pessoas escolhidas já têm certificado ou não têm direito.");
+        }
+        return toDTO(iniciar(eventoId, alvos, dto.enviarEmail(), UsuarioLogadoUtil.getUsuarioLogado().getId()));
+    }
+
+    private static boolean semValido(ElegivelCertificadoDTO x) {
+        return x.certificado() == null || x.certificado().status() != StatusCertificado.VALIDO;
+    }
+
+    private EmissaoCertificados iniciar(Long eventoId, List<Alvo> alvos, boolean enviarEmail, Long usuarioId) {
+        if (emissoes.existsByEventoIdAndStatus(eventoId, StatusEmissao.PROCESSANDO)) {
+            throw new NegocioException("EMISSAO_EM_ANDAMENTO",
+                    "Já há uma emissão de certificados em andamento neste evento. Aguarde terminar.");
+        }
+        EmissaoCertificados em = new EmissaoCertificados();
+        em.setEventoId(eventoId);
+        em.setAlvos(json.writeValueAsString(alvos));
+        em.setTotal(alvos.size());
+        em.setEnviarEmail(enviarEmail);
+        em.setCriadoPor(usuarioId);
+        try {
+            emissoes.saveAndFlush(em);
+        } catch (DataIntegrityViolationException ex) {
+            throw new NegocioException("EMISSAO_EM_ANDAMENTO",
+                    "Já há uma emissão de certificados em andamento neste evento. Aguarde terminar.");
+        }
+        publicador.publishEvent(new EventosDominio.EmissaoSolicitada(em.getId()));
+        return em;
+    }
+
+    public List<Alvo> lerAlvos(String alvosJson) {
+        return json.readValue(alvosJson, new TypeReference<List<Alvo>>() {
+        });
+    }
+
+    /** Emissao automatica ao finalizar o evento, se configurada (com envio por e-mail). */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void aoFinalizar(EventosDominio.EventoFinalizado ev) {
+        Evento e = eventos.findById(ev.eventoId()).orElse(null);
+        boolean auto = configuracoes.findById(ev.eventoId()).map(ConfiguracaoCertificadoEvento::isEmitirAoFinalizar)
+                .orElse(false);
+        if (e == null || !auto || motivoNaoEmite(e) != null
+                || emissoes.existsByEventoIdAndStatus(e.getId(), StatusEmissao.PROCESSANDO)) {
+            return;
+        }
+        Levantamento l = levantar(e);
+        List<Alvo> alvos = new ArrayList<>();
+        l.participantes().stream().filter(x -> x.elegivel() && semValido(x))
+                .forEach(x -> alvos.add(new Alvo(x.inscricaoId(), null)));
+        l.equipe().stream().filter(x -> x.elegivel() && semValido(x))
+                .forEach(x -> alvos.add(new Alvo(null, x.equipeId())));
+        if (!alvos.isEmpty()) {
+            iniciar(e.getId(), alvos, true, ev.usuarioId());
+        }
+    }
+
+    /**
+     * Emite o certificado de um alvo, na propria transacao (uma falha nao desfaz os outros).
+     * @return false quando ja havia certificado valido
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean emitirAlvo(Long eventoId, Alvo alvo, boolean enviarEmail, Long usuarioId) {
+        Evento e = evento(eventoId);
+        String motivo = motivoNaoEmite(e);
+        if (motivo != null) {
+            throw new NegocioException("CERTIFICADO_INDISPONIVEL", motivo);
+        }
+        boolean jaTem = alvo.inscricaoId() != null
+                ? repository.findByInscricaoIdAndStatus(alvo.inscricaoId(), StatusCertificado.VALIDO).isPresent()
+                : repository.findByEquipeIdAndStatus(alvo.equipeId(), StatusCertificado.VALIDO).isPresent();
+        if (jaTem) {
+            return false;
+        }
+        Certificado c = gerar(e, alvo, usuarioId);
+        auditoria.registrarComo(usuarioId, ENTIDADE, c.getId(), AcaoAuditoria.CRIACAO, null, auditavel(c));
+        if (enviarEmail) {
+            emails.enfileirarCertificado(c, contexto.urlValidacao(c.getCodigoValidacao()));
+        }
+        return true;
+    }
+
+    /** Nome para a lista de falhas da emissao. */
+    @Transactional(readOnly = true)
+    public String nomeDoAlvo(Alvo alvo) {
+        if (alvo.inscricaoId() != null) {
+            return inscricoes.findById(alvo.inscricaoId()).map(i -> i.getPessoa().getNomeCompleto())
+                    .orElse("Inscrição " + alvo.inscricaoId());
+        }
+        return equipes.findById(alvo.equipeId()).map(q -> q.getPessoa().getNomeCompleto())
+                .orElse("Equipe " + alvo.equipeId());
+    }
+
+    @Transactional
+    public CertificadoResumoDTO emitirUm(Long eventoId, Alvo alvo) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        Long usuarioId = UsuarioLogadoUtil.getUsuarioLogado().getId();
+        String motivo = motivoNaoEmite(e);
+        if (motivo != null) {
+            throw new NegocioException("CERTIFICADO_INDISPONIVEL", motivo);
+        }
+        boolean jaTem = alvo.inscricaoId() != null
+                ? repository.findByInscricaoIdAndStatus(alvo.inscricaoId(), StatusCertificado.VALIDO).isPresent()
+                : repository.findByEquipeIdAndStatus(alvo.equipeId(), StatusCertificado.VALIDO).isPresent();
+        if (jaTem) {
+            throw new NegocioException("CERTIFICADO_JA_EMITIDO",
+                    "Esta pessoa já tem certificado válido. Use a reemissão para gerar outra versão.");
+        }
+        Certificado c = gerar(e, alvo, usuarioId);
+        auditoria.registrar(ENTIDADE, c.getId(), AcaoAuditoria.CRIACAO, null, auditavel(c));
+        return resumo(c);
+    }
+
+    /** Gera nova versao com os dados atuais (ex.: nome corrigido); a anterior fica substituida. */
+    @Transactional
+    public CertificadoResumoDTO reemitir(Long eventoId, Long certificadoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        Certificado antigo = certificadoDoEvento(eventoId, certificadoId);
+        if (antigo.getStatus() != StatusCertificado.VALIDO) {
+            throw new NegocioException("CERTIFICADO_NAO_VALIDO", "Só é possível reemitir um certificado válido.");
+        }
+        Alvo alvo;
+        if (antigo.getInscricao() != null) {
+            alvo = new Alvo(antigo.getInscricao().getId(), null);
+        } else if (antigo.getEquipe() != null) {
+            alvo = new Alvo(null, antigo.getEquipe().getId());
+        } else {
+            throw new NegocioException("CERTIFICADO_SEM_ORIGEM",
+                    "A pessoa não está mais na equipe do evento; não é possível reemitir.");
+        }
+        Map<String, Object> antes = auditavel(antigo);
+        antigo.setStatus(StatusCertificado.SUBSTITUIDO);
+        repository.saveAndFlush(antigo);
+        Certificado novo = gerar(e, alvo, UsuarioLogadoUtil.getUsuarioLogado().getId());
+        antigo.setSubstituidoPor(novo);
+        repository.save(antigo);
+        auditoria.registrar(ENTIDADE, antigo.getId(), AcaoAuditoria.EDICAO, antes, auditavel(antigo));
+        auditoria.registrar(ENTIDADE, novo.getId(), AcaoAuditoria.CRIACAO, null, auditavel(novo));
+        return resumo(novo);
+    }
+
+    @Transactional
+    public CertificadoResumoDTO revogar(Long eventoId, Long certificadoId, String motivo) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        Certificado c = certificadoDoEvento(eventoId, certificadoId);
+        if (c.getStatus() != StatusCertificado.VALIDO) {
+            throw new NegocioException("CERTIFICADO_NAO_VALIDO", "Este certificado já não está válido.");
+        }
+        Map<String, Object> antes = auditavel(c);
+        c.setStatus(StatusCertificado.REVOGADO);
+        c.setMotivoRevogacao(motivo.trim());
+        c.setRevogadoEm(LocalDateTime.now());
+        repository.saveAndFlush(c);
+        auditoria.registrar(ENTIDADE, c.getId(), AcaoAuditoria.INATIVACAO, antes, auditavel(c));
+        return resumo(c);
+    }
+
+    private Certificado gerar(Evento e, Alvo alvo, Long usuarioId) {
+        ConfiguracaoCertificadoEvento cfg = configuracoes.findById(e.getId())
+                .orElseGet(() -> new ConfiguracaoCertificadoEvento(e.getId()));
+        Pessoa pessoa;
+        InscricaoEvento inscricao = null;
+        EquipeEvento equipe = null;
+        TipoCertificado tipo;
+        String funcao = null;
+        SessaoEvento sessao = null;
+        int carga;
+        long anteriores;
+        if (alvo.inscricaoId() != null) {
+            inscricao = inscricoes.findById(alvo.inscricaoId()).filter(i -> i.getEvento().getId().equals(e.getId()))
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição", alvo.inscricaoId()));
+            if (inscricao.getStatus() != StatusInscricao.CONFIRMADA) {
+                throw new NegocioException("CERTIFICADO_SEM_DIREITO", "A inscrição não está confirmada.");
+            }
+            int f = presencas.frequencias(e.getId(), List.of(inscricao.getId())).getOrDefault(inscricao.getId(), 0);
+            if (f < e.getFrequenciaMinimaCertificado()) {
+                throw new NegocioException("CERTIFICADO_SEM_DIREITO", "Frequência de " + f + "% (mínimo "
+                        + e.getFrequenciaMinimaCertificado() + "%).");
+            }
+            pessoa = inscricao.getPessoa();
+            tipo = TipoCertificado.PARTICIPANTE;
+            carga = e.getCargaHorariaTotal();
+            anteriores = repository.countByInscricaoId(inscricao.getId());
+        } else {
+            equipe = equipes.findById(alvo.equipeId()).filter(q -> q.getEvento().getId().equals(e.getId()))
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Integrante da equipe", alvo.equipeId()));
+            if (equipe.getFuncao() == FuncaoEquipe.CHECKIN) {
+                throw new NegocioException("CERTIFICADO_SEM_DIREITO", "A equipe de check-in não recebe certificado.");
+            }
+            pessoa = equipe.getPessoa();
+            tipo = ContextoCertificado.tipo(equipe.getFuncao());
+            funcao = ContextoCertificado.funcao(equipe.getFuncao(), equipe.getFuncaoDescricao());
+            sessao = equipe.getSessao();
+            carga = cargaEquipe(e, equipe, cfg.getCargaEquipe());
+            anteriores = repository.countByEquipeId(equipe.getId());
+        }
+        String codigo = novoCodigo();
+        LocalDateTime agora = LocalDateTime.now();
+        String nome = pessoa.getNomeCompleto().trim();
+        var dados = new ContextoCertificado.Dados(e, pessoa, tipo, funcao, sessao, carga, codigo, agora, nome);
+        byte[] pdf = renderizar(e, cfg, dados);
+        Arquivo arquivo = arquivos.gravar(pdf, "certificado-" + codigo + ".pdf", TipoUpload.PDF, false);
+
+        Certificado c = new Certificado();
+        c.setEvento(e);
+        c.setPessoa(pessoa);
+        c.setInscricao(inscricao);
+        c.setEquipe(equipe);
+        c.setTipo(tipo);
+        c.setFuncao(funcao == null ? null : (funcao.length() > 100 ? funcao.substring(0, 100) : funcao));
+        c.setCodigoValidacao(codigo);
+        c.setCargaHoraria(carga);
+        c.setNomeImpresso(nome.length() > 200 ? nome.substring(0, 200) : nome);
+        c.setArquivo(arquivo);
+        c.setHashArquivo(arquivo.getHashSha256());
+        c.setVersao((int) anteriores + 1);
+        c.setEmitidoEm(agora);
+        c.setEmitidoPor(usuarioId);
+        return repository.saveAndFlush(c);
+    }
+
+    private byte[] renderizar(Evento e, ConfiguracaoCertificadoEvento cfg, ContextoCertificado.Dados dados) {
+        ModeloCertificado m = switch (dados.tipo()) {
+            case PARTICIPANTE -> null;
+            case PALESTRANTE -> cfg.getModeloPalestrante();
+            case ORGANIZADOR, OUTRO -> cfg.getModeloOrganizador();
+        };
+        if (m == null) {
+            m = cfg.getModeloParticipante();
+        }
+        if (m == null) {
+            m = modelos.ativosPara(e.getUnidade().getId()).stream().findFirst()
+                    .orElseThrow(() -> new NegocioException("SEM_MODELO_CERTIFICADO",
+                            "Não há modelo de certificado ativo para esta unidade."));
+        }
+        String texto = switch (dados.tipo()) {
+            case PARTICIPANTE -> Objects.requireNonNullElse(cfg.getTextoParticipante(),
+                    ContextoCertificado.TEXTO_PARTICIPANTE);
+            case PALESTRANTE -> Objects.requireNonNullElse(cfg.getTextoPalestrante(), ContextoCertificado.TEXTO_EQUIPE);
+            case ORGANIZADOR, OUTRO -> Objects.requireNonNullElse(cfg.getTextoOrganizador(),
+                    ContextoCertificado.TEXTO_EQUIPE);
+        };
+        var ctx = contexto.montar(dados, texto, cfg.getAssinaturas(), template);
+        var layout = new TemplateCertificado.Layout(m.getHtmlConteudo(), m.getCssConteudo(), m.getVersoHtml(),
+                m.getOrientacao());
+        return template.pdf(layout, ctx.valores(), ctx.brutos(), cfg.isIncluirVerso() && m.getVersoHtml() != null);
+    }
+
+    private static int cargaEquipe(Evento e, EquipeEvento q, CargaEquipe carga) {
+        if (carga == CargaEquipe.SESSAO_OU_EVENTO && q.getSessao() != null && q.getSessao().getCargaHoraria() > 0) {
+            return q.getSessao().getCargaHoraria();
+        }
+        return e.getCargaHorariaTotal();
+    }
+
+    private String novoCodigo() {
+        for (int t = 0; t < 10; t++) {
+            StringBuilder sb = new StringBuilder(14);
+            for (int i = 0; i < 12; i++) {
+                if (i > 0 && i % 4 == 0) {
+                    sb.append('-');
+                }
+                sb.append(ALFABETO.charAt(RANDOM.nextInt(ALFABETO.length())));
+            }
+            String c = sb.toString();
+            if (!repository.existsByCodigoValidacao(c)) {
+                return c;
+            }
+        }
+        throw new IllegalStateException("Não foi possível gerar um código de validação único");
+    }
+
+    // ------------------------------------------------------------------ download e e-mail
+
+    @Transactional(readOnly = true)
+    public Pdf pdf(Long eventoId, Long certificadoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        return conteudo(certificadoDoEvento(eventoId, certificadoId));
+    }
+
+    /** Arquivos dos certificados validos do evento, para o ZIP. */
+    public record ItemZip(String nome, Arquivo arquivo) {
+    }
+
+    @Transactional(readOnly = true)
+    public List<ItemZip> itensZip(Long eventoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        List<Certificado> lista = repository.doEvento(eventoId, StatusCertificado.VALIDO);
+        if (lista.isEmpty()) {
+            throw new NegocioException("SEM_CERTIFICADOS", "Nenhum certificado válido emitido neste evento.");
+        }
+        Set<String> usados = new HashSet<>();
+        List<ItemZip> r = new ArrayList<>();
+        for (Certificado c : lista) {
+            String base = arquivoSeguro(c.getNomeImpresso()) + " - " + c.getCodigoValidacao();
+            String nome = base + ".pdf";
+            for (int n = 2; !usados.add(nome); n++) {
+                nome = base + " (" + n + ").pdf";
+            }
+            r.add(new ItemZip(nome, (Arquivo) org.hibernate.Hibernate.unproxy(c.getArquivo())));
+        }
+        return r;
+    }
+
+    public void escreverZip(List<ItemZip> itens, OutputStream saida) throws IOException {
+        try (ZipOutputStream zip = new ZipOutputStream(saida)) {
+            for (ItemZip i : itens) {
+                zip.putNextEntry(new ZipEntry(i.nome()));
+                zip.write(arquivos.conteudo(i.arquivo()));
+                zip.closeEntry();
+            }
+        }
+    }
+
+    @Transactional
+    public ResultadoEnvioCertificadosDTO enviar(Long eventoId, EnviarCertificadosDTO dto) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        List<Certificado> lista;
+        if (dto.todosNaoEnviados()) {
+            lista = repository.doEvento(eventoId, StatusCertificado.VALIDO).stream()
+                    .filter(c -> c.getEnviadoPorEmailEm() == null).toList();
+        } else if (dto.certificadoIds() != null && !dto.certificadoIds().isEmpty()) {
+            lista = repository.porIds(eventoId, dto.certificadoIds()).stream()
+                    .filter(c -> c.getStatus() == StatusCertificado.VALIDO).toList();
+        } else {
+            lista = List.of();
+        }
+        if (lista.isEmpty()) {
+            throw new NegocioException("NADA_A_ENVIAR", "Nenhum certificado válido para enviar.");
+        }
+        int ok = 0;
+        int sem = 0;
+        for (Certificado c : lista) {
+            if (emails.enfileirarCertificado(c, contexto.urlValidacao(c.getCodigoValidacao()))) {
+                ok++;
+            } else {
+                sem++;
+            }
+        }
+        return new ResultadoEnvioCertificadosDTO(ok, sem);
+    }
+
+    // ------------------------------------------------------------------ publico
+
+    @Transactional(readOnly = true)
+    public ValidacaoCertificadoDTO validar(String codigo) {
+        String cod = codigo == null ? "" : codigo.trim().toUpperCase();
+        Certificado c = repository.porCodigo(cod)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Certificado", cod));
+        Evento e = c.getEvento();
+        return new ValidacaoCertificadoDTO(c.getCodigoValidacao(), c.getStatus(), c.getNomeImpresso(),
+                ContextoCertificado.nomeTipo(c.getTipo()), c.getFuncao(), e.getTitulo(),
+                ContextoCertificado.periodo(e.getDataInicio().toLocalDate(), e.getDataFim().toLocalDate()),
+                ContextoCertificado.descricaoUnidade(e.getUnidade()), ContextoEmail.cargaHoraria(c.getCargaHoraria()),
+                c.getEmitidoEm(), c.getMotivoRevogacao(), c.getRevogadoEm(), c.getHashArquivo());
+    }
+
+    /** Certificados validos de quem se identificou com o codigo da inscricao + CPF. */
+    @Transactional(readOnly = true)
+    public List<CertificadoParticipanteDTO> doParticipante(ConsultaInscricaoDTO dto) {
+        InscricaoEvento i = inscricaoPublica.localizar(dto);
+        return repository.validosDaPessoa(i.getEvento().getId(), i.getPessoa().getId()).stream()
+                .map(c -> new CertificadoParticipanteDTO(c.getCodigoValidacao(),
+                        ContextoCertificado.nomeTipo(c.getTipo()), c.getFuncao(), i.getEvento().getTitulo(),
+                        ContextoEmail.cargaHoraria(c.getCargaHoraria()), c.getEmitidoEm()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Pdf pdfDoParticipante(ConsultaInscricaoDTO dto, String codigo) {
+        InscricaoEvento i = inscricaoPublica.localizar(dto);
+        Certificado c = repository.validosDaPessoa(i.getEvento().getId(), i.getPessoa().getId()).stream()
+                .filter(x -> x.getCodigoValidacao().equalsIgnoreCase(codigo == null ? "" : codigo.trim()))
+                .findFirst().orElseThrow(() -> new RecursoNaoEncontradoException("Certificado", codigo));
+        return conteudo(c);
+    }
+
+    // ------------------------------------------------------------------ apoio
+
+    private Pdf conteudo(Certificado c) {
+        return new Pdf("certificado-" + c.getCodigoValidacao() + ".pdf",
+                arquivos.conteudo(arquivos.buscar(c.getArquivo().getId())));
+    }
+
+    private Evento evento(Long id) {
+        return eventos.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Evento", id));
+    }
+
+    private Certificado certificadoDoEvento(Long eventoId, Long id) {
+        return repository.findById(id).filter(c -> c.getEvento().getId().equals(eventoId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Certificado", id));
+    }
+
+    /** Modelo ativo da unidade do evento (ou do sistema). Mantem o atual mesmo se foi desativado depois. */
+    private ModeloCertificado modeloDoEvento(Evento e, Long id, ModeloCertificado atual) {
+        if (id == null) {
+            return null;
+        }
+        if (atual != null && id.equals(atual.getId())) {
+            return atual;
+        }
+        return modelos.ativosPara(e.getUnidade().getId()).stream().filter(m -> m.getId().equals(id)).findFirst()
+                .orElseThrow(() -> new NegocioException("MODELO_INVALIDO",
+                        "Modelo de certificado não encontrado ou inativo para esta unidade."));
+    }
+
+    /** Texto igual ao padrao (ou vazio) fica nulo, para acompanhar o padrao do sistema. */
+    private String texto(String valor, String padrao) {
+        if (valor == null || valor.isBlank() || valor.trim().equals(padrao)) {
+            return null;
+        }
+        template.validar(valor);
+        return valor.trim();
+    }
+
+    private String assinaturas(Long eventoId, List<ConfiguracaoCertificadoDTO.Assinatura> lista) {
+        if (lista == null || lista.isEmpty()) {
+            return null;
+        }
+        List<Map<String, Object>> r = new ArrayList<>();
+        for (ConfiguracaoCertificadoDTO.Assinatura a : lista) {
+            if (a.arquivoId() != null) {
+                Arquivo arq = arquivos.buscar(a.arquivoId());
+                // so imagens enviadas como assinatura deste evento
+                if (!arq.getNomeOriginal().equals(PREFIXO_ASSINATURA + eventoId + ".png")) {
+                    throw new NegocioException("ASSINATURA_INVALIDA", "Imagem de assinatura inválida.");
+                }
+            }
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("nome", a.nome().trim());
+            m.put("cargo", a.cargo() == null ? "" : a.cargo().trim());
+            m.put("arquivoId", a.arquivoId() == null ? null : a.arquivoId().toString());
+            r.add(m);
+        }
+        return json.writeValueAsString(r);
+    }
+
+    private ConfiguracaoCertificadoDTO toDTO(ConfiguracaoCertificadoEvento c) {
+        List<ConfiguracaoCertificadoDTO.Assinatura> ass = contexto.lerAssinaturas(c.getAssinaturas()).stream()
+                .map(a -> new ConfiguracaoCertificadoDTO.Assinatura(a.nome(), a.cargo(), a.arquivoId())).toList();
+        return new ConfiguracaoCertificadoDTO(id(c.getModeloParticipante()), id(c.getModeloPalestrante()),
+                id(c.getModeloOrganizador()),
+                Objects.requireNonNullElse(c.getTextoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE),
+                Objects.requireNonNullElse(c.getTextoPalestrante(), ContextoCertificado.TEXTO_EQUIPE),
+                Objects.requireNonNullElse(c.getTextoOrganizador(), ContextoCertificado.TEXTO_EQUIPE), ass,
+                c.isIncluirVerso(), c.getCargaEquipe(), c.isEmitirAoFinalizar());
+    }
+
+    private static Long id(ModeloCertificado m) {
+        return m == null ? null : m.getId();
+    }
+
+    EmissaoCertificadosDTO toDTO(EmissaoCertificados e) {
+        List<EmissaoCertificadosDTO.Erro> erros = e.getErros() == null ? List.of()
+                : json.readValue(e.getErros(), new TypeReference<List<EmissaoCertificadosDTO.Erro>>() {
+                });
+        return new EmissaoCertificadosDTO(e.getId(), e.getStatus(), e.getTotal(), e.getProcessados(),
+                e.getEmitidos(), e.getFalhas(), erros, e.isEnviarEmail(), e.getCriadoEm(), e.getConcluidaEm());
+    }
+
+    private static CertificadoResumoDTO resumo(Certificado c) {
+        return c == null ? null
+                : new CertificadoResumoDTO(c.getId(), c.getCodigoValidacao(), c.getStatus(), c.getVersao(),
+                        c.getCargaHoraria(), c.getEmitidoEm(), c.getEnviadoPorEmailEm(), c.getMotivoRevogacao());
+    }
+
+    private static Map<String, Object> auditavel(Certificado c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("codigo", c.getCodigoValidacao());
+        m.put("nome", c.getNomeImpresso());
+        m.put("tipo", c.getTipo());
+        m.put("funcao", c.getFuncao());
+        m.put("cargaHoraria", c.getCargaHoraria());
+        m.put("versao", c.getVersao());
+        m.put("status", c.getStatus());
+        m.put("motivoRevogacao", c.getMotivoRevogacao());
+        m.put("hash", c.getHashArquivo());
+        return m;
+    }
+
+    private static String cpf(Pessoa p) {
+        return p.getCpf() == null ? null : CpfUtils.mascarar(p.getCpf());
+    }
+
+    private static String arquivoSeguro(String nome) {
+        String n = Normalizer.normalize(nome, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
+        n = n.replaceAll("[^A-Za-z0-9 .-]", "").trim();
+        return n.isEmpty() ? "certificado" : (n.length() > 80 ? n.substring(0, 80) : n);
+    }
+}

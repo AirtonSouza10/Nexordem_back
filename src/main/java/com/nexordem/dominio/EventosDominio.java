@@ -27,4 +27,12 @@ public final class EventosDominio {
     /** Evento cancelado: as inscricoes ativas sao canceladas na mesma transacao. */
     public record EventoCancelado(Long eventoId, String motivo) {
     }
+
+    /** Evento finalizado (pode disparar a emissao automatica de certificados). */
+    public record EventoFinalizado(Long eventoId, Long usuarioId) {
+    }
+
+    /** Emissao de certificados em lote gravada: o processamento roda em segundo plano depois do commit. */
+    public record EmissaoSolicitada(Long emissaoId) {
+    }
 }

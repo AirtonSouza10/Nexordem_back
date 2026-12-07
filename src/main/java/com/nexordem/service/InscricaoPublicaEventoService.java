@@ -207,7 +207,8 @@ public class InscricaoPublicaEventoService {
 
     // ------------------------------------------------------------------
 
-    private InscricaoEvento localizar(ConsultaInscricaoDTO dto) {
+    /** Inscricao pelo codigo + CPF (tambem usada para baixar certificados). */
+    InscricaoEvento localizar(ConsultaInscricaoDTO dto) {
         String cpf = CpfUtils.normalizar(dto.cpf());
         return inscricaoRepository.findByCodigo(dto.codigo().trim().toUpperCase())
                 .filter(i -> cpf != null && cpf.equals(i.getPessoa().getCpf()))

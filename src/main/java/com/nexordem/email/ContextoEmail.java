@@ -70,6 +70,28 @@ public class ContextoEmail {
         return new Contexto(v, brutos, e.getUnidade().getNome());
     }
 
+    /** E-mail de envio de certificado (participante ou equipe, que nao tem inscricao). */
+    public Contexto doCertificado(com.nexordem.entidade.Certificado c, String urlValidacao) {
+        Evento e = c.getEvento();
+        Pessoa p = c.getPessoa();
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put("participante.nome", c.getNomeImpresso());
+        v.put("participante.primeiroNome", primeiroNome(c.getNomeImpresso()));
+        v.put("participante.cpf", p.getCpf() == null ? "" : CpfUtils.mascarar(p.getCpf()));
+        v.put("participante.oab", p.getOabNumero() == null ? "" : p.getOabNumero() + "/" + p.getOabUf());
+        v.put("participante.email", p.getEmail());
+        evento(v, e);
+        InscricaoEvento i = c.getInscricao();
+        v.put("inscricao.codigo", i == null ? "" : i.getCodigo());
+        v.put("inscricao.linkConsulta", i == null ? "" : frontUrl + "/minha-inscricao?codigo=" + i.getCodigo());
+        v.put("certificado.codigo", c.getCodigoValidacao());
+        v.put("certificado.urlValidacao", urlValidacao);
+        Map<String, String> brutos = new LinkedHashMap<>();
+        brutos.put("inscricao.qrcode", "");
+        brutos.put("inscricao.orientacao", "");
+        return new Contexto(v, brutos, e.getUnidade().getNome());
+    }
+
     /** Dados de exemplo das variaveis, para pre-visualizar um modelo sem inscricao real. */
     public Contexto ficticio() {
         Map<String, String> v = new LinkedHashMap<>();

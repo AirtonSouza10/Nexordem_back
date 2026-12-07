@@ -150,6 +150,36 @@ public class EmailsAutomaticosService {
         return fila.enfileirar(m, anexos);
     }
 
+    /**
+     * Poe na fila o e-mail com o certificado em anexo (modelo CERTIFICADO da unidade ou do sistema).
+     * @return false se a pessoa nao tem e-mail ou nao ha modelo ativo
+     */
+    public boolean enfileirarCertificado(com.nexordem.entidade.Certificado c, String urlValidacao) {
+        String email = c.getPessoa().getEmail();
+        if (email == null || email.isBlank()) {
+            return false;
+        }
+        Evento ev = c.getEvento();
+        List<ModeloEmail> candidatos = modelos.ativosPara(FinalidadeEmail.CERTIFICADO, ev.getUnidade().getId());
+        if (candidatos.isEmpty()) {
+            return false;
+        }
+        ModeloEmail modelo = candidatos.get(0);
+        ContextoEmail.Contexto ctx = contexto.doCertificado(c, urlValidacao);
+        EmailMensagem m = new EmailMensagem();
+        m.setEventoId(ev.getId());
+        m.setInscricaoId(c.getInscricao() == null ? null : c.getInscricao().getId());
+        m.setPessoaId(c.getPessoa().getId());
+        m.setFinalidade(FinalidadeEmail.CERTIFICADO);
+        m.setDestinatario(email.trim());
+        m.setNomeDestinatario(c.getNomeImpresso());
+        m.setAssunto(template.assunto(modelo.getAssunto(), ctx.valores()));
+        m.setCorpoHtml(template.corpo(modelo.getCorpoHtml(), ctx.valores(), ctx.brutos(), ctx.unidade()));
+        // um envio por minuto por certificado (evita duplicar no clique repetido, mas permite reenviar depois)
+        m.setChave("CERTIFICADO:" + c.getId() + ":" + LocalDateTime.now().withSecond(0).withNano(0));
+        return fila.enfileirar(m, List.of(new FilaEmailService.Anexo("CERTIFICADO", String.valueOf(c.getId()))));
+    }
+
     private ConfiguracaoEmailEvento configuracao(InscricaoEvento i) {
         Long id = i.getEvento().getId();
         return configuracoes.findById(id).orElseGet(() -> new ConfiguracaoEmailEvento(id));

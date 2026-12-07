@@ -189,6 +189,10 @@ public class EventoService {
         EventoResponseDTO antes = toResponse(evento, PapelEvento.GESTAO);
         evento.setStatus(novo);
         eventoRepository.saveAndFlush(evento);
+        if (novo == StatusEvento.FINALIZADO) {
+            publicador.publishEvent(new EventosDominio.EventoFinalizado(id,
+                    com.nexordem.security.UsuarioLogadoUtil.getUsuarioLogado().getId()));
+        }
         EventoResponseDTO depois = toResponse(evento, PapelEvento.GESTAO);
         auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EDICAO, antes, depois);
         return depois;

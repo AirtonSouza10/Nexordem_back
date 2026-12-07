@@ -127,7 +127,7 @@ public class TemplateEmail {
 
     /** "evento.titulo" -> {evento: {titulo: ...}} para o Mustache navegar. */
     @SuppressWarnings("unchecked")
-    static Map<String, Object> aninhar(Map<String, String> planos) {
+    public static Map<String, Object> aninhar(Map<String, String> planos) {
         Map<String, Object> raiz = new LinkedHashMap<>();
         for (var e : planos.entrySet()) {
             String[] partes = e.getKey().split("\\.");

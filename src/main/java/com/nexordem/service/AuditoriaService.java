@@ -41,8 +41,15 @@ public class AuditoriaService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void registrar(String entidade, Long entidadeId, AcaoAuditoria acao, Object antes, Object depois) {
+        registrarComo(usuarioIdOuNulo(), entidade, entidadeId, acao, antes, depois);
+    }
+
+    /** Para tarefas em segundo plano (sem usuario logado na thread): informa quem pediu a operacao. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registrarComo(Long usuarioId, String entidade, Long entidadeId, AcaoAuditoria acao, Object antes,
+            Object depois) {
         Auditoria a = new Auditoria();
-        a.setUsuarioId(usuarioIdOuNulo());
+        a.setUsuarioId(usuarioId);
         a.setEntidade(entidade);
         a.setEntidadeId(entidadeId);
         a.setAcao(acao);
