@@ -236,10 +236,10 @@ public class CertificadoService {
         return toDTO(em);
     }
 
-    private record Levantamento(List<ElegivelCertificadoDTO> participantes, List<ElegivelCertificadoDTO> equipe) {
+    record Levantamento(List<ElegivelCertificadoDTO> participantes, List<ElegivelCertificadoDTO> equipe) {
     }
 
-    private Levantamento levantar(Evento e) {
+    Levantamento levantar(Evento e) {
         List<InscricaoEvento> confirmadas = inscricoes.listarPorStatus(e.getId(), List.of(StatusInscricao.CONFIRMADA));
         Map<Long, Integer> freq = confirmadas.isEmpty() ? Map.of()
                 : presencas.frequencias(e.getId(), confirmadas.stream().map(InscricaoEvento::getId).toList());

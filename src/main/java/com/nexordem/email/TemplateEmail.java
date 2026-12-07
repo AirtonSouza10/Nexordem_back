@@ -90,8 +90,20 @@ public class TemplateEmail {
 
     /** Corpo pronto para envio: variaveis, lista branca de tags, variaveis brutas e o layout padrao. */
     public String corpo(String template, Map<String, String> valores, Map<String, String> brutos, String unidade) {
-        return layout(executar(template, valores, brutos), unidade);
+        return layout(executar(template, valores, brutos), unidade, false);
     }
+
+    /**
+     * Corpo de comunicado (campanha): igual ao {@link #corpo}, com o link de descadastro no rodape. O endereco
+     * do link entra no envio, no lugar de {@link #LINK_DESCADASTRO}.
+     */
+    public String corpoComunicado(String template, Map<String, String> valores, Map<String, String> brutos,
+            String unidade) {
+        return layout(executar(template, valores, brutos), unidade, true);
+    }
+
+    /** Marca trocada pelo link de descadastro de cada mensagem na hora do envio. */
+    public static final String LINK_DESCADASTRO = "NEXLINKDESCADASTRO";
 
     private String executar(String template, Map<String, String> valores, Map<String, String> brutos) {
         String t = neutralizar(template);
@@ -140,8 +152,10 @@ public class TemplateEmail {
         return raiz;
     }
 
-    private static String layout(String conteudo, String unidade) {
+    private static String layout(String conteudo, String unidade, boolean comDescadastro) {
         String rodape = unidade == null || unidade.isBlank() ? "" : HtmlUtils.htmlEscape(unidade);
+        String descadastro = comDescadastro ? "<br><a href=\"" + LINK_DESCADASTRO
+                + "\" style=\"color:#6b7280;\">Não quero mais receber comunicados</a>" : "";
         return """
                 <!DOCTYPE html>
                 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
@@ -154,7 +168,8 @@ public class TemplateEmail {
                 </td></tr>
                 <tr><td style="padding:16px 32px;border-top:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">
                 """ + rodape + """
-                <br>Mensagem automática enviada pelo Nexordem.</td></tr>
+                <br>Mensagem automática enviada pelo Nexordem.""" + descadastro + """
+                </td></tr>
                 </table></td></tr></table></body></html>""";
     }
 }

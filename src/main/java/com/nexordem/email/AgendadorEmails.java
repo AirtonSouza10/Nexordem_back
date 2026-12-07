@@ -6,6 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
+import com.nexordem.service.CampanhaEmailService;
 import com.nexordem.service.EmailsAutomaticosService;
 import com.nexordem.service.FilaEmailService;
 
@@ -21,13 +22,27 @@ public class AgendadorEmails {
 
     private final FilaEmailService fila;
     private final EmailsAutomaticosService automaticos;
+    private final CampanhaEmailService campanhas;
 
     @Scheduled(fixedDelayString = "${api.email.intervalo-ms:15000}", initialDelay = 20000)
     public void enviarFila() {
         try {
+            int iniciadas = campanhas.iniciarAgendadas();
+            if (iniciadas > 0) {
+                log.info("{} campanha(s) agendada(s) iniciada(s)", iniciadas);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Erro ao iniciar campanhas agendadas: {}", e.getMessage());
+        }
+        try {
             fila.processarFila();
         } catch (RuntimeException e) {
             log.warn("Erro ao processar a fila de e-mails: {}", e.getMessage());
+        }
+        try {
+            campanhas.encerrarConcluidas();
+        } catch (RuntimeException e) {
+            log.warn("Erro ao encerrar campanhas: {}", e.getMessage());
         }
     }
 

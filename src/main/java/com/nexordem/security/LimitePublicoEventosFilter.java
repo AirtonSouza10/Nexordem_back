@@ -26,6 +26,7 @@ public class LimitePublicoEventosFilter extends OncePerRequestFilter {
 
     private static final String EVENTOS = RequestMappingConstants.PUBLICO + "/eventos/";
     private static final String MINHA = RequestMappingConstants.PUBLICO + "/inscricoes-evento/";
+    private static final String DESCADASTRO = RequestMappingConstants.PUBLICO + "/descadastro/";
 
     private final LimiteRequisicoes inscricao;
     private final LimiteRequisicoes consulta;
@@ -53,7 +54,7 @@ public class LimitePublicoEventosFilter extends OncePerRequestFilter {
             return null;
         }
         String uri = request.getRequestURI();
-        if (uri.startsWith(MINHA)) {
+        if (uri.startsWith(MINHA) || uri.startsWith(DESCADASTRO)) {
             return consulta;
         }
         if (uri.startsWith(EVENTOS) && uri.endsWith("/inscricoes")) {

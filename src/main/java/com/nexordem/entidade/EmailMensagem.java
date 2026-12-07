@@ -28,6 +28,10 @@ public class EmailMensagem extends EntidadeBase {
     @Column(name = "evento_id")
     private Long eventoId;
 
+    /** Campanha que gerou o e-mail (nulo nos automaticos). */
+    @Column(name = "envio_id")
+    private Long envioId;
+
     @Column(name = "inscricao_id")
     private Long inscricaoId;
 

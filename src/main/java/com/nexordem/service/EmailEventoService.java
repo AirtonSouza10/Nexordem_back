@@ -83,7 +83,7 @@ public class EmailEventoService {
     @Transactional(readOnly = true)
     public String corpo(Long eventoId, Long id) {
         acesso.exigirOrganizacao(eventoService.carregar(eventoId));
-        return carregar(eventoId, id).getCorpoHtml();
+        return carregar(eventoId, id).getCorpoHtml().replace(com.nexordem.email.TemplateEmail.LINK_DESCADASTRO, "#");
     }
 
     @Transactional

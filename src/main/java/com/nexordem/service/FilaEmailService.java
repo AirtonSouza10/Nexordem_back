@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.core.io.ByteArrayResource;
 
 import com.nexordem.email.ContextoEmail;
+import com.nexordem.email.TemplateEmail;
 import com.nexordem.entidade.EmailMensagem;
 import com.nexordem.enumerator.StatusEmail;
 import com.nexordem.repository.EmailMensagemRepository;
@@ -43,13 +44,15 @@ public class FilaEmailService {
     private final com.nexordem.repository.CertificadoRepository certificados;
     private final ArquivoService arquivos;
     private final ObjectMapper json;
+    private final DescadastroService descadastro;
     private final TransactionTemplate tx;
     private final String remetente;
     private final int limitePorMinuto;
     private final int maxTentativas;
 
     public FilaEmailService(EmailMensagemRepository repository, JavaMailSender mailSender, QrCodeService qrCode,
-            com.nexordem.repository.CertificadoRepository certificados, ArquivoService arquivos, ObjectMapper json, PlatformTransactionManager transacoes,
+            com.nexordem.repository.CertificadoRepository certificados, ArquivoService arquivos, ObjectMapper json, DescadastroService descadastro,
+            PlatformTransactionManager transacoes,
             @Value("${api.email.remetente:Nexordem <nao-responda@nexordem.local>}") String remetente,
             @Value("${api.email.limite-por-minuto:30}") int limitePorMinuto,
             @Value("${api.email.max-tentativas:3}") int maxTentativas) {
@@ -59,6 +62,7 @@ public class FilaEmailService {
         this.certificados = certificados;
         this.arquivos = arquivos;
         this.json = json;
+        this.descadastro = descadastro;
         this.tx = new TransactionTemplate(transacoes);
         this.remetente = remetente;
         this.limitePorMinuto = Math.max(1, limitePorMinuto);
@@ -148,7 +152,13 @@ public class FilaEmailService {
         h.setTo(m.getNomeDestinatario() == null ? new InternetAddress(m.getDestinatario())
                 : new InternetAddress(m.getDestinatario(), m.getNomeDestinatario(), "UTF-8"));
         h.setSubject(m.getAssunto());
-        h.setText(Jsoup.parse(m.getCorpoHtml()).wholeText().replaceAll("\\n{3,}", "\n\n").trim(), m.getCorpoHtml());
+        String corpo = m.getCorpoHtml();
+        if (corpo.contains(TemplateEmail.LINK_DESCADASTRO)) {
+            String link = descadastro.link(m.getId());
+            corpo = corpo.replace(TemplateEmail.LINK_DESCADASTRO, link);
+            msg.setHeader("List-Unsubscribe", "<" + link + ">");
+        }
+        h.setText(Jsoup.parse(corpo).wholeText().replaceAll("\\n{3,}", "\n\n").trim(), corpo);
         if (m.getAnexos() != null) {
             for (Anexo a : json.readValue(m.getAnexos(), new TypeReference<List<Anexo>>() {
             })) {
@@ -163,6 +173,10 @@ public class FilaEmailService {
                     byte[] pdf = arquivos.conteudo(arquivos.buscar(c.getArquivo().getId()));
                     h.addAttachment("certificado-" + c.getCodigoValidacao() + ".pdf", new ByteArrayResource(pdf),
                             "application/pdf");
+                } else if ("ARQUIVO".equals(a.tipo())) {
+                    var arq = arquivos.buscar(java.util.UUID.fromString(a.valor()));
+                    h.addAttachment(arq.getNomeOriginal(), new ByteArrayResource(arquivos.conteudo(arq)),
+                            arq.getContentType());
                 }
             }
         }

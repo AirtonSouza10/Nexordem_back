@@ -46,4 +46,18 @@ public interface EmailMensagemRepository extends JpaRepository<EmailMensagem, Lo
     List<Object[]> contarPorStatus(@Param("eventoId") Long eventoId);
 
     List<EmailMensagem> findByEventoIdAndStatus(Long eventoId, StatusEmail status);
+
+    @Query("""
+            select m from EmailMensagem m where m.envioId = :envioId
+            and (:status is null or m.status = :status)""")
+    Page<EmailMensagem> daCampanha(@Param("envioId") Long envioId, @Param("status") StatusEmail status,
+            Pageable pageable);
+
+    @Query("""
+            select m.status, count(m) from EmailMensagem m where m.envioId = :envioId group by m.status""")
+    List<Object[]> contarPorStatusDaCampanha(@Param("envioId") Long envioId);
+
+    List<EmailMensagem> findByEnvioIdAndStatus(Long envioId, StatusEmail status);
+
+    List<EmailMensagem> findByEnvioIdAndStatusIn(Long envioId, java.util.Collection<StatusEmail> status);
 }

@@ -92,6 +92,25 @@ public class ContextoEmail {
         return new Contexto(v, brutos, e.getUnidade().getNome());
     }
 
+    /** Integrante da equipe (sem inscricao): as variaveis da inscricao ficam vazias. */
+    public Contexto daPessoa(Pessoa p, Evento e) {
+        Map<String, String> v = new LinkedHashMap<>();
+        v.put("participante.nome", p.getNomeCompleto());
+        v.put("participante.primeiroNome", primeiroNome(p.getNomeCompleto()));
+        v.put("participante.cpf", p.getCpf() == null ? "" : CpfUtils.mascarar(p.getCpf()));
+        v.put("participante.oab", p.getOabNumero() == null ? "" : p.getOabNumero() + "/" + p.getOabUf());
+        v.put("participante.email", p.getEmail());
+        evento(v, e);
+        for (String k : new String[] { "inscricao.codigo", "inscricao.situacao", "inscricao.categoria",
+                "inscricao.valor", "inscricao.motivo", "inscricao.linkConsulta" }) {
+            v.put(k, "");
+        }
+        Map<String, String> brutos = new LinkedHashMap<>();
+        brutos.put("inscricao.qrcode", "");
+        brutos.put("inscricao.orientacao", "");
+        return new Contexto(v, brutos, e.getUnidade().getNome());
+    }
+
     /** Dados de exemplo das variaveis, para pre-visualizar um modelo sem inscricao real. */
     public Contexto ficticio() {
         Map<String, String> v = new LinkedHashMap<>();
