@@ -188,7 +188,7 @@ public final class CalculadoraPreco {
         };
     }
 
-    static Optional<Lote> loteVigente(List<Lote> lotes, LocalDateTime data) {
+    public static Optional<Lote> loteVigente(List<Lote> lotes, LocalDateTime data) {
         if (lotes == null) {
             return Optional.empty();
         }

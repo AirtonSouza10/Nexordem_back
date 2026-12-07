@@ -59,4 +59,9 @@ public interface VinculoComissaoRepository
             + "and v.comissao.unidade.id = :unidadeId and v.comissao.ativo = true "
             + "and v.status = com.nexordem.enumerator.StatusVinculo.APROVADO")
     Set<Long> findComissoesAprovadasNaUnidade(@Param("pessoaId") Long pessoaId, @Param("unidadeId") Long unidadeId);
+
+    /** Pessoas com vinculo APROVADO na comissao (inscricao em lote num evento). */
+    @Query("select distinct v.pessoa from VinculoComissao v where v.comissao.id = :comissaoId "
+            + "and v.status = com.nexordem.enumerator.StatusVinculo.APROVADO")
+    List<com.nexordem.entidade.Pessoa> findPessoasAprovadasDaComissao(@Param("comissaoId") Long comissaoId);
 }

@@ -1,6 +1,7 @@
 package com.nexordem.service;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import com.nexordem.entidade.Comissao;
 import com.nexordem.entidade.Evento;
 import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.RegraDesconto;
+import com.nexordem.enumerator.StatusInscricao;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.preco.CalculadoraPreco;
 import com.nexordem.preco.CalculadoraPreco.Contexto;
@@ -23,7 +25,9 @@ import com.nexordem.preco.CalculadoraPreco.Participante;
 import com.nexordem.preco.CalculadoraPreco.Resultado;
 import com.nexordem.repository.CategoriaParticipanteRepository;
 import com.nexordem.repository.ComissaoRepository;
+import com.nexordem.repository.InscricaoEventoRepository;
 import com.nexordem.repository.LoteIngressoRepository;
+import com.nexordem.repository.PessoaRepository;
 import com.nexordem.repository.RegraDescontoRepository;
 import com.nexordem.repository.VinculoComissaoRepository;
 import com.nexordem.security.EventoAcessoService;
@@ -41,6 +45,8 @@ public class CalculadoraPrecoService {
     private final VinculoComissaoRepository vinculoRepository;
     private final CategoriaParticipanteRepository categoriaRepository;
     private final ComissaoRepository comissaoRepository;
+    private final InscricaoEventoRepository inscricaoRepository;
+    private final PessoaRepository pessoaRepository;
     private final EventoAcessoService acesso;
 
     /** Preco para uma pessoa real (usado na inscricao). Pessoa nula = cadastro novo, sem comissoes. */
@@ -71,13 +77,22 @@ public class CalculadoraPrecoService {
         return toDTO(calcular(evento, categoria, cpf, comissoes, dto.cupom(), data));
     }
 
-    /**
-     * Inscricoes (confirmadas ou pendentes) por lote, para o limite de quantidade. As inscricoes chegam na fase 3;
-     * ate la, nenhum lote tem vendas.
-     */
+    /** Simulacao do formulario publico (sem login): usa as comissoes da pessoa, se o CPF ja tem cadastro. */
+    @Transactional(readOnly = true)
+    public ResultadoPrecoDTO simularPublico(Evento evento, CategoriaParticipante categoria, String cpf, String cupom) {
+        String doc = cpf == null || cpf.isBlank() ? null : CpfUtils.normalizar(cpf);
+        Pessoa pessoa = doc == null || !CpfUtils.isValido(doc) ? null : pessoaRepository.findByCpf(doc).orElse(null);
+        return toDTO(calcular(evento, pessoa, doc, categoria, cupom, LocalDateTime.now()));
+    }
+
+    /** Inscricoes que ocupam vaga (confirmadas ou pendentes) por lote, para o limite de quantidade. */
     @Transactional(readOnly = true)
     public Map<Long, Long> vendidosPorLote(Long eventoId) {
-        return Map.of();
+        Map<Long, Long> mapa = new HashMap<>();
+        for (Object[] linha : inscricaoRepository.contarPorLote(eventoId, StatusInscricao.OCUPAM_VAGA)) {
+            mapa.put((Long) linha[0], (Long) linha[1]);
+        }
+        return mapa;
     }
 
     // ------------------------------------------------------------------

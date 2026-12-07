@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.dominio.EventosDominio;
 import com.nexordem.dto.EventoRequestDTO;
 import com.nexordem.dto.EventoResponseDTO;
 import com.nexordem.dto.EventoResumoDTO;
@@ -21,6 +23,7 @@ import com.nexordem.entidade.Comissao;
 import com.nexordem.entidade.EquipeEvento;
 import com.nexordem.entidade.Evento;
 import com.nexordem.entidade.LoteIngresso;
+import com.nexordem.entidade.PerguntaFormulario;
 import com.nexordem.entidade.RegraDesconto;
 import com.nexordem.entidade.SessaoEvento;
 import com.nexordem.entidade.Unidade;
@@ -39,6 +42,7 @@ import com.nexordem.repository.ComissaoRepository;
 import com.nexordem.repository.EquipeEventoRepository;
 import com.nexordem.repository.EventoRepository;
 import com.nexordem.repository.LoteIngressoRepository;
+import com.nexordem.repository.PerguntaFormularioRepository;
 import com.nexordem.repository.RegraDescontoRepository;
 import com.nexordem.repository.SessaoEventoRepository;
 import com.nexordem.repository.UnidadeRepository;
@@ -62,6 +66,8 @@ public class EventoService {
     private final SessaoEventoRepository sessaoRepository;
     private final LoteIngressoRepository loteRepository;
     private final RegraDescontoRepository regraRepository;
+    private final PerguntaFormularioRepository perguntaRepository;
+    private final ApplicationEventPublisher publicador;
     private final EquipeEventoRepository equipeRepository;
     private final UnidadeRepository unidadeRepository;
     private final ComissaoRepository comissaoRepository;
@@ -199,6 +205,7 @@ public class EventoService {
         evento.setStatus(StatusEvento.CANCELADO);
         evento.setMotivoCancelamento(motivo.trim());
         eventoRepository.saveAndFlush(evento);
+        publicador.publishEvent(new EventosDominio.EventoCancelado(id, motivo.trim()));
         EventoResponseDTO depois = toResponse(evento, PapelEvento.GESTAO);
         auditoria.registrar(ENTIDADE, id, AcaoAuditoria.INATIVACAO, antes, depois);
         return depois;
@@ -233,7 +240,7 @@ public class EventoService {
 
     // ---------------------------- duplicar ----------------------------
 
-    /** Copia dados, programacao, equipe, lotes e descontos (usos zerados) para um novo rascunho, sem inscricoes. */
+    /** Copia dados, programacao, equipe, lotes, descontos (usos zerados) e perguntas para um novo rascunho, sem inscricoes. */
     @Transactional
     public EventoResponseDTO duplicar(Long id) {
         Evento origem = carregar(id);
@@ -308,6 +315,16 @@ public class EventoService {
         }
         for (RegraDesconto r : regraRepository.listarDoEvento(id)) {
             regraRepository.save(RegraDescontoService.copiar(r, copia));
+        }
+        for (PerguntaFormulario p : perguntaRepository.findByEventoIdOrderByOrdemAscIdAsc(id)) {
+            PerguntaFormulario n = new PerguntaFormulario();
+            n.setEvento(copia);
+            n.setRotulo(p.getRotulo());
+            n.setTipo(p.getTipo());
+            n.setOpcoes(p.getOpcoes());
+            n.setObrigatoria(p.isObrigatoria());
+            n.setOrdem(p.getOrdem());
+            perguntaRepository.save(n);
         }
         EventoResponseDTO resposta = toResponse(copia, PapelEvento.GESTAO);
         auditoria.registrar(ENTIDADE, copia.getId(), AcaoAuditoria.CRIACAO, null, resposta);
