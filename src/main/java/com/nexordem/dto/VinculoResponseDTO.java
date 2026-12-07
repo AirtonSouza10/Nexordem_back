@@ -8,7 +8,8 @@ import com.nexordem.enumerator.StatusContato;
 import com.nexordem.enumerator.StatusVinculo;
 import com.nexordem.enumerator.TipoPessoa;
 
-public record VinculoResponseDTO(Long id, Long comissaoId, String comissaoNome, Long pessoaId, String pessoaNome,
+public record VinculoResponseDTO(Long id, Long comissaoId, String comissaoNome, Long unidadeId, String unidadeNome,
+        Long pessoaId, String pessoaNome,
         TipoPessoa pessoaTipo, String cpfMascarado, String oabNumero, String oabUf, String email, String telefone,
         boolean licenciadoOab, Cargo cargo, StatusVinculo status, StatusContato statusContato,
         LocalDateTime dataInscricao, LocalDateTime dataAprovacao, String aprovadoPorNome, OrigemVinculo origem,

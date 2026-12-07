@@ -1,0 +1,45 @@
+package com.nexordem.controller;
+
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import com.nexordem.dto.ComissaoPublicaDTO;
+import com.nexordem.dto.InscricaoPublicaDTO;
+import com.nexordem.dto.InscricaoRecebidaDTO;
+import com.nexordem.dto.UnidadePublicaDTO;
+import com.nexordem.service.InscricaoService;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+@RestController
+@RequestMapping(RequestMappingConstants.PUBLICO)
+@Tag(name = "Público (sem login)")
+@RequiredArgsConstructor
+public class PublicoController {
+
+    private final InscricaoService inscricaoService;
+
+    @Operation(summary = "Unidades ativas, para o formulário de inscrição")
+    @GetMapping("/unidades")
+    public List<UnidadePublicaDTO> unidades() {
+        return inscricaoService.unidadesAtivas();
+    }
+
+    @Operation(summary = "Comissões ativas de uma unidade")
+    @GetMapping("/unidades/{id}/comissoes")
+    public List<ComissaoPublicaDTO> comissoes(@PathVariable Long id) {
+        return inscricaoService.comissoesAtivas(id);
+    }
+
+    @Operation(summary = "Envia uma inscrição (limite de envios por IP)")
+    @PostMapping("/inscricoes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public InscricaoRecebidaDTO inscrever(@RequestBody @Valid InscricaoPublicaDTO dto) {
+        return inscricaoService.inscrever(dto);
+    }
+}

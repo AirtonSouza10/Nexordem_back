@@ -134,7 +134,7 @@ public class PessoaService {
     @Transactional
     public PessoaResponseDTO criar(PessoaRequestDTO dto) {
         Pessoa pessoa = new Pessoa();
-        preencherEValidar(pessoa, dto);
+        preencherEValidar(pessoa, dto, true);
         pessoaRepository.save(pessoa);
         PessoaResponseDTO resposta = pessoaMapper.toResponse(pessoa);
         auditoria.registrar(ENTIDADE, pessoa.getId(), AcaoAuditoria.CRIACAO, null, resposta);
@@ -146,12 +146,17 @@ public class PessoaService {
         Pessoa pessoa = carregar(id);
         verificarAcesso(pessoa);
         PessoaResponseDTO antes = pessoaMapper.toResponse(pessoa);
-        preencherEValidar(pessoa, dto);
+        TipoPessoa tipoAntes = pessoa.getTipo();
+        boolean tinhaOab = pessoa.getOabNumero() != null;
+        preencherEValidar(pessoa, dto, temDocumento(pessoa));
 
         // os vinculos ativos precisam continuar compativeis com o novo tipo/OAB
-        vinculoRepository.findByPessoaComComissao(id).stream()
-                .filter(v -> !ENCERRADOS.contains(v.getStatus()))
-                .forEach(v -> RegrasCargo.validar(pessoa, v.getCargo()));
+        // (cadastros importados sem OAB so sao cobrados quando o tipo muda ou a OAB e removida)
+        if (tipoAntes != pessoa.getTipo() || (tinhaOab && pessoa.getOabNumero() == null)) {
+            vinculoRepository.findByPessoaComComissao(id).stream()
+                    .filter(v -> !ENCERRADOS.contains(v.getStatus()))
+                    .forEach(v -> RegrasCargo.validar(pessoa, v.getCargo()));
+        }
 
         pessoaRepository.saveAndFlush(pessoa);
         PessoaResponseDTO depois = pessoaMapper.toResponse(pessoa);
@@ -193,7 +198,15 @@ public class PessoaService {
         }
     }
 
-    private void preencherEValidar(Pessoa pessoa, PessoaRequestDTO dto) {
+    private static boolean temDocumento(Pessoa pessoa) {
+        return pessoa.getCpf() != null || (pessoa.getTipo() == TipoPessoa.ADVOGADO && pessoa.getOabNumero() != null);
+    }
+
+    /**
+     * @param exigirDocumento falso apenas para cadastros antigos (importados) que ja estavam sem documento:
+     *                        podem ser editados sem informar CPF/OAB, mas novos cadastros sempre exigem.
+     */
+    private void preencherEValidar(Pessoa pessoa, PessoaRequestDTO dto, boolean exigirDocumento) {
         String cpf = CpfUtils.normalizar(dto.cpf());
         String oab = dto.oabNumero() == null || dto.oabNumero().isBlank() ? null : dto.oabNumero().trim().toUpperCase();
         String oabUf = uf(dto.oabUf());
@@ -201,7 +214,7 @@ public class PessoaService {
         if (cpf != null && !CpfUtils.isValido(cpf)) {
             throw new NegocioException("CPF_INVALIDO", "CPF inválido.");
         }
-        if (cpf == null && (dto.tipo() != TipoPessoa.ADVOGADO || oab == null)) {
+        if (exigirDocumento && cpf == null && (dto.tipo() != TipoPessoa.ADVOGADO || oab == null)) {
             throw new NegocioException("DOCUMENTO_OBRIGATORIO", dto.tipo() == TipoPessoa.ADVOGADO
                     ? "Informe o CPF ou a OAB do advogado."
                     : "Informe o CPF.");

@@ -10,4 +10,6 @@ public interface ComissaoRepository extends JpaRepository<Comissao, Long>, JpaSp
     boolean existsByUnidadeIdAndNomeNormalizado(Long unidadeId, String nomeNormalizado);
 
     boolean existsByUnidadeIdAndNomeNormalizadoAndIdNot(Long unidadeId, String nomeNormalizado, Long id);
+
+    java.util.List<com.nexordem.entidade.Comissao> findByUnidadeIdAndAtivoTrueOrderByNomeAsc(Long unidadeId);
 }

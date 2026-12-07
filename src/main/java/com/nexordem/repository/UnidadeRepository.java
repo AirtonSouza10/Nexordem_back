@@ -20,4 +20,6 @@ public interface UnidadeRepository extends JpaRepository<Unidade, Long>, JpaSpec
     boolean existsByNomeIgnoreCaseAndTipo(String nome, TipoUnidade tipo);
 
     boolean existsByNomeIgnoreCaseAndTipoAndIdNot(String nome, TipoUnidade tipo, Long id);
+
+    java.util.List<com.nexordem.entidade.Unidade> findByAtivoTrueOrderByTipoAscNomeAsc();
 }

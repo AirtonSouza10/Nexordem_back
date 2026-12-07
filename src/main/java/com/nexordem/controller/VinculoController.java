@@ -12,6 +12,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+import com.nexordem.dto.AprovacaoDTO;
+import com.nexordem.dto.RejeicaoDTO;
 import com.nexordem.dto.VinculoResponseDTO;
 import com.nexordem.dto.VinculoUpdateDTO;
 import com.nexordem.service.VinculoService;
@@ -35,5 +37,17 @@ public class VinculoController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void remover(@PathVariable Long id) {
         vinculoService.remover(id);
+    }
+
+    @Operation(summary = "Aprova uma inscrição pendente (pode ajustar o cargo)")
+    @PostMapping("/{id}/aprovar")
+    public VinculoResponseDTO aprovar(@PathVariable Long id, @RequestBody(required = false) @Valid AprovacaoDTO dto) {
+        return vinculoService.aprovar(id, dto);
+    }
+
+    @Operation(summary = "Rejeita uma inscrição pendente")
+    @PostMapping("/{id}/rejeitar")
+    public VinculoResponseDTO rejeitar(@PathVariable Long id, @RequestBody(required = false) @Valid RejeicaoDTO dto) {
+        return vinculoService.rejeitar(id, dto == null ? null : dto.motivo());
     }
 }

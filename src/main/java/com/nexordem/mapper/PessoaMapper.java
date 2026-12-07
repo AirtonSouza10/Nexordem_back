@@ -39,5 +39,7 @@ public interface PessoaMapper {
     @Mapping(target = "telefone", source = "pessoa.telefone")
     @Mapping(target = "licenciadoOab", source = "pessoa.licenciadoOab")
     @Mapping(target = "aprovadoPorNome", source = "aprovadoPor.nome")
+    @Mapping(target = "unidadeId", source = "comissao.unidade.id")
+    @Mapping(target = "unidadeNome", source = "comissao.unidade.nome")
     VinculoResponseDTO toVinculo(VinculoComissao vinculo);
 }

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nexordem.dto.AprovacaoDTO;
 import com.nexordem.dto.VinculoRequestDTO;
 import com.nexordem.dto.VinculoResponseDTO;
 import com.nexordem.dto.VinculoUpdateDTO;
@@ -160,7 +161,63 @@ public class VinculoService {
         auditoria.registrar(ENTIDADE, id, AcaoAuditoria.INATIVACAO, antes, mapper.toVinculo(vinculo));
     }
 
+    /** Aprova uma inscricao PENDENTE, opcionalmente ajustando o cargo pedido. */
+    @Transactional
+    public VinculoResponseDTO aprovar(Long id, AprovacaoDTO dto) {
+        VinculoComissao vinculo = carregarPendente(id);
+        if (!vinculo.getComissao().isAtivo()) {
+            throw new NegocioException("COMISSAO_INATIVA", "A comissão está inativa.");
+        }
+        if (!vinculo.getPessoa().isAtivo()) {
+            throw new NegocioException("PESSOA_INATIVA", "O cadastro desta pessoa está inativo.");
+        }
+        Cargo cargo = dto != null && dto.cargo() != null ? dto.cargo() : vinculo.getCargo();
+        RegrasCargo.validar(vinculo.getPessoa(), cargo);
+        validarDiretoriaUnica(vinculo.getComissao().getId(), cargo, id);
+
+        VinculoResponseDTO antes = mapper.toVinculo(vinculo);
+        vinculo.setCargo(cargo);
+        vinculo.setStatus(StatusVinculo.APROVADO);
+        vinculo.setDataAprovacao(LocalDateTime.now());
+        vinculo.setAprovadoPor(usuarioRepository.getReferenceById(UsuarioLogadoUtil.getUsuarioLogado().getId()));
+        if (dto != null && dto.statusContato() != null) {
+            vinculo.setStatusContato(dto.statusContato());
+        }
+        if (dto != null && texto(dto.observacoes()) != null) {
+            vinculo.setObservacoes(texto(dto.observacoes()));
+        }
+        vinculoRepository.saveAndFlush(vinculo);
+        comissaoService.recalcularStatus(vinculo.getComissao());
+
+        VinculoResponseDTO depois = mapper.toVinculo(vinculo);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.APROVACAO, antes, depois);
+        return depois;
+    }
+
+    @Transactional
+    public VinculoResponseDTO rejeitar(Long id, String motivo) {
+        VinculoComissao vinculo = carregarPendente(id);
+        VinculoResponseDTO antes = mapper.toVinculo(vinculo);
+        vinculo.setStatus(StatusVinculo.REJEITADO);
+        if (texto(motivo) != null) {
+            String nota = "Motivo da rejeição: " + motivo.trim();
+            vinculo.setObservacoes(vinculo.getObservacoes() == null ? nota : vinculo.getObservacoes() + " | " + nota);
+        }
+        vinculoRepository.saveAndFlush(vinculo);
+        VinculoResponseDTO depois = mapper.toVinculo(vinculo);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.REJEICAO, antes, depois);
+        return depois;
+    }
+
     // ------------------------------------------------------------------
+
+    private VinculoComissao carregarPendente(Long id) {
+        VinculoComissao vinculo = carregarComAcesso(id);
+        if (vinculo.getStatus() != StatusVinculo.PENDENTE) {
+            throw new NegocioException("INSCRICAO_NAO_PENDENTE", "Esta inscrição não está mais pendente.");
+        }
+        return vinculo;
+    }
 
     VinculoComissao carregarComAcesso(Long id) {
         VinculoComissao vinculo = vinculoRepository.findById(id)
