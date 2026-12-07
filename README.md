@@ -30,5 +30,14 @@ Na primeira execução o Flyway cria as tabelas, a Sede OAB/DF, a subseção Cei
 | PATCH | `/api/v1/unidades/{id}/status` | idem (inativar/reativar) |
 | GET/POST/PUT | `/api/v1/usuarios`, `/api/v1/usuarios/{id}` | SUPER_ADMIN |
 | PATCH | `/api/v1/usuarios/{id}/status` | SUPER_ADMIN |
+| GET/POST | `/api/v1/unidades/{id}/comissoes` | SUPER_ADMIN e GESTOR (escopo da unidade) |
+| GET/PUT | `/api/v1/comissoes/{id}` | idem |
+| PATCH | `/api/v1/comissoes/{id}/status`, `/api/v1/comissoes/{id}/status-diretoria` | idem |
+| GET/POST | `/api/v1/comissoes/{id}/vinculos` (filtros `grupo`, `status`, `termo`) | idem |
+| PUT/DELETE | `/api/v1/vinculos/{id}` (DELETE inativa o vínculo) | idem |
+| GET/POST | `/api/v1/pessoas` (filtros `termo`, `tipo`, `ativo`, `unidadeId`) | SUPER_ADMIN e GESTOR |
+| GET | `/api/v1/pessoas/documento?cpf=` ou `?oabNumero=&oabUf=` | idem (204 se não existir) |
+| GET/PUT | `/api/v1/pessoas/{id}`, GET `/api/v1/pessoas/{id}/vinculos` | idem |
+| PATCH | `/api/v1/pessoas/{id}/status` | idem |
 
 Erros seguem o formato `{codigo, mensagem, campos[]}`.

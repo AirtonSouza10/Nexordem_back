@@ -21,8 +21,8 @@ public class Pessoa extends EntidadeBase {
     @Column(name = "nome_completo", nullable = false, length = 200)
     private String nomeCompleto;
 
-    /** Somente digitos. */
-    @Column(nullable = false, length = 11, unique = true, columnDefinition = "bpchar(11)")
+    /** Somente digitos. Opcional para advogado com OAB. */
+    @Column(length = 11, unique = true, columnDefinition = "bpchar(11)")
     private String cpf;
 
     @Column(name = "oab_numero", length = 20)

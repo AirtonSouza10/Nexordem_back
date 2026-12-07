@@ -9,4 +9,7 @@ public final class RequestMappingConstants {
     public static final String AUTH = VERSAO + "/auth";
     public static final String UNIDADES = VERSAO + "/unidades";
     public static final String USUARIOS = VERSAO + "/usuarios";
+    public static final String PESSOAS = VERSAO + "/pessoas";
+    public static final String COMISSOES = VERSAO + "/comissoes";
+    public static final String VINCULOS = VERSAO + "/vinculos";
 }
