@@ -1,5 +1,5 @@
 package com.nexordem.enumerator;
 
 public enum AcaoAuditoria {
-    CRIACAO, EDICAO, INATIVACAO, APROVACAO, REJEICAO
+    CRIACAO, EDICAO, INATIVACAO, APROVACAO, REJEICAO, EXPORTACAO
 }

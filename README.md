@@ -49,6 +49,10 @@ Na primeira execução o Flyway cria as tabelas, a Sede OAB/DF, a subseção Cei
 | PATCH | `/api/v1/tipos-pessoa/{id}/status` (tipos padrão do sistema não podem ser inativados) | SUPER_ADMIN |
 | GET | `/api/v1/publico/tipos-pessoa` (tipos ativos marcados para o formulário) | público |
 | GET | `/api/v1/dashboard/unidades/{id}` (totais e uma linha por comissão ativa) | SUPER_ADMIN e GESTOR (escopo) |
+| GET | `/api/v1/exportacao/unidades/{id}/comissoes` (.xlsx: resumo, integrantes e uma aba por comissão) | SUPER_ADMIN e GESTOR (escopo) |
+| GET | `/api/v1/exportacao/pessoas`, `/api/v1/exportacao/inscricoes` (.xlsx, mesmos filtros das listagens) | idem |
+
+As exportações saem com CPF mascarado, até 20.000 linhas, e cada uma fica registrada na auditoria (só os filtros usados).
 
 Erros seguem o formato `{codigo, mensagem, campos[]}`.
 

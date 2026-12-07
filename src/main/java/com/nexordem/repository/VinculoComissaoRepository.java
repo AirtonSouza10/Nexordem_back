@@ -46,5 +46,11 @@ public interface VinculoComissaoRepository
             + "group by p.tipo.codigo, p.tipo.nome, p.tipo.ordem order by p.tipo.ordem, p.tipo.nome")
     List<Object[]> contarPessoasPorTipo(@Param("unidadeId") Long unidadeId);
 
+    /** Integrantes APROVADOS das comissoes ativas da unidade (para exportacao). */
+    @Query("select v from VinculoComissao v join fetch v.comissao c join fetch c.unidade join fetch v.pessoa p "
+            + "join fetch p.tipo left join fetch v.aprovadoPor where c.unidade.id = :unidadeId and c.ativo = true "
+            + "and v.status = com.nexordem.enumerator.StatusVinculo.APROVADO order by c.nome, p.nomeCompleto")
+    List<VinculoComissao> findAprovadosDaUnidade(@Param("unidadeId") Long unidadeId);
+
     boolean existsByPessoaIdAndStatusNotIn(Long pessoaId, Collection<StatusVinculo> status);
 }

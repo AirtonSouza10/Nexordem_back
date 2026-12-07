@@ -44,6 +44,7 @@ public class SecurityConfigurations {
                     config.setAllowedOrigins(Arrays.stream(corsOrigens.split(",")).map(String::trim).toList());
                     config.setAllowedHeaders(List.of("*"));
                     config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+                    config.setExposedHeaders(List.of("Content-Disposition"));
                     return config;
                 }))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

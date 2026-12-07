@@ -16,4 +16,5 @@ public final class RequestMappingConstants {
     public static final String PUBLICO = VERSAO + "/publico";
     public static final String TIPOS_PESSOA = VERSAO + "/tipos-pessoa";
     public static final String DASHBOARD = VERSAO + "/dashboard";
+    public static final String EXPORTACAO = VERSAO + "/exportacao";
 }
