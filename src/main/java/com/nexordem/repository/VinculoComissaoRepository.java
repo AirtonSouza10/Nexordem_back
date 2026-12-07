@@ -53,4 +53,10 @@ public interface VinculoComissaoRepository
     List<VinculoComissao> findAprovadosDaUnidade(@Param("unidadeId") Long unidadeId);
 
     boolean existsByPessoaIdAndStatusNotIn(Long pessoaId, Collection<StatusVinculo> status);
+
+    /** Comissoes ativas da unidade em que a pessoa tem vinculo APROVADO (regra de desconto por comissao). */
+    @Query("select v.comissao.id from VinculoComissao v where v.pessoa.id = :pessoaId "
+            + "and v.comissao.unidade.id = :unidadeId and v.comissao.ativo = true "
+            + "and v.status = com.nexordem.enumerator.StatusVinculo.APROVADO")
+    Set<Long> findComissoesAprovadasNaUnidade(@Param("pessoaId") Long pessoaId, @Param("unidadeId") Long unidadeId);
 }

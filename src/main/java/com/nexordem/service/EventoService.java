@@ -20,6 +20,8 @@ import com.nexordem.dto.EventoResumoDTO;
 import com.nexordem.entidade.Comissao;
 import com.nexordem.entidade.EquipeEvento;
 import com.nexordem.entidade.Evento;
+import com.nexordem.entidade.LoteIngresso;
+import com.nexordem.entidade.RegraDesconto;
 import com.nexordem.entidade.SessaoEvento;
 import com.nexordem.entidade.Unidade;
 import com.nexordem.entidade.Usuario;
@@ -36,6 +38,8 @@ import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.repository.ComissaoRepository;
 import com.nexordem.repository.EquipeEventoRepository;
 import com.nexordem.repository.EventoRepository;
+import com.nexordem.repository.LoteIngressoRepository;
+import com.nexordem.repository.RegraDescontoRepository;
 import com.nexordem.repository.SessaoEventoRepository;
 import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.security.EscopoUnidadeService;
@@ -56,6 +60,8 @@ public class EventoService {
 
     private final EventoRepository eventoRepository;
     private final SessaoEventoRepository sessaoRepository;
+    private final LoteIngressoRepository loteRepository;
+    private final RegraDescontoRepository regraRepository;
     private final EquipeEventoRepository equipeRepository;
     private final UnidadeRepository unidadeRepository;
     private final ComissaoRepository comissaoRepository;
@@ -227,7 +233,7 @@ public class EventoService {
 
     // ---------------------------- duplicar ----------------------------
 
-    /** Copia dados, programacao e equipe para um novo rascunho (sem inscricoes). */
+    /** Copia dados, programacao, equipe, lotes e descontos (usos zerados) para um novo rascunho, sem inscricoes. */
     @Transactional
     public EventoResponseDTO duplicar(Long id) {
         Evento origem = carregar(id);
@@ -288,6 +294,20 @@ public class EventoService {
             n.setUsuario(m.getUsuario());
             n.setOrdem(m.getOrdem());
             equipeRepository.save(n);
+        }
+        for (LoteIngresso l : loteRepository.findByEventoIdOrderByOrdemAscInicioVigenciaAscIdAsc(id)) {
+            LoteIngresso n = new LoteIngresso();
+            n.setEvento(copia);
+            n.setNome(l.getNome());
+            n.setValor(l.getValor());
+            n.setInicioVigencia(l.getInicioVigencia());
+            n.setFimVigencia(l.getFimVigencia());
+            n.setQuantidadeMaxima(l.getQuantidadeMaxima());
+            n.setOrdem(l.getOrdem());
+            loteRepository.save(n);
+        }
+        for (RegraDesconto r : regraRepository.listarDoEvento(id)) {
+            regraRepository.save(RegraDescontoService.copiar(r, copia));
         }
         EventoResponseDTO resposta = toResponse(copia, PapelEvento.GESTAO);
         auditoria.registrar(ENTIDADE, copia.getId(), AcaoAuditoria.CRIACAO, null, resposta);
