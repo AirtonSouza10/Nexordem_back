@@ -36,7 +36,7 @@ class TemplateCertificadoLogotipoTest {
 
         String html = template.html(layout, Map.of("participante.nome", "Ana"), brutos, false);
         // o nome do logo vai escapado no alt
-        assertThat(html).contains("alt=\"Instituto &lt;Ágora&gt;\"").contains("img.logo { max-width: 70mm");
+        assertThat(html).contains("alt=\"Logotipo da Instituto &lt;Ágora&gt;\"").contains("img.logo { max-width: 70mm");
 
         byte[] pdf = template.pdf(layout, Map.of("participante.nome", "Ana"), brutos, false);
         try (var doc = Loader.loadPDF(pdf)) {

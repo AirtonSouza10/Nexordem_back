@@ -39,7 +39,7 @@ class MarcaEmailTest {
         assertThat(m.logoUrl()).isEqualTo("https://api.exemplo/api/v1/publico/arquivos/" + png);
         assertThat(m.altura()).isEqualTo(48);
         assertThat(m.largura()).isEqualTo(192);
-        assertThat(m.alt()).isEqualTo("Ceilândia");
+        assertThat(m.alt()).isEqualTo("Logotipo da Ceilândia");
 
         // logo muito largo: limita a largura e reduz a altura
         when(logotipos.efetivo(3L, VarianteLogotipo.PRINCIPAL)).thenReturn(new LogotipoEfetivoDTO(

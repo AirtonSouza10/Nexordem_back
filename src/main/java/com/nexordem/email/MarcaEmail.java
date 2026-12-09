@@ -82,7 +82,7 @@ public class MarcaEmail {
             largura = LARGURA_MAXIMA;
             altura = Math.max(16, (int) Math.round(largura / proporcao));
         }
-        String alt = doCliente ? (unidadeNome == null ? e.nome() : unidadeNome) : "Nexordem";
+        String alt = doCliente ? "Logotipo da " + (unidadeNome == null ? e.nome() : unidadeNome) : "Nexordem";
         return new Marca(unidadeNome, url, largura, altura, alt);
     }
 

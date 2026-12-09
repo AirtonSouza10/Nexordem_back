@@ -74,7 +74,15 @@ public class LogotiposImpressao {
         /** Tag img para o modelo HTML; o tamanho vem do CSS do modelo (classe "logo"). */
         public String tag(String classe) {
             return "<img class=\"logo " + classe + "\" src=\"" + dataUri() + "\" alt=\""
-                    + HtmlUtils.htmlEscape(nome == null ? "Logotipo" : nome, "UTF-8") + "\"/>";
+                    + HtmlUtils.htmlEscape(textoAlternativo(), "UTF-8") + "\"/>";
+        }
+
+        /** Texto alternativo padrao: "Logotipo da {unidade}" para logos do cliente. */
+        public String textoAlternativo() {
+            if (!doCliente) {
+                return nome == null ? "Nexordem" : nome;
+            }
+            return nome == null ? "Logotipo da instituição" : "Logotipo da " + nome;
         }
     }
 
