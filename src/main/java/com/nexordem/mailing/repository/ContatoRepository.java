@@ -29,4 +29,11 @@ public interface ContatoRepository extends JpaRepository<Contato, Long>, JpaSpec
     List<Contato> findByIdInAndUnidadeId(Collection<Long> ids, Long unidadeId);
 
     List<Contato> findByUnidadeIdAndPessoaIdIn(Long unidadeId, Collection<Long> pessoaIds);
+
+    /** Chaves dos campos extras usadas na unidade (viram variaveis {{contato.chave}}). */
+    @Query(value = """
+            select distinct k from mailing_contato c, jsonb_object_keys(c.campos_extras) k
+            where c.unidade_id = :unidadeId order by k limit 100
+            """, nativeQuery = true)
+    List<String> chavesExtras(@org.springframework.data.repository.query.Param("unidadeId") Long unidadeId);
 }

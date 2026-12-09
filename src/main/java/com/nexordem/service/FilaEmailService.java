@@ -166,7 +166,10 @@ public class FilaEmailService {
         if (logo.isPresent()) {
             corpo = logo.get().corpo();
         }
-        h.setText(Jsoup.parse(corpo).wholeText().replaceAll("\\n{3,}", "\n\n").trim(), corpo);
+        String texto = m.getFinalidade() == com.nexordem.enumerator.FinalidadeEmail.MAILING
+                ? com.nexordem.mailing.email.TextoPlano.gerar(corpo)
+                : Jsoup.parse(corpo).wholeText().replaceAll("\\n{3,}", "\n\n").trim();
+        h.setText(texto, corpo);
         if (logo.isPresent()) {
             h.addInline(MarcaEmail.CID_LOGO, new ByteArrayResource(logo.get().png()), "image/png");
         }

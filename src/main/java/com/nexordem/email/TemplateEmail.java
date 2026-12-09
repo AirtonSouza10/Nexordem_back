@@ -65,6 +65,9 @@ public class TemplateEmail {
 
     private static final Pattern TRIPLA = Pattern.compile("\\{\\{\\{\\s*([^}]*?)\\s*\\}\\}\\}");
     private static final Pattern E_COMERCIAL = Pattern.compile("\\{\\{&\\s*");
+    /** Variavel com valor padrao: {{contato.primeiroNome | "Prezado(a)"}}. */
+    public static final Pattern COM_PADRAO = Pattern
+            .compile("\\{\\{\\s*([A-Za-z][\\w.]*)\\s*\\|\\s*(?:\"([^\"]*)\"|&quot;(.*?)&quot;)\\s*\\}\\}");
     private static final Safelist LISTA = Safelist.relaxed()
             .addTags("hr", "center", "font")
             .addAttributes(":all", "align")
@@ -108,7 +111,22 @@ public class TemplateEmail {
     public static final String LINK_DESCADASTRO = "NEXLINKDESCADASTRO";
 
     private String executar(String template, Map<String, String> valores, Map<String, String> brutos) {
-        String t = neutralizar(template);
+        String t = template == null ? "" : template;
+        // valor padrao: resolve aqui e entrega ao Mustache como uma variavel comum (com escape)
+        Map<String, String> comPadroes = new LinkedHashMap<>(valores);
+        Matcher mp = COM_PADRAO.matcher(t);
+        StringBuilder sb = new StringBuilder();
+        int k = 0;
+        while (mp.find()) {
+            String valor = valores.get(mp.group(1));
+            String padrao = mp.group(2) != null ? mp.group(2) : Parser.unescapeEntities(mp.group(3), false);
+            String chave = "nexpadrao.v" + (k++);
+            comPadroes.put(chave, valor == null || valor.isBlank() ? padrao : valor);
+            mp.appendReplacement(sb, Matcher.quoteReplacement("{{" + chave + "}}"));
+        }
+        mp.appendTail(sb);
+        t = neutralizar(sb.toString());
+        valores = comPadroes;
         Map<String, String> marcas = new LinkedHashMap<>();
         int n = 0;
         for (String nome : BRUTAS) {
@@ -135,6 +153,7 @@ public class TemplateEmail {
     /** {{{x}}} e {{&x}} desligariam o escape: viram {{x}}. Parciais ({{>x}}) nao tem carregador e dao erro. */
     private static String neutralizar(String template) {
         String t = template == null ? "" : template;
+        t = COM_PADRAO.matcher(t).replaceAll("{{$1}}");
         t = TRIPLA.matcher(t).replaceAll("{{$1}}");
         return E_COMERCIAL.matcher(t).replaceAll("{{");
     }
