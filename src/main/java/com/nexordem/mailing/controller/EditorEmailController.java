@@ -15,7 +15,9 @@ import com.nexordem.dto.VariavelEmailDTO;
 import com.nexordem.mailing.dto.EmailEditorRequestDTO;
 import com.nexordem.mailing.dto.EnvioTesteDTO;
 import com.nexordem.mailing.dto.EnvioTesteRequestDTO;
+import com.nexordem.mailing.dto.MarcaUnidadeDTO;
 import com.nexordem.mailing.dto.VerificacaoEmailDTO;
+import com.nexordem.mailing.service.AssinaturaService;
 import com.nexordem.mailing.service.EditorEmailService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 public class EditorEmailController {
 
     private final EditorEmailService service;
+    private final AssinaturaService assinaturas;
 
     @Operation(summary = "Variáveis disponíveis (padrão e campos extras dos contatos da unidade)")
     @GetMapping("/variaveis")
@@ -53,5 +56,11 @@ public class EditorEmailController {
     @PostMapping("/teste")
     public EnvioTesteDTO teste(@RequestBody @Valid EnvioTesteRequestDTO dto) {
         return service.enviarTeste(dto);
+    }
+
+    @Operation(summary = "Logotipo efetivo da unidade (com o fallback) para o bloco \"Logo\"")
+    @GetMapping("/marca")
+    public MarcaUnidadeDTO marca(@RequestParam Long unidadeId) {
+        return assinaturas.marca(unidadeId);
     }
 }
