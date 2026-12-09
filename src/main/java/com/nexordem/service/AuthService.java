@@ -28,6 +28,7 @@ public class AuthService {
     private final TokenService tokenService;
     private final UsuarioRepository usuarioRepository;
     private final UnidadeMapper unidadeMapper;
+    private final PreferenciasUsuarioService preferenciasService;
 
     @Transactional(readOnly = true)
     public LoginResponseDTO login(LoginRequestDTO dto) {
@@ -66,6 +67,7 @@ public class AuthService {
                 .map(unidadeMapper::toResumo)
                 .sorted(Comparator.comparing(UnidadeResumoDTO::nome))
                 .toList();
-        return new UsuarioLogadoDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getPerfil(), unidades);
+        return new UsuarioLogadoDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getPerfil(), unidades,
+                preferenciasService.ler(usuario));
     }
 }
