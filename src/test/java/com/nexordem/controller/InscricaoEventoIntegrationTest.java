@@ -115,6 +115,7 @@ class InscricaoEventoIntegrationTest {
 
         mvc.perform(get("/api/v1/publico/eventos/" + ev.slug())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.inscricoesAbertas", is(true)))
+                .andExpect(jsonPath("$.unidadeId", is(ceilandia.getId().intValue())))
                 .andExpect(jsonPath("$.valorAtual", is(100.0)));
         mvc.perform(get("/api/v1/publico/eventos")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.slug == '" + ev.slug() + "')]", hasSize(1)));

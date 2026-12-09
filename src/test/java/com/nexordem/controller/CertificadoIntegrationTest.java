@@ -175,7 +175,8 @@ class CertificadoIntegrationTest {
         String val = mvc.perform(get("/api/v1/publico/certificados/validar/" + codAna.toLowerCase()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status", is("VALIDO")))
                 .andExpect(jsonPath("$.nome", is("Ana Certificada")))
-                .andExpect(jsonPath("$.unidade", is("Subseção de Ceilândia"))).andReturn().getResponse()
+                .andExpect(jsonPath("$.unidade", is("Subseção de Ceilândia")))
+                .andExpect(jsonPath("$.unidadeId", is(ceilandia.getId().intValue()))).andReturn().getResponse()
                 .getContentAsString();
         assertThat(val).doesNotContain(cpfAna).doesNotContain(cpfAna.substring(3, 9));
         mvc.perform(get("/api/v1/publico/certificados/validar/AAAA-BBBB-CCCC")).andExpect(status().isNotFound());
