@@ -1,0 +1,28 @@
+<mjml>
+  <mj-head>
+    <mj-attributes><mj-all font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"></mj-all></mj-attributes>
+    <mj-style>a { color: #0e7c70; }</mj-style>
+  </mj-head>
+  <mj-body width="600px" background-color="#f4f6fa">
+    <mj-section padding="20px 0 0"><mj-column><mj-spacer height="4px" container-background-color="#12a594"></mj-spacer></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="20px 16px 8px">
+      <mj-column><mj-image css-class="nx-logo" src="{{unidade.logoUrl}}" alt="{{unidade.nome}}" width="150px" align="left" padding="8px 25px"></mj-image></mj-column>
+    </mj-section>
+    <mj-section background-color="#ffffff" padding="0 16px"><mj-column><mj-image css-class="nx-editavel" src="__IMAGENS__newsletter.jpg" alt="Informativo da subseção" padding="0 25px"></mj-image></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="16px 16px 8px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" font-weight="700" letter-spacing="1px" text-transform="uppercase" line-height="1.4" color="#0e7c70">Destaque do mês</mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="24px" font-weight="700" line-height="1.3" color="#0b1b3f">Título da principal notícia</mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827">Olá, {{contato.primeiroNome | "colega"}}!<br><br>Resuma aqui a notícia mais importante do período em duas ou três frases. Quem quiser saber mais clica no botão abaixo.</mj-text><mj-button css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" background-color="#0e7c70" color="#ffffff" border-radius="8px" font-size="15px" font-weight="600" inner-padding="12px 24px" href="https://" align="left">Ler a notícia completa</mj-button></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="0 16px"><mj-column><mj-divider border-width="1px" border-color="#e3e8f0" padding="8px 25px"></mj-divider></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="8px 16px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18px" font-weight="700" line-height="1.3" color="#0b1b3f">Primeira notícia</mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827">Um parágrafo curto sobre o assunto, com o essencial para o leitor decidir se quer ler mais.</mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827"><a href="https://">Leia mais →</a></mj-text></mj-column><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="18px" font-weight="700" line-height="1.3" color="#0b1b3f">Segunda notícia</mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827">Um parágrafo curto sobre o assunto, com o essencial para o leitor decidir se quer ler mais.</mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827"><a href="https://">Leia mais →</a></mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="8px 16px 24px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" font-weight="700" letter-spacing="1px" text-transform="uppercase" line-height="1.4" color="#0e7c70">Agenda</mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827"><strong>12/12 · 14h</strong> · Palestra sobre direito previdenciário<br><strong>15/12 · 19h</strong> · Encontro da jovem advocacia<br><strong>18/12 · 9h</strong> · Curso de prática processual</mj-text></mj-column></mj-section>
+    <mj-section css-class="nx-rodape" background-color="#f4f6fa" padding="16px 0 28px">
+  <mj-column>
+    <mj-text align="center" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" line-height="1.6" color="#5b6475">
+      <strong style="color:#0b1b3f;">{{unidade.nome}}</strong><br>
+      Você recebeu este e-mail porque está na lista de contatos da {{unidade.nome}}.<br>
+      <a href="{{link.verNoNavegador}}" style="color:#5b6475;text-decoration:underline;">Ver no navegador</a> &nbsp;·&nbsp;
+      <a href="{{link.preferencias}}" style="color:#5b6475;text-decoration:underline;">Preferências</a> &nbsp;·&nbsp;
+      <a href="{{link.descadastro}}" style="color:#5b6475;text-decoration:underline;">Descadastrar</a>
+    </mj-text>
+  </mj-column>
+</mj-section>
+  </mj-body>
+</mjml>

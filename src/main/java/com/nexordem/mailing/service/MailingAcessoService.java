@@ -38,6 +38,17 @@ public class MailingAcessoService {
         return escopo.isSuperAdmin();
     }
 
+    /** Exige perfil do mailing (sem unidade: para itens globais, como os templates de fabrica). */
+    public void exigirPerfil() {
+        if (!MAILING.contains(usuario().getPerfil())) {
+            throw new AcessoNegadoException("Seu perfil não tem acesso ao Mailing.");
+        }
+    }
+
+    public boolean isGestao() {
+        return GESTAO.contains(usuario().getPerfil());
+    }
+
     /** Exige perfil do mailing e acesso a unidade. */
     public void exigir(Long unidadeId) {
         if (unidadeId == null) {

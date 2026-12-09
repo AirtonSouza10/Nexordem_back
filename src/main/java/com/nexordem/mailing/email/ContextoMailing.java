@@ -48,6 +48,7 @@ public class ContextoMailing {
             new Variavel("categoria.nome", "Categoria do contato", "Previdenciário"),
             new Variavel("unidade.nome", "Nome da unidade", "Subseção de Ceilândia"),
             new Variavel("unidade.logo", "Logotipo da unidade (imagem)", ""),
+            new Variavel("unidade.logoUrl", "Endereço do logotipo da unidade (para imagens)", ""),
             new Variavel("link.descadastro", "Link de descadastro (obrigatório no rodapé)", ""),
             new Variavel("link.preferencias", "Link da página de preferências", ""),
             new Variavel("link.verNoNavegador", "Link \"ver no navegador\"", ""),
@@ -123,7 +124,9 @@ public class ContextoMailing {
         v.put("link.preferencias", frontUrl + "/m/preferencias/" + t);
         v.put("link.verNoNavegador", frontUrl + "/m/ver/" + t);
         Map<String, String> brutos = new LinkedHashMap<>();
-        brutos.put("unidade.logo", marcas.daUnidade(unidadeId, unidadeNome).img());
+        MarcaEmail.Marca marca = marcas.daUnidade(unidadeId, unidadeNome);
+        v.put("unidade.logoUrl", marca.logoUrl());
+        brutos.put("unidade.logo", marca.img());
         return new Contexto(v, brutos, dadosDe);
     }
 

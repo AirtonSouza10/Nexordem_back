@@ -1,0 +1,56 @@
+[
+  {
+    "nome": "Newsletter",
+    "descricao": "Informativo com destaque, notícias em duas colunas e agenda.",
+    "categoria": "NEWSLETTER",
+    "modo": "CONTEUDO_APENAS",
+    "assunto": "Informativo da {{unidade.nome}}",
+    "preHeader": "As notícias e a agenda deste mês",
+    "chave": "newsletter"
+  },
+  {
+    "nome": "Convite para evento",
+    "descricao": "Convite para palestra ou evento, com data, local e botão de inscrição.",
+    "categoria": "CONVITE_EVENTO",
+    "modo": "CONTEUDO_APENAS",
+    "assunto": "Convite: {{contato.primeiroNome | \"você\"}} está convidado(a)",
+    "preHeader": "Garanta sua vaga, as inscrições são limitadas",
+    "chave": "convite-evento"
+  },
+  {
+    "nome": "Comunicado oficial",
+    "descricao": "Comunicado sóbrio, com número, assunto e assinatura da diretoria.",
+    "categoria": "COMUNICADO",
+    "modo": "CONTEUDO_APENAS",
+    "assunto": "Comunicado: assunto do comunicado",
+    "preHeader": "Comunicado oficial da {{unidade.nome}}",
+    "chave": "comunicado"
+  },
+  {
+    "nome": "Curso com inscrições abertas",
+    "descricao": "Divulgação de curso: imagem ao lado do texto, ficha com carga horária, formato e investimento.",
+    "categoria": "CONVITE_EVENTO",
+    "modo": "CONTEUDO_APENAS",
+    "assunto": "Inscrições abertas: nome do curso",
+    "preHeader": "Carga horária, formato e como se inscrever",
+    "chave": "curso"
+  },
+  {
+    "nome": "Data comemorativa",
+    "descricao": "Mensagem centralizada para datas como o Dia da Advocacia.",
+    "categoria": "DATA_COMEMORATIVA",
+    "modo": "CONTEUDO_APENAS",
+    "assunto": "Feliz Dia da Advocacia, {{contato.primeiroNome | \"colega\"}}!",
+    "preHeader": "Uma homenagem da {{unidade.nome}}",
+    "chave": "data-comemorativa"
+  },
+  {
+    "nome": "Boas-vindas a novo membro",
+    "descricao": "Recepção de novos inscritos com três benefícios e botão para os serviços.",
+    "categoria": "INSTITUCIONAL",
+    "modo": "CONTEUDO_APENAS",
+    "assunto": "Boas-vindas, {{contato.primeiroNome | \"colega\"}}!",
+    "preHeader": "Conheça o que a {{unidade.nome}} oferece para você",
+    "chave": "boas-vindas"
+  }
+]
