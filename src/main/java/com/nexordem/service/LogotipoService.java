@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.nexordem.dto.LogotipoDTO;
 import com.nexordem.dto.LogotipoEfetivoDTO;
 import com.nexordem.dto.LogotiposEfetivosDTO;
+import com.nexordem.entidade.Arquivo;
 import com.nexordem.entidade.Logotipo;
 import com.nexordem.entidade.Unidade;
 import com.nexordem.enumerator.AcaoAuditoria;
@@ -46,6 +48,8 @@ import lombok.RequiredArgsConstructor;
 public class LogotipoService {
 
     public static final long TAMANHO_MAXIMO = 2L * 1024 * 1024;
+    private static final java.util.regex.Pattern TEXTO_EM_SVG = java.util.regex.Pattern
+            .compile("<(?:[\\w-]+:)?text[\\s>]");
     private static final int LADO_MINIMO = 16;
     private static final int MAX_NIVEIS = 10;
 
@@ -92,14 +96,7 @@ public class LogotipoService {
     /** Entidade efetiva (para PDF/e-mail lerem o conteudo); vazio = usar o logotipo fixo do Nexordem. */
     @Transactional(readOnly = true)
     public Optional<Logotipo> efetivoEntidade(Long unidadeId, VarianteLogotipo variante) {
-        List<Unidade> cadeia = cadeia(unidadeId);
-        for (Unidade u : cadeia) {
-            Optional<Logotipo> l = repository.buscarPadrao(u.getId(), variante);
-            if (l.isPresent()) {
-                return l;
-            }
-        }
-        return repository.buscarPadrao(null, variante);
+        return buscarNaCadeia(cadeia(unidadeId), variante);
     }
 
     private LogotipoEfetivoDTO resolver(List<Unidade> cadeia, VarianteLogotipo variante) {
@@ -115,20 +112,67 @@ public class LogotipoService {
 
     /** Parceiros do primeiro nivel que tiver algum (unidade, superior, cliente). */
     private List<LogotipoEfetivoDTO> parceiros(List<Unidade> cadeia) {
+        NivelParceiros n = nivelParceiros(cadeia);
+        return n.logotipos().stream().map(l -> efetivoDTO(l, n.origem())).toList();
+    }
+
+    private record NivelParceiros(OrigemLogotipo origem, List<Logotipo> logotipos) {
+    }
+
+    private NivelParceiros nivelParceiros(List<Unidade> cadeia) {
         List<Long> niveis = new ArrayList<>(cadeia.stream().map(Unidade::getId).toList());
         niveis.add(null);
         for (int i = 0; i < niveis.size(); i++) {
             Long id = niveis.get(i);
             OrigemLogotipo origem = id == null ? OrigemLogotipo.CLIENTE
                     : i == 0 ? OrigemLogotipo.UNIDADE : OrigemLogotipo.UNIDADE_SUPERIOR;
-            List<LogotipoEfetivoDTO> lista = repository.listarAtivos(id).stream()
-                    .filter(l -> l.getVariante() == VarianteLogotipo.PARCEIRO).map(l -> efetivoDTO(l, origem))
-                    .toList();
+            List<Logotipo> lista = repository.listarAtivos(id).stream()
+                    .filter(l -> l.getVariante() == VarianteLogotipo.PARCEIRO).toList();
             if (!lista.isEmpty()) {
-                return lista;
+                return new NivelParceiros(origem, lista);
             }
         }
-        return List.of();
+        return new NivelParceiros(OrigemLogotipo.NEXORDEM, List.of());
+    }
+
+    /**
+     * Arquivo (PNG para impressao, se houver) de um logotipo, ja lido dentro da transacao: quem gera PDF ou e-mail
+     * le o conteudo depois, sem depender da sessao do banco.
+     */
+    public record FonteImpressao(Long logotipoId, String nome, UUID arquivoId, String chave) {
+
+        static FonteImpressao de(Logotipo l) {
+            Arquivo a = l.arquivoParaImpressao();
+            return new FonteImpressao(l.getId(), l.getNome(), a.getId(), a.getChave());
+        }
+    }
+
+    /** Logotipos efetivos da unidade para PDF/e-mail. Variante ausente = usar o logotipo fixo do Nexordem. */
+    public record ParaImpressao(String unidadeNome, Map<VarianteLogotipo, FonteImpressao> variantes,
+            List<FonteImpressao> parceiros) {
+    }
+
+    @Transactional(readOnly = true)
+    public ParaImpressao paraImpressao(Long unidadeId) {
+        List<Unidade> cadeia = cadeia(unidadeId);
+        Map<VarianteLogotipo, FonteImpressao> variantes = new EnumMap<>(VarianteLogotipo.class);
+        for (VarianteLogotipo v : VarianteLogotipo.values()) {
+            if (v != VarianteLogotipo.PARCEIRO) {
+                buscarNaCadeia(cadeia, v).ifPresent(l -> variantes.put(v, FonteImpressao.de(l)));
+            }
+        }
+        return new ParaImpressao(cadeia.isEmpty() ? null : cadeia.getFirst().getNome(), variantes,
+                nivelParceiros(cadeia).logotipos().stream().map(FonteImpressao::de).toList());
+    }
+
+    private Optional<Logotipo> buscarNaCadeia(List<Unidade> cadeia, VarianteLogotipo variante) {
+        for (Unidade u : cadeia) {
+            Optional<Logotipo> l = repository.buscarPadrao(u.getId(), variante);
+            if (l.isPresent()) {
+                return l;
+            }
+        }
+        return repository.buscarPadrao(null, variante);
     }
 
     /** A unidade e suas superiores, da mais especifica para a mais geral. */
@@ -181,6 +225,11 @@ public class LogotipoService {
             if (!limpo.removidos().isEmpty()) {
                 avisos.add("Removemos do SVG itens não permitidos por segurança (scripts, links ou referências "
                         + "externas). Confira a pré-visualização.");
+            }
+            if (TEXTO_EM_SVG.matcher(new String(limpo.svg(), java.nio.charset.StandardCharsets.UTF_8)).find()) {
+                avisos.add("O SVG tem textos escritos com fonte. Nos PDFs e e-mails a fonte pode ser outra e o texto "
+                        + "pode mudar de tamanho; para ficar igual em todo lugar, converta os textos em curvas "
+                        + "(\"criar contornos\") no programa de desenho.");
             }
         } else if (tipoReal != null && tipoReal.startsWith("image/")) {
             BufferedImage img = renderizador.lerRaster(conteudo);

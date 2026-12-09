@@ -36,6 +36,7 @@ import com.nexordem.enumerator.Perfil;
 import com.nexordem.enumerator.TipoModeloCertificado;
 import com.nexordem.exceptions.AcessoNegadoException;
 import com.nexordem.exceptions.NegocioException;
+import com.nexordem.logotipo.LogotiposImpressao;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.repository.ModeloCertificadoRepository;
 import com.nexordem.repository.UnidadeRepository;
@@ -138,7 +139,10 @@ public class ModeloCertificadoService {
         if (tipo == TipoModeloCertificado.IMAGEM_FUNDO) {
             fundoAcessivel(dto.imagemFundoId());
         }
-        var ctx = contexto.ficticio(template, null);
+        if (dto.unidadeId() != null) {
+            escopo.verificarAcesso(dto.unidadeId());
+        }
+        var ctx = contexto.ficticio(template, null, dto.unidadeId());
         var modelo = new GeradorCertificado.Modelo(tipo,
                 dto.orientacao() == null ? OrientacaoCertificado.PAISAGEM : dto.orientacao(), dto.htmlConteudo(),
                 dto.cssConteudo(), dto.versoHtml(), dto.imagemFundoId(),
@@ -237,6 +241,10 @@ public class ModeloCertificadoService {
             }
             if (c.tipo() == CampoPosicionado.Tipo.TEXTO) {
                 template.validar(c.conteudo());
+            }
+            if (c.tipo() == CampoPosicionado.Tipo.LOGOTIPO
+                    && (!LogotiposImpressao.chaveValida(c.conteudo()) || !dentro(c.altura(), 0.5, 100))) {
+                throw new NegocioException("CAMPO_INVALIDO", "Há um logotipo sem a escolha de qual logo usar.");
             }
         }
     }

@@ -30,6 +30,8 @@ import com.nexordem.certificado.CampoPosicionado.Alinhamento;
 import com.nexordem.certificado.CampoPosicionado.Fonte;
 import com.nexordem.certificado.CampoPosicionado.Tipo;
 import com.nexordem.enumerator.OrientacaoCertificado;
+import com.nexordem.enumerator.VarianteLogotipo;
+import com.nexordem.logotipo.LogotiposImpressao;
 import com.nexordem.service.QrCodeService;
 
 /** Modelo com fundo enviado: texto por cima do fundo (imagem ou PDF), com acentos, quebra de linha e QR code. */
@@ -76,7 +78,7 @@ class FundoCertificadoPdfTest {
         byte[] verso = pdfFundo();
         byte[] pdf = gerador.gerar(new FundoCertificadoPdf.Dados(OrientacaoCertificado.PAISAGEM,
                 new FundoCertificadoPdf.Fundo(pdfFundo(), "application/pdf"), campos(),
-                t -> template.puro(t, VALORES), "https://exemplo/validar/8F2K-91QX-7TZ3", assinaturas(), verso));
+                t -> template.puro(t, VALORES), "https://exemplo/validar/8F2K-91QX-7TZ3", assinaturas(), verso, null));
         salvar(pdf, "pdf");
         try (var doc = Loader.loadPDF(pdf)) {
             assertThat(doc.getNumberOfPages()).isEqualTo(2);
@@ -90,6 +92,75 @@ class FundoCertificadoPdfTest {
     }
 
     @Test
+    void campoLogotipoCabeNaCaixaSemDistorcer() throws Exception {
+        LogotiposImpressao.Imagem logo = imagem(400, 100, "Logo da unidade", true);
+        LogotiposImpressao.Imagem parceiro = imagem(200, 200, "Parceiro", true);
+        var conjunto = new LogotiposImpressao.Conjunto("Ceilândia",
+                java.util.Map.of(VarianteLogotipo.PRINCIPAL, logo), java.util.Map.of(9L, parceiro, 10L, parceiro),
+                imagem(300, 84, "Nexordem", false));
+        List<CampoPosicionado> campos = List.of(
+                logotipo("unidade.logo", 10, 5, 30, 20, CampoPosicionado.Alinhamento.ESQUERDA),
+                logotipo("evento.parceiros", 50, 80, 40, 10, CampoPosicionado.Alinhamento.DIREITA),
+                logotipo("sistema.logo", 80, 5, 10, 5, null),
+                // variante que nao existe no conjunto: fica vazio, sem erro
+                logotipo("unidade.simbolo", 5, 50, 10, 10, null));
+        byte[] pdf = gerador.gerar(new FundoCertificadoPdf.Dados(OrientacaoCertificado.PAISAGEM, null, campos,
+                t -> template.puro(t, VALORES), "https://x", List.of(), null, conjunto));
+        salvar(pdf, "logotipos");
+        try (var doc = Loader.loadPDF(pdf)) {
+            var desenhos = new java.util.ArrayList<float[]>();
+            new org.apache.pdfbox.contentstream.PDFStreamEngine() {
+                {
+                    addOperator(new org.apache.pdfbox.contentstream.operator.state.Concatenate(this));
+                    addOperator(new org.apache.pdfbox.contentstream.operator.state.Save(this));
+                    addOperator(new org.apache.pdfbox.contentstream.operator.state.Restore(this));
+                    addOperator(new org.apache.pdfbox.contentstream.operator.DrawObject(this));
+                }
+
+                @Override
+                protected void processOperator(org.apache.pdfbox.contentstream.operator.Operator op,
+                        List<org.apache.pdfbox.cos.COSBase> args) throws java.io.IOException {
+                    if ("Do".equals(op.getName())) {
+                        var m = getGraphicsState().getCurrentTransformationMatrix();
+                        desenhos.add(new float[] { m.getTranslateX(), m.getTranslateY(), m.getScalingFactorX(),
+                                m.getScalingFactorY() });
+                    }
+                    super.processOperator(op, args);
+                }
+            }.processPage(doc.getPage(0));
+            // logo da unidade + 2 parceiros + Nexordem
+            assertThat(desenhos).hasSize(4);
+            float paginaL = doc.getPage(0).getMediaBox().getWidth();
+            float[] unidade = desenhos.getFirst();
+            // caixa 30% x 20%: o logo 4:1 ocupa a largura toda e mantem a proporcao
+            assertThat(unidade[2]).isCloseTo(paginaL * 0.30f, org.assertj.core.data.Offset.offset(0.5f));
+            assertThat(unidade[2] / unidade[3]).isCloseTo(4f, org.assertj.core.data.Offset.offset(0.01f));
+            assertThat(unidade[0]).isCloseTo(paginaL * 0.10f, org.assertj.core.data.Offset.offset(0.5f));
+            // parceiros quadrados, alinhados a direita da caixa
+            float[] ultimo = desenhos.get(2);
+            assertThat(ultimo[2]).isCloseTo(ultimo[3], org.assertj.core.data.Offset.offset(0.01f));
+            assertThat(ultimo[0] + ultimo[2]).isCloseTo(paginaL * 0.90f, org.assertj.core.data.Offset.offset(0.5f));
+        }
+    }
+
+    private static CampoPosicionado logotipo(String chave, double x, double y, double largura, double altura,
+            CampoPosicionado.Alinhamento alinhamento) {
+        return new CampoPosicionado(CampoPosicionado.Tipo.LOGOTIPO, chave, x, y, largura, altura, null, 0, null,
+                alinhamento, false, false);
+    }
+
+    private static LogotiposImpressao.Imagem imagem(int w, int h, String nome, boolean doCliente) throws Exception {
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setColor(java.awt.Color.decode("#0B1B3F"));
+        g.fillRect(0, 0, w, h);
+        g.dispose();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", out);
+        return new LogotiposImpressao.Imagem(out.toByteArray(), w, h, nome, doCliente);
+    }
+
+    @Test
     void quebraLinhasPelaLargura() throws Exception {
         PDType1Font f = new PDType1Font(FontName.HELVETICA);
         List<String> linhas = FundoCertificadoPdf.quebrar("um dois três quatro cinco seis\nsete", f, 12, 60);
@@ -100,7 +171,7 @@ class FundoCertificadoPdfTest {
 
     private byte[] gerar(FundoCertificadoPdf.Fundo fundo, String nome) throws Exception {
         byte[] pdf = gerador.gerar(new FundoCertificadoPdf.Dados(OrientacaoCertificado.PAISAGEM, fundo, campos(),
-                t -> template.puro(t, VALORES), "https://exemplo/validar/8F2K-91QX-7TZ3", assinaturas(), null));
+                t -> template.puro(t, VALORES), "https://exemplo/validar/8F2K-91QX-7TZ3", assinaturas(), null, null));
         salvar(pdf, nome);
         return pdf;
     }

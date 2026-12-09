@@ -135,6 +135,17 @@ class LogotipoIntegrationTest {
     }
 
     @Test
+    void svgComTextoAvisaParaConverterEmCurvas() throws Exception {
+        String admin = token(ADMIN, ADMIN_SENHA);
+        String svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 300 100\">"
+                + "<text x=\"10\" y=\"50\" font-family=\"Georgia\">Instituto</text></svg>";
+        mvc.perform(upload(admin, "texto.svg", "image/svg+xml", svg.getBytes(StandardCharsets.UTF_8))
+                .param("variante", "PRINCIPAL")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.avisos", hasSize(1)))
+                .andExpect(jsonPath("$.avisos[0]", containsString("converta os textos em curvas")));
+    }
+
+    @Test
     void rasterTemTipoRealValidadoEAvisoDeTamanho() throws Exception {
         String admin = token(ADMIN, ADMIN_SENHA);
         mvc.perform(upload(admin, "logo.png", "image/png", png(120, 40)).param("variante", "PRINCIPAL"))

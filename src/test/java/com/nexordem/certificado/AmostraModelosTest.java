@@ -41,7 +41,7 @@ class AmostraModelosTest {
         Path dir = Path.of("target/amostras-certificado");
         Files.createDirectories(dir);
         for (ModeloCertificado m : modelos.findAll().stream().filter(ModeloCertificado::isPadrao).toList()) {
-            var ctx = contexto.ficticio(template, null);
+            var ctx = contexto.ficticio(template, null, null);
             var layout = new TemplateCertificado.Layout(m.getHtmlConteudo(), m.getCssConteudo(), m.getVersoHtml(),
                     m.getOrientacao());
             byte[] pdf = template.pdf(layout, ctx.valores(), ctx.brutos(), true);

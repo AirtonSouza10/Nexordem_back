@@ -101,6 +101,11 @@ public class ArquivoService {
         return armazenamento.ler(arquivo.getChave());
     }
 
+    /** Conteudo pela chave de armazenamento (quando a entidade ja saiu da transacao). */
+    public byte[] conteudo(String chave) {
+        return armazenamento.ler(chave);
+    }
+
     public static String urlPublica(Arquivo a) {
         return a == null ? null : URL_PUBLICA + a.getId();
     }

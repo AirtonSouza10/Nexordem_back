@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.nexordem.email.TemplateEmail;
 import com.nexordem.enumerator.OrientacaoCertificado;
 import com.nexordem.exceptions.NegocioException;
+import com.nexordem.pdf.FontesPdf;
 import com.openhtmltopdf.outputdevice.helper.ExternalResourceControlPriority;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 import com.samskivert.mustache.Mustache;
@@ -36,7 +37,16 @@ public class TemplateCertificado {
 
     /** Variaveis cujo valor e HTML gerado pelo sistema. */
     public static final List<String> BRUTAS = List.of("certificado.texto", "certificado.qrcode", "assinaturas",
-            "evento.programacao");
+            "evento.programacao", "unidade.logo", "unidade.logoFundoEscuro", "unidade.simbolo",
+            "unidade.logoMonocromatico", "sistema.logo", "evento.parceiros");
+
+    /**
+     * Tamanho padrao dos logotipos (o PNG tem ate 1200 px); o CSS do modelo vem depois e pode mudar.
+     * Inter fica disponivel para os modelos (fonte embutida no PDF).
+     */
+    static final String CSS_BASE = "img.logo { max-width: 70mm; max-height: 22mm; }"
+            + " img.logo-simbolo { max-width: 22mm; }"
+            + " .parceiros img.logo { max-width: 38mm; max-height: 14mm; margin: 0 3mm; vertical-align: middle; }";
 
     private static final Pattern TRIPLA = Pattern.compile("\\{\\{\\{\\s*([^}]*?)\\s*\\}\\}\\}");
     private static final Pattern E_COMERCIAL = Pattern.compile("\\{\\{&\\s*");
@@ -81,7 +91,7 @@ public class TemplateCertificado {
                 : "";
         String pagina = layout.orientacao() == OrientacaoCertificado.RETRATO ? "A4 portrait" : "A4 landscape";
         return "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"/><style>@page { size: " + pagina
-                + "; margin: 0; } html, body { margin: 0; padding: 0; }</style><style>"
+                + "; margin: 0; } html, body { margin: 0; padding: 0; } " + CSS_BASE + "</style><style>"
                 + (layout.css() == null ? "" : layout.css()) + "</style></head><body>" + frente + verso
                 + "</body></html>";
     }
@@ -92,6 +102,7 @@ public class TemplateCertificado {
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PdfRendererBuilder b = new PdfRendererBuilder();
             b.useFastMode();
+            FontesPdf.registrar(b);
             b.useExternalResourceAccessControl(TemplateCertificado::permitido,
                     ExternalResourceControlPriority.RUN_BEFORE_RESOLVING_URI);
             b.useExternalResourceAccessControl(TemplateCertificado::permitido,

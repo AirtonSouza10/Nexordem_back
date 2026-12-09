@@ -71,6 +71,6 @@ public class GeradorCertificado {
         valores.put("certificado.texto", ctx.textoPuro());
         return fundo.gerar(new FundoCertificadoPdf.Dados(m.orientacao(),
                 new FundoCertificadoPdf.Fundo(arquivoService.conteudo(a), a.getContentType()), m.campos(),
-                t -> template.puro(t, valores), ctx.urlValidacao(), ctx.assinaturas(), verso));
+                t -> template.puro(t, valores), ctx.urlValidacao(), ctx.assinaturas(), verso, ctx.logotipos()));
     }
 }
