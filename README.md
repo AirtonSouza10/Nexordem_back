@@ -60,6 +60,8 @@ Para gerar o jar: `./mvnw clean package` e depois `java -jar target/nexordem-bac
 | `TURNSTILE_SECRET`, `TURNSTILE_SITE_KEY` | captcha Cloudflare Turnstile nos formulários públicos de eventos (vazio = desligado) | vazio |
 | `MAIL_HOST`, `MAIL_PORT` | servidor SMTP (em desenvolvimento, o Mailpit) | `localhost`, `1025` |
 | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`, `MAIL_STARTTLS` | autenticação no SMTP de produção (ex.: porta 587 + STARTTLS) | vazio, `false`, `false` |
+| `API_URL` | endereço público da API; o logotipo nos e-mails usa URL absoluta | `http://localhost:8080` |
+| `EMAIL_LOGO_INLINE` | `true` anexa o logotipo em cada e-mail (Content-ID) em vez de usar a URL | `false` |
 | `MAIL_FROM` | remetente dos e-mails | `Nexordem <nao-responda@nexordem.local>` |
 | `EMAIL_ENVIO_HABILITADO` | `false` deixa os e-mails na fila sem enviar (útil em homologação) | `true` |
 | `EMAIL_LIMITE_POR_MINUTO`, `EMAIL_MAX_TENTATIVAS` | ritmo da fila de e-mails e tentativas antes de marcar falha | 30, 3 |
