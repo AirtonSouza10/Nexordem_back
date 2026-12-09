@@ -19,6 +19,8 @@ import com.nexordem.dto.TipoPessoaDTO;
 import com.nexordem.entidade.Arquivo;
 import com.nexordem.service.ArquivoService;
 import com.nexordem.service.LogotipoService;
+import com.nexordem.logotipo.LogotiposImpressao;
+import com.nexordem.enumerator.VarianteLogotipo;
 import com.nexordem.service.InscricaoService;
 import com.nexordem.service.TipoPessoaService;
 
@@ -37,6 +39,7 @@ public class PublicoController {
     private final TipoPessoaService tipoPessoaService;
     private final ArquivoService arquivoService;
     private final LogotipoService logotipoService;
+    private final LogotiposImpressao logotiposImpressao;
 
     @Operation(summary = "Tipos de inscrição disponíveis no formulário")
     @GetMapping("/tipos-pessoa")
@@ -70,6 +73,14 @@ public class PublicoController {
             resposta.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
         }
         return resposta.body(arquivoService.conteudo(a));
+    }
+
+    @Operation(summary = "Logotipo do Nexordem em PNG (e-mails de quem ainda nao tem logotipo proprio)")
+    @GetMapping(value = "/marca/nexordem.png", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> marcaNexordem() {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePublic())
+                .body(logotiposImpressao.nexordem(VarianteLogotipo.PRINCIPAL).png());
     }
 
     @Operation(summary = "Logotipos que valem para a unidade (sem unidadeId: os gerais do cliente)")

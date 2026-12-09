@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.core.io.ByteArrayResource;
 
 import com.nexordem.email.ContextoEmail;
+import com.nexordem.email.MarcaEmail;
 import com.nexordem.email.TemplateEmail;
 import com.nexordem.entidade.EmailMensagem;
 import com.nexordem.enumerator.StatusEmail;
@@ -40,6 +41,7 @@ public class FilaEmailService {
 
     private final EmailMensagemRepository repository;
     private final JavaMailSender mailSender;
+    private final MarcaEmail marca;
     private final QrCodeService qrCode;
     private final com.nexordem.repository.CertificadoRepository certificados;
     private final ArquivoService arquivos;
@@ -52,7 +54,7 @@ public class FilaEmailService {
 
     public FilaEmailService(EmailMensagemRepository repository, JavaMailSender mailSender, QrCodeService qrCode,
             com.nexordem.repository.CertificadoRepository certificados, ArquivoService arquivos, ObjectMapper json, DescadastroService descadastro,
-            PlatformTransactionManager transacoes,
+            MarcaEmail marca, PlatformTransactionManager transacoes,
             @Value("${api.email.remetente:Nexordem <nao-responda@nexordem.local>}") String remetente,
             @Value("${api.email.limite-por-minuto:30}") int limitePorMinuto,
             @Value("${api.email.max-tentativas:3}") int maxTentativas) {
@@ -63,6 +65,7 @@ public class FilaEmailService {
         this.arquivos = arquivos;
         this.json = json;
         this.descadastro = descadastro;
+        this.marca = marca;
         this.tx = new TransactionTemplate(transacoes);
         this.remetente = remetente;
         this.limitePorMinuto = Math.max(1, limitePorMinuto);
@@ -158,7 +161,15 @@ public class FilaEmailService {
             corpo = corpo.replace(TemplateEmail.LINK_DESCADASTRO, link);
             msg.setHeader("List-Unsubscribe", "<" + link + ">");
         }
+        // logotipo anexado (Content-ID) em vez da URL, se configurado
+        var logo = marca.paraAnexo(corpo);
+        if (logo.isPresent()) {
+            corpo = logo.get().corpo();
+        }
         h.setText(Jsoup.parse(corpo).wholeText().replaceAll("\\n{3,}", "\n\n").trim(), corpo);
+        if (logo.isPresent()) {
+            h.addInline(MarcaEmail.CID_LOGO, new ByteArrayResource(logo.get().png()), "image/png");
+        }
         if (m.getAnexos() != null) {
             for (Anexo a : json.readValue(m.getAnexos(), new TypeReference<List<Anexo>>() {
             })) {

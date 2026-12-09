@@ -55,12 +55,13 @@ public class TemplateEmail {
             new Variavel("inscricao.orientacao", "Próximo passo conforme a situação (pagar, enviar comprovante...)", ""),
             new Variavel("inscricao.qrcode", "QR code da inscrição (para o check-in)", ""),
             new Variavel("unidade.nome", "Unidade organizadora", "Subseção de Ceilândia"),
+            new Variavel("unidade.logo", "Logotipo da unidade (imagem)", ""),
             new Variavel("comissao.nome", "Comissão organizadora", "Comissão de Direito Digital"),
             new Variavel("certificado.codigo", "Código de validação do certificado", "8F2K-91QX-7TZ3"),
             new Variavel("certificado.urlValidacao", "Link de validação do certificado", "https://exemplo/validar/8F2K-91QX-7TZ3"));
 
     /** Variaveis cujo valor e HTML gerado pelo sistema (nao escapado). */
-    public static final List<String> BRUTAS = List.of("inscricao.qrcode", "inscricao.orientacao");
+    public static final List<String> BRUTAS = List.of("inscricao.qrcode", "inscricao.orientacao", "unidade.logo");
 
     private static final Pattern TRIPLA = Pattern.compile("\\{\\{\\{\\s*([^}]*?)\\s*\\}\\}\\}");
     private static final Pattern E_COMERCIAL = Pattern.compile("\\{\\{&\\s*");
@@ -89,8 +90,9 @@ public class TemplateEmail {
     }
 
     /** Corpo pronto para envio: variaveis, lista branca de tags, variaveis brutas e o layout padrao. */
-    public String corpo(String template, Map<String, String> valores, Map<String, String> brutos, String unidade) {
-        return layout(executar(template, valores, brutos), unidade, false);
+    public String corpo(String template, Map<String, String> valores, Map<String, String> brutos,
+            MarcaEmail.Marca marca) {
+        return layout(executar(template, valores, brutos), marca, false);
     }
 
     /**
@@ -98,8 +100,8 @@ public class TemplateEmail {
      * do link entra no envio, no lugar de {@link #LINK_DESCADASTRO}.
      */
     public String corpoComunicado(String template, Map<String, String> valores, Map<String, String> brutos,
-            String unidade) {
-        return layout(executar(template, valores, brutos), unidade, true);
+            MarcaEmail.Marca marca) {
+        return layout(executar(template, valores, brutos), marca, true);
     }
 
     /** Marca trocada pelo link de descadastro de cada mensagem na hora do envio. */
@@ -152,23 +154,38 @@ public class TemplateEmail {
         return raiz;
     }
 
-    private static String layout(String conteudo, String unidade, boolean comDescadastro) {
-        String rodape = unidade == null || unidade.isBlank() ? "" : HtmlUtils.htmlEscape(unidade);
+    /**
+     * Layout padrao: tabelas e CSS inline (compativel com Outlook, Gmail e celulares), cabecalho com o logotipo da
+     * unidade (fallback Nexordem), faixa nas cores da marca e rodape com o nome da unidade e "Enviado via
+     * Nexordem". Fontes do sistema (clientes de e-mail nao carregam a Inter).
+     */
+    static String layout(String conteudo, MarcaEmail.Marca marca, boolean comDescadastro) {
+        String unidade = marca == null || marca.unidadeNome() == null || marca.unidadeNome().isBlank() ? ""
+                : "<strong style=\"color:#0b1b3f;\">" + HtmlUtils.htmlEscape(marca.unidadeNome(), "UTF-8") + "</strong><br>";
+        String logo = marca == null ? "" : marca.img();
         String descadastro = comDescadastro ? "<br><a href=\"" + LINK_DESCADASTRO
-                + "\" style=\"color:#6b7280;\">Não quero mais receber comunicados</a>" : "";
+                + "\" style=\"color:#5b6475;text-decoration:underline;\">Não quero mais receber comunicados</a>"
+                : "";
+        String fonte = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;";
         return """
                 <!DOCTYPE html>
-                <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width">
-                </head><body style="margin:0;padding:0;background:#f3f4f6;">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:24px 0;">
-                <tr><td align="center">
-                <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;">
-                <tr><td style="padding:28px 32px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1f2937;">
+                <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">
+                </head><body style="margin:0;padding:0;background:#f4f6fa;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f6fa;">
+                <tr><td align="center" style="padding:24px 12px;">
+                <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e3e8f0;border-radius:12px;">
+                <tr><td style="height:4px;line-height:4px;font-size:0;background:#12a594;border-radius:12px 12px 0 0;">&nbsp;</td></tr>
+                <tr><td style="padding:24px 32px 8px 32px;">""" + logo + """
+                </td></tr>
+                <tr><td style="padding:16px 32px 28px 32px;""" + fonte + """
+                font-size:15px;line-height:1.6;color:#111827;">
                 """ + conteudo + """
                 </td></tr>
-                <tr><td style="padding:16px 32px;border-top:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#6b7280;">
-                """ + rodape + """
-                <br>Mensagem automática enviada pelo Nexordem.""" + descadastro + """
+                <tr><td style="padding:16px 32px 20px 32px;border-top:1px solid #e3e8f0;background:#f8fafc;border-radius:0 0 12px 12px;""" + fonte + """
+                font-size:12px;line-height:1.6;color:#5b6475;">
+                """ + unidade + """
+                Enviado via <span style="color:#0e7c70;font-weight:600;">Nexordem</span>""" + descadastro + """
                 </td></tr>
                 </table></td></tr></table></body></html>""";
     }

@@ -132,6 +132,30 @@ class LogotipoImpressaoIntegrationTest {
         assertThat(imagens(pdf)).containsExactly("800x200");
     }
 
+    @Test
+    void emailComLogotipoDaUnidadePorUrlAbsolutaERodapeNexordem() throws Exception {
+        String json = enviar(post("/api/v1/modelos-email/pre-visualizar"), """
+                {"assunto":"Oi","corpoHtml":"<p>Olá</p>{{unidade.logo}}","codigoInscricao":null,"unidadeId":%d}"""
+                .formatted(ceilandia.getId())).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        String corpo = JsonPath.read(json, "$.html");
+        String logo = logotipoRepository.findAll().getFirst().arquivoParaImpressao().getId().toString();
+        // cabecalho + variavel {{unidade.logo}}: o PNG do cliente por URL absoluta
+        assertThat(corpo.split("http://localhost:8080/api/v1/publico/arquivos/" + logo, -1)).hasSize(3);
+        assertThat(corpo).contains("width=\"192\" height=\"48\"").contains("Ceilândia").contains("Enviado via");
+
+        // sem logotipo do cliente: o PNG do Nexordem, servido pela API
+        logotipoRepository.deleteAll();
+        json = enviar(post("/api/v1/modelos-email/pre-visualizar"),
+                "{\"assunto\":\"Oi\",\"corpoHtml\":\"<p>Olá</p>\",\"codigoInscricao\":null}").andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(json, "$.html"))
+                .contains("http://localhost:8080/api/v1/publico/marca/nexordem.png");
+        byte[] png = mvc.perform(get("/api/v1/publico/marca/nexordem.png")).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsByteArray();
+        assertThat(ImageIO.read(new java.io.ByteArrayInputStream(png)).getWidth()).isEqualTo(1200);
+    }
+
     private ResultActions enviar(MockHttpServletRequestBuilder req, String corpo) throws Exception {
         return mvc.perform(req.contentType(MediaType.APPLICATION_JSON).content(corpo)
                 .header("Authorization", "Bearer " + admin));

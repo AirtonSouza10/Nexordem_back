@@ -36,11 +36,13 @@ public class ContextoEmail {
     /** Imagem embutida na mensagem (Content-ID). */
     public static final String CID_QRCODE = "qrcode";
 
-    public record Contexto(Map<String, String> valores, Map<String, String> brutos, String unidade) {
+    /** marca: logotipo e nome da unidade organizadora (cabecalho e rodape). */
+    public record Contexto(Map<String, String> valores, Map<String, String> brutos, MarcaEmail.Marca marca) {
     }
 
     private final QrCodeService qrCode;
     private final InscricaoEventoRepository inscricoes;
+    private final MarcaEmail marcas;
 
     @Value("${api.front.url:http://localhost:4200}")
     private String frontUrl;
@@ -67,7 +69,7 @@ public class ContextoEmail {
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("inscricao.qrcode", qrcode(i.getCodigo(), paraEnvio));
         brutos.put("inscricao.orientacao", orientacao(i));
-        return new Contexto(v, brutos, e.getUnidade().getNome());
+        return contexto(v, brutos, e);
     }
 
     /** E-mail de envio de certificado (participante ou equipe, que nao tem inscricao). */
@@ -89,7 +91,7 @@ public class ContextoEmail {
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("inscricao.qrcode", "");
         brutos.put("inscricao.orientacao", "");
-        return new Contexto(v, brutos, e.getUnidade().getNome());
+        return contexto(v, brutos, e);
     }
 
     /** Integrante da equipe (sem inscricao): as variaveis da inscricao ficam vazias. */
@@ -108,11 +110,20 @@ public class ContextoEmail {
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("inscricao.qrcode", "");
         brutos.put("inscricao.orientacao", "");
-        return new Contexto(v, brutos, e.getUnidade().getNome());
+        return contexto(v, brutos, e);
     }
 
-    /** Dados de exemplo das variaveis, para pre-visualizar um modelo sem inscricao real. */
-    public Contexto ficticio() {
+    private Contexto contexto(Map<String, String> v, Map<String, String> brutos, Evento e) {
+        MarcaEmail.Marca marca = marcas.daUnidade(e.getUnidade().getId(), e.getUnidade().getNome());
+        brutos.put("unidade.logo", marca.img());
+        return new Contexto(v, brutos, marca);
+    }
+
+    /**
+     * Dados de exemplo das variaveis, para pre-visualizar um modelo sem inscricao real. Logotipo real da unidade
+     * (nula = o geral do cliente).
+     */
+    public Contexto ficticio(Long unidadeId, String unidadeNome) {
         Map<String, String> v = new LinkedHashMap<>();
         for (TemplateEmail.Variavel x : TemplateEmail.VARIAVEIS) {
             v.put(x.nome(), x.exemplo());
@@ -120,7 +131,11 @@ public class ContextoEmail {
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("inscricao.qrcode", qrcode("EVT-7K3P9Q", false));
         brutos.put("inscricao.orientacao", "<p>Sua inscrição está confirmada. Guarde o QR code para a entrada.</p>");
-        return new Contexto(v, brutos, "Subseção de Ceilândia");
+        String nome = unidadeNome == null ? "Subseção de Ceilândia" : unidadeNome;
+        v.put("unidade.nome", nome);
+        MarcaEmail.Marca marca = marcas.daUnidade(unidadeId, nome);
+        brutos.put("unidade.logo", marca.img());
+        return new Contexto(v, brutos, marca);
     }
 
     private void evento(Map<String, String> v, Evento e) {
