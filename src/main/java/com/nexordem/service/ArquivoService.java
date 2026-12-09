@@ -57,6 +57,7 @@ public class ArquivoService {
                 case IMAGEM -> "Envie uma imagem PNG, JPG ou WebP.";
                 case PDF -> "Envie um arquivo PDF.";
                 case IMAGEM_OU_PDF -> "Envie uma imagem (PNG, JPG ou WebP) ou um PDF.";
+                case LOGOTIPO -> "Envie um logotipo SVG, PNG, JPG ou WebP.";
             });
         }
         long maximo = TipoUpload.tamanhoMaximo(contentType);
@@ -100,6 +101,11 @@ public class ArquivoService {
         return armazenamento.ler(arquivo.getChave());
     }
 
+    /** Conteudo pela chave de armazenamento (quando a entidade ja saiu da transacao). */
+    public byte[] conteudo(String chave) {
+        return armazenamento.ler(chave);
+    }
+
     public static String urlPublica(Arquivo a) {
         return a == null ? null : URL_PUBLICA + a.getId();
     }
@@ -127,7 +133,18 @@ public class ArquivoService {
         if (b.length >= 5 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F' && b[4] == '-') {
             return "application/pdf";
         }
+        if (pareceSvg(b)) {
+            return "image/svg+xml";
+        }
         return null;
+    }
+
+    /** Texto XML cujo primeiro elemento e &lt;svg (apos BOM, espacos, declaracao XML e comentarios). */
+    static boolean pareceSvg(byte[] b) {
+        String inicio = new String(b, 0, Math.min(b.length, 2048), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("\uFEFF", "");
+        inicio = inicio.replaceFirst("(?s)^\\s*(<\\?xml[^>]*\\?>)?\\s*(<!--.*?-->\\s*)*", "");
+        return inicio.startsWith("<svg");
     }
 
     private static String extensao(String contentType) {
@@ -136,6 +153,7 @@ public class ArquivoService {
             case "image/jpeg" -> ".jpg";
             case "image/webp" -> ".webp";
             case "application/pdf" -> ".pdf";
+            case "image/svg+xml" -> ".svg";
             default -> "";
         };
     }

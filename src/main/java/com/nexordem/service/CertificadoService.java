@@ -693,7 +693,8 @@ public class CertificadoService {
                 ContextoCertificado.nomeTipo(c.getTipo()), c.getFuncao(), e.getTitulo(),
                 ContextoCertificado.periodo(e.getDataInicio().toLocalDate(), e.getDataFim().toLocalDate()),
                 ContextoCertificado.descricaoUnidade(e.getUnidade()), ContextoEmail.cargaHoraria(c.getCargaHoraria()),
-                c.getEmitidoEm(), c.getMotivoRevogacao(), c.getRevogadoEm(), c.getHashArquivo());
+                c.getEmitidoEm(), c.getMotivoRevogacao(), c.getRevogadoEm(), c.getHashArquivo(),
+                e.getUnidade().getId());
     }
 
     /** Certificados validos de quem se identificou com o codigo da inscricao + CPF. */

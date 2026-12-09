@@ -538,7 +538,7 @@ public class CampanhaEmailService {
         ctx.valores().put("certificado.codigo", codigo);
         ctx.valores().put("certificado.urlValidacao", url);
         return new Renderizado(template.assunto(assunto, ctx.valores()),
-                template.corpoComunicado(corpo, ctx.valores(), ctx.brutos(), ctx.unidade()));
+                template.corpoComunicado(corpo, ctx.valores(), ctx.brutos(), ctx.marca()));
     }
 
     private void validarTexto(String assunto, String corpo) {

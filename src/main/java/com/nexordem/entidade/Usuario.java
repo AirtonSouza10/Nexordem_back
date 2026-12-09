@@ -11,6 +11,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import com.nexordem.enumerator.Perfil;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -51,6 +54,11 @@ public class Usuario extends EntidadeBase implements UserDetails {
 
     @Column(nullable = false)
     private boolean ativo = true;
+
+    /** JSON com as preferencias de interface ({@link com.nexordem.dto.PreferenciasUsuarioDTO}). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(nullable = false, columnDefinition = "jsonb")
+    private String preferencias = "{}";
 
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "usuario_unidade",

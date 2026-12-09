@@ -24,6 +24,7 @@ import org.springframework.stereotype.Component;
 
 import com.nexordem.enumerator.OrientacaoCertificado;
 import com.nexordem.exceptions.NegocioException;
+import com.nexordem.logotipo.LogotiposImpressao;
 import com.nexordem.service.QrCodeService;
 
 import lombok.RequiredArgsConstructor;
@@ -48,9 +49,11 @@ public class FundoCertificadoPdf {
      * @param texto resolve as variaveis de um campo de texto (sem HTML)
      * @param urlValidacao conteudo do QR code
      * @param verso PDF ja pronto do verso (ou nulo)
+     * @param logotipos logotipos da unidade (campos LOGOTIPO); nulo = campos de logotipo ficam vazios
      */
     public record Dados(OrientacaoCertificado orientacao, Fundo fundo, List<CampoPosicionado> campos,
-            UnaryOperator<String> texto, String urlValidacao, List<AssinaturaImagem> assinaturas, byte[] verso) {
+            UnaryOperator<String> texto, String urlValidacao, List<AssinaturaImagem> assinaturas, byte[] verso,
+            LogotiposImpressao.Conjunto logotipos) {
     }
 
     private static final float LINHA = 1.2f;
@@ -72,6 +75,7 @@ public class FundoCertificadoPdf {
                             case TEXTO -> texto(cs, c, d.texto().apply(c.conteudo() == null ? "" : c.conteudo()), a4);
                             case QRCODE -> qr(doc, cs, c, d.urlValidacao(), a4);
                             case ASSINATURAS -> assinaturas(doc, cs, c, d.assinaturas(), a4);
+                            case LOGOTIPO -> logotipo(doc, cs, c, d.logotipos(), a4);
                         }
                     }
                 }
@@ -157,6 +161,54 @@ public class FundoCertificadoPdf {
         float topo = a4.getHeight() - (float) (c.y() / 100 * a4.getHeight());
         PDImageXObject img = PDImageXObject.createFromByteArray(doc, qrCode.png(url, 600), "qrcode");
         cs.drawImage(img, x, topo - lado, lado, lado);
+    }
+
+    /**
+     * Logotipo dentro da caixa, sem distorcer: cabe na largura e na altura, alinhado na horizontal conforme o campo e
+     * centralizado na vertical. "evento.parceiros" divide a caixa entre os parceiros, lado a lado.
+     */
+    private static void logotipo(PDDocument doc, PDPageContentStream cs, CampoPosicionado c,
+            LogotiposImpressao.Conjunto logos, PDRectangle a4) throws IOException {
+        if (logos == null) {
+            return;
+        }
+        List<LogotiposImpressao.Imagem> imagens = LogotiposImpressao.EVENTO_PARCEIROS.equals(c.conteudo())
+                ? logos.listaParceiros()
+                : java.util.Optional.ofNullable(logos.porChave(c.conteudo())).map(List::of).orElse(List.of());
+        if (imagens.isEmpty()) {
+            return;
+        }
+        float x0 = (float) (c.x() / 100 * a4.getWidth());
+        float larguraTotal = (float) (c.largura() / 100 * a4.getWidth());
+        float altura = (float) (c.altura() / 100 * a4.getHeight());
+        float topo = a4.getHeight() - (float) (c.y() / 100 * a4.getHeight());
+        if (altura <= 0) {
+            return;
+        }
+        // entre parceiros, 6% da caixa de respiro
+        float espaco = imagens.size() > 1 ? larguraTotal * 0.06f / (imagens.size() - 1) : 0;
+        float coluna = (larguraTotal - espaco * (imagens.size() - 1)) / imagens.size();
+        float[] larguras = new float[imagens.size()];
+        float[] alturas = new float[imagens.size()];
+        float ocupado = 0;
+        for (int i = 0; i < imagens.size(); i++) {
+            LogotiposImpressao.Imagem img = imagens.get(i);
+            float escala = Math.min(coluna / img.largura(), altura / img.altura());
+            larguras[i] = img.largura() * escala;
+            alturas[i] = img.altura() * escala;
+            ocupado += larguras[i];
+        }
+        ocupado += espaco * (imagens.size() - 1);
+        float x = switch (c.alinhamento() == null ? CampoPosicionado.Alinhamento.CENTRO : c.alinhamento()) {
+            case ESQUERDA -> x0;
+            case CENTRO -> x0 + (larguraTotal - ocupado) / 2;
+            case DIREITA -> x0 + larguraTotal - ocupado;
+        };
+        for (int i = 0; i < imagens.size(); i++) {
+            PDImageXObject img = PDImageXObject.createFromByteArray(doc, imagens.get(i).png(), "logotipo" + i);
+            cs.drawImage(img, x, topo - altura + (altura - alturas[i]) / 2, larguras[i], alturas[i]);
+            x += larguras[i] + espaco;
+        }
     }
 
     /** As assinaturas lado a lado dentro da caixa: imagem, linha, nome e cargo. */

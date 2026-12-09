@@ -12,6 +12,7 @@ import com.nexordem.enumerator.TipoEvento;
 
 /**
  * Pagina publica do evento. Nao traz cupons nem listas de CPF; o link de transmissao vai so para os confirmados.
+ * unidadeId: unidade organizadora (para o cabecalho com o logotipo dela).
  * situacaoInscricao explica por que as inscricoes nao estao abertas (quando for o caso).
  */
 public record EventoPublicoDTO(String slug, String titulo, String descricao, TipoEvento tipo,
@@ -22,7 +23,7 @@ public record EventoPublicoDTO(String slug, String titulo, String descricao, Tip
         boolean permiteListaEspera, LocalDateTime inscricoesAbertura, LocalDateTime inscricoesEncerramento,
         boolean inscricoesAbertas, String situacaoInscricao, List<Sessao> programacao, List<Membro> equipe,
         List<CategoriaParticipanteDTO> categorias, List<PerguntaFormularioDTO> perguntas, boolean temCupons,
-        String captchaChaveSite) {
+        String captchaChaveSite, Long unidadeId) {
 
     public record Lote(String nome, BigDecimal valor, LocalDateTime inicio, LocalDateTime fim, boolean vigente,
             boolean esgotado) {

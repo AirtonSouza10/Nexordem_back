@@ -134,7 +134,8 @@ public class InscricaoPublicaEventoService {
                                 m.getSessao() == null ? null : m.getSessao().getTitulo()))
                         .toList(),
                 categorias.listar(true), perguntas.doEvento(e.getId()),
-                regras.stream().anyMatch(r -> r.getCriterio() == CriterioDesconto.CUPOM), captcha.chaveSite());
+                regras.stream().anyMatch(r -> r.getCriterio() == CriterioDesconto.CUPOM), captcha.chaveSite(),
+                e.getUnidade().getId());
     }
 
     @Transactional(readOnly = true)

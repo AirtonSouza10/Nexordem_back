@@ -25,6 +25,7 @@ import com.nexordem.enumerator.FuncaoEquipe;
 import com.nexordem.enumerator.TipoCertificado;
 import com.nexordem.enumerator.TipoEvento;
 import com.nexordem.enumerator.TipoUnidade;
+import com.nexordem.logotipo.LogotiposImpressao;
 import com.nexordem.repository.ArquivoRepository;
 import com.nexordem.repository.SessaoEventoRepository;
 import com.nexordem.service.ArquivoService;
@@ -58,7 +59,8 @@ public class ContextoCertificado {
      * @param textoPuro texto do certificado sem HTML (modelo com fundo)
      */
     public record Contexto(Map<String, String> valores, Map<String, String> brutos, String textoPuro,
-            String urlValidacao, List<FundoCertificadoPdf.AssinaturaImagem> assinaturas) {
+            String urlValidacao, List<FundoCertificadoPdf.AssinaturaImagem> assinaturas,
+            LogotiposImpressao.Conjunto logotipos) {
     }
 
     private static final Locale PT_BR = ContextoEmail.PT_BR;
@@ -92,7 +94,13 @@ public class ContextoCertificado {
             new Variavel("certificado.texto", "Texto do certificado (configurado no evento)", ""),
             new Variavel("certificado.qrcode", "QR code que abre a validação", ""),
             new Variavel("assinaturas", "Bloco com as assinaturas configuradas no evento", ""),
-            new Variavel("evento.programacao", "Tabela da programação (para o verso)", ""));
+            new Variavel("evento.programacao", "Tabela da programação (para o verso)", ""),
+            new Variavel("unidade.logo", "Logotipo da unidade (versão principal)", ""),
+            new Variavel("unidade.logoFundoEscuro", "Logotipo da unidade para fundo escuro", ""),
+            new Variavel("unidade.simbolo", "Símbolo da unidade", ""),
+            new Variavel("unidade.logoMonocromatico", "Logotipo monocromático da unidade", ""),
+            new Variavel("sistema.logo", "Logotipo do Nexordem", ""),
+            new Variavel("evento.parceiros", "Logotipos dos parceiros e apoiadores", ""));
 
     /** Textos padrao: vao depois de "Certificamos que NOME". */
     public static final String TEXTO_PARTICIPANTE = "participou do evento “{{evento.titulo}}”, promovido pela"
@@ -108,6 +116,7 @@ public class ContextoCertificado {
     private final ArquivoRepository arquivos;
     private final ArquivoService arquivoService;
     private final ObjectMapper json;
+    private final LogotiposImpressao logotipos;
 
     @Value("${api.front.url:http://localhost:4200}")
     private String frontUrl;
@@ -150,12 +159,17 @@ public class ContextoCertificado {
         brutos.put("certificado.qrcode", qrcode(urlValidacao(d.codigo())));
         brutos.put("assinaturas", assinaturas(assinaturasJson));
         brutos.put("evento.programacao", programacao(e));
+        LogotiposImpressao.Conjunto logos = logotipos.da(e.getUnidade().getId());
+        brutos.putAll(logos.tagsHtml());
         return new Contexto(v, brutos, template.puro(textoTemplate, v), urlValidacao(d.codigo()),
-                assinaturasComImagem(assinaturasJson));
+                assinaturasComImagem(assinaturasJson), logos);
     }
 
-    /** Dados de exemplo para ver um modelo sem evento. */
-    public Contexto ficticio(TemplateCertificado template, String textoTemplate) {
+    /**
+     * Dados de exemplo para ver um modelo sem evento, com os logotipos reais da unidade (nula = os gerais do
+     * cliente).
+     */
+    public Contexto ficticio(TemplateCertificado template, String textoTemplate, Long unidadeId) {
         Map<String, String> v = new LinkedHashMap<>();
         VARIAVEIS.forEach(x -> v.put(x.nome(), x.exemplo()));
         Map<String, String> brutos = new LinkedHashMap<>();
@@ -170,10 +184,13 @@ public class ContextoCertificado {
                 <tr><td>08/12/2026</td><td>Oficina: contratos eletrônicos</td><td>4 horas</td></tr>
                 <tr><td>09/12/2026</td><td>Inteligência artificial e prática jurídica</td><td>4 horas</td></tr>
                 </tbody></table>""");
+        LogotiposImpressao.Conjunto logos = logotipos.da(unidadeId);
+        brutos.putAll(logos.tagsHtml());
         String texto = textoTemplate == null ? TEXTO_PARTICIPANTE : textoTemplate;
         return new Contexto(v, brutos, template.puro(texto, v), v.get("certificado.urlValidacao"), List.of(
                 new FundoCertificadoPdf.AssinaturaImagem("Dra. Ana Lúcia Ribeiro", "Presidente da Subseção", null),
-                new FundoCertificadoPdf.AssinaturaImagem("Dr. Carlos Eduardo Lima", "Presidente da Comissão", null)));
+                new FundoCertificadoPdf.AssinaturaImagem("Dr. Carlos Eduardo Lima", "Presidente da Comissão", null)),
+                logos);
     }
 
     private static void unidade(Map<String, String> v, Unidade u) {

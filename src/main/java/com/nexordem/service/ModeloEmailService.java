@@ -112,7 +112,13 @@ public class ModeloEmailService {
         String dadosDe;
         String codigo = dto.codigoInscricao() == null ? "" : dto.codigoInscricao().trim().toUpperCase();
         if (codigo.isEmpty()) {
-            ctx = contexto.ficticio();
+            String nome = null;
+            if (dto.unidadeId() != null) {
+                escopo.verificarAcesso(dto.unidadeId());
+                nome = unidadeRepository.findById(dto.unidadeId())
+                        .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade", dto.unidadeId())).getNome();
+            }
+            ctx = contexto.ficticio(dto.unidadeId(), nome);
             dadosDe = "Dados de exemplo";
         } else {
             InscricaoEvento i = inscricoes.findByCodigo(codigo)
@@ -123,7 +129,7 @@ public class ModeloEmailService {
             dadosDe = i.getPessoa().getNomeCompleto() + " · " + i.getEvento().getTitulo();
         }
         return new PreviaEmailDTO(template.assunto(dto.assunto(), ctx.valores()),
-                template.corpo(dto.corpoHtml(), ctx.valores(), ctx.brutos(), ctx.unidade()), dadosDe);
+                template.corpo(dto.corpoHtml(), ctx.valores(), ctx.brutos(), ctx.marca()), dadosDe);
     }
 
     private void preencher(ModeloEmail m, ModeloEmailRequestDTO dto) {

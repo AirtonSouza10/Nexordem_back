@@ -6,7 +6,9 @@ import java.util.Set;
 public enum TipoUpload {
     IMAGEM(Set.of("image/png", "image/jpeg", "image/webp")),
     PDF(Set.of("application/pdf")),
-    IMAGEM_OU_PDF(Set.of("image/png", "image/jpeg", "image/webp", "application/pdf"));
+    IMAGEM_OU_PDF(Set.of("image/png", "image/jpeg", "image/webp", "application/pdf")),
+    /** Logotipos: imagens e SVG (o SVG precisa chegar ja sanitizado, ver LogotipoService). */
+    LOGOTIPO(Set.of("image/png", "image/jpeg", "image/webp", "image/svg+xml"));
 
     private static final long MB = 1024L * 1024;
 

@@ -16,11 +16,23 @@ import com.nexordem.entidade.Evento;
 import com.nexordem.entidade.InscricaoEvento;
 import com.nexordem.entidade.SessaoEvento;
 import com.nexordem.utils.CpfUtils;
+import com.nexordem.logotipo.LogotiposImpressao;
+import com.nexordem.pdf.FontesPdf;
+import com.openhtmltopdf.outputdevice.helper.ExternalResourceControlPriority;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 
-/** Lista de presenca em PDF (A4 retrato) para colher assinaturas na porta do evento. */
+import lombok.RequiredArgsConstructor;
+
+/**
+ * Lista de presenca em PDF (A4 retrato) para colher assinaturas na porta do evento. No cabecalho, o logotipo da
+ * unidade em versao para impressao em preto (monocromatico do cliente; sem ele, o principal; sem logo do cliente, o
+ * Nexordem monocromatico).
+ */
 @Component
+@RequiredArgsConstructor
 public class ListaPresencaPdf {
+
+    private final LogotiposImpressao logotipos;
 
     public record Arquivo(String nome, byte[] conteudo) {
     }
@@ -37,10 +49,15 @@ public class ListaPresencaPdf {
                 .sorted(Comparator.comparing((InscricaoEvento i) -> i.getPessoa().getNomeCompleto(), collator))
                 .toList();
 
-        String html = html(evento, sessao, ordenadas);
+        LogotiposImpressao.Imagem logo = logotipos.da(evento.getUnidade().getId()).paraImpressaoMonocromatica();
+        String html = html(evento, sessao, ordenadas, logo);
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PdfRendererBuilder b = new PdfRendererBuilder();
             b.useFastMode();
+            FontesPdf.registrar(b);
+            // so imagens embutidas (o logotipo); nada de fora
+            b.useExternalResourceAccessControl((uri, tipo) -> uri != null && uri.startsWith("data:"),
+                    ExternalResourceControlPriority.RUN_BEFORE_RESOLVING_URI);
             b.withHtmlContent(html, null);
             b.toStream(out);
             b.run();
@@ -50,7 +67,8 @@ public class ListaPresencaPdf {
         }
     }
 
-    static String html(Evento evento, SessaoEvento sessao, List<InscricaoEvento> inscricoes) {
+    static String html(Evento evento, SessaoEvento sessao, List<InscricaoEvento> inscricoes,
+            LogotiposImpressao.Imagem logo) {
         LocalDateTime inicio = sessao != null ? sessao.getInicio() : evento.getDataInicio();
         LocalDateTime fim = sessao != null ? sessao.getFim() : evento.getDataFim();
         String local = sessao != null && sessao.getLocal() != null ? sessao.getLocal() : evento.getLocal();
@@ -75,16 +93,20 @@ public class ListaPresencaPdf {
                 <!DOCTYPE html>
                 <html><head><meta charset="UTF-8"/><style>
                 @page { size: A4 portrait; margin: 16mm 12mm 18mm 12mm;
-                  @bottom-left { content: "Gerada em %s"; font-family: Helvetica, sans-serif; font-size: 8pt; color: #666; }
-                  @bottom-right { content: "Página " counter(page) " de " counter(pages); font-family: Helvetica, sans-serif; font-size: 8pt; color: #666; } }
-                body { font-family: Helvetica, sans-serif; font-size: 10pt; color: #111; }
-                .unidade { font-size: 9pt; color: #555; text-transform: uppercase; letter-spacing: 1px; }
-                h1 { font-size: 15pt; margin: 2mm 0 1mm; }
+                  @bottom-left { content: "Gerada em %s via Nexordem"; font-family: Inter, sans-serif; font-size: 7.5pt; color: #555; }
+                  @bottom-right { content: "Página " counter(page) " de " counter(pages); font-family: Inter, sans-serif; font-size: 7.5pt; color: #555; } }
+                body { font-family: Inter, sans-serif; font-size: 9.5pt; color: #111; }
+                .cabecalho { width: 100%%; border-collapse: collapse; margin-bottom: 3mm; border-bottom: 0.4mm solid #111; }
+                .cabecalho td { border: 0; padding: 0 0 3mm 0; height: auto; vertical-align: middle; }
+                .cabecalho .logo { width: 52mm; padding-right: 5mm; }
+                .cabecalho .logo img { max-width: 50mm; max-height: 16mm; }
+                .unidade { font-size: 8.5pt; color: #444; text-transform: uppercase; letter-spacing: 1px; }
+                h1 { font-size: 15pt; font-weight: 700; margin: 1mm 0 1mm; }
                 h2 { font-size: 11pt; margin: 0 0 1mm; font-weight: normal; }
                 .info { font-size: 9pt; color: #333; margin-bottom: 4mm; }
                 table { width: 100%%; border-collapse: collapse; -fs-table-paginate: paginate; }
                 thead { display: table-header-group; }
-                th { background: #eee; font-size: 8.5pt; text-align: left; padding: 2mm; border: 0.3mm solid #999; }
+                th { background: #eee; font-weight: 600; font-size: 8.5pt; text-align: left; padding: 2mm; border: 0.3mm solid #999; }
                 td { padding: 1.5mm 2mm; border: 0.3mm solid #999; vertical-align: middle; height: 9mm; }
                 tr { page-break-inside: avoid; }
                 .num { width: 8mm; text-align: right; color: #555; }
@@ -94,15 +116,18 @@ public class ListaPresencaPdf {
                 .vazio { text-align: center; color: #666; height: 14mm; }
                 .total { margin-top: 3mm; font-size: 9pt; color: #333; }
                 </style></head><body>
+                <table class="cabecalho"><tr><td class="logo">%s</td><td>
                 <div class="unidade">%s</div>
                 <h1>%s</h1>
                 <h2>Lista de presença%s</h2>
                 <div class="info">%s%s</div>
+                </td></tr></table>
                 <table><thead><tr><th class="num">Nº</th><th>Participante</th><th class="cpf">CPF</th>
                 <th class="ass">Assinatura</th></tr></thead><tbody>%s</tbody></table>
                 <div class="total">%d inscrição(ões) confirmada(s).</div>
                 </body></html>
-                """.formatted(GERADO.format(LocalDateTime.now()), esc(evento.getUnidade().getNome()),
+                """.formatted(GERADO.format(LocalDateTime.now()), logo == null ? "" : logo.tag("logo-unidade"),
+                esc(evento.getUnidade().getNome()),
                 esc(evento.getTitulo()), sessao == null ? "" : ": " + esc(sessao.getTitulo()), esc(quando),
                 local == null || local.isBlank() ? "" : " · " + esc(local), linhas, inscricoes.size());
     }
