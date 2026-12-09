@@ -22,6 +22,13 @@ public interface ContatoRepository extends JpaRepository<Contato, Long>, JpaSpec
 
     long countByCategoriaId(Long categoriaId);
 
+    /** Contatos das categorias, com a categoria (destinatarios da campanha). */
+    @Query("select c from Contato c join fetch c.categoria where c.unidadeId = :unidadeId and c.categoria.id in :categorias order by c.id")
+    List<Contato> dasCategorias(@Param("unidadeId") Long unidadeId, @Param("categorias") Collection<Long> categorias);
+
+    @Query("select c from Contato c join fetch c.categoria where c.unidadeId = :unidadeId and c.id in :ids order by c.id")
+    List<Contato> escolhidos(@Param("unidadeId") Long unidadeId, @Param("ids") Collection<Long> ids);
+
     @Modifying
     @Query("update Contato c set c.categoria.id = :destino, c.atualizadoEm = CURRENT_TIMESTAMP where c.categoria.id = :origem")
     int moverTodos(@Param("origem") Long origem, @Param("destino") Long destino);

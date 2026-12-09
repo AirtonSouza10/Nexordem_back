@@ -151,7 +151,14 @@ public class FilaEmailService {
     private MimeMessage montar(EmailMensagem m) throws Exception {
         MimeMessage msg = mailSender.createMimeMessage();
         MimeMessageHelper h = new MimeMessageHelper(msg, true, "UTF-8");
-        h.setFrom(new InternetAddress(remetente));
+        InternetAddress de = new InternetAddress(remetente);
+        if (m.getRemetenteNome() != null && !m.getRemetenteNome().isBlank()) {
+            de = new InternetAddress(de.getAddress(), m.getRemetenteNome(), "UTF-8");
+        }
+        h.setFrom(de);
+        if (m.getResponderPara() != null && !m.getResponderPara().isBlank()) {
+            h.setReplyTo(m.getResponderPara());
+        }
         h.setTo(m.getNomeDestinatario() == null ? new InternetAddress(m.getDestinatario())
                 : new InternetAddress(m.getDestinatario(), m.getNomeDestinatario(), "UTF-8"));
         h.setSubject(m.getAssunto());

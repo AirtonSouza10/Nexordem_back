@@ -19,6 +19,9 @@ public interface EmailMensagemRepository extends JpaRepository<EmailMensagem, Lo
 
     long countByEnviadoEmAfter(LocalDateTime desde);
 
+    long countByUnidadeIdAndFinalidadeAndEnviadoEmAfter(Long unidadeId, com.nexordem.enumerator.FinalidadeEmail finalidade,
+            LocalDateTime desde);
+
     /** Proximos da fila, travados para este processo (outro processo no mesmo banco pula as linhas travadas). */
     @Query(value = """
             select id from email_mensagem

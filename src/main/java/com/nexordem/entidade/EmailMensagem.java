@@ -82,4 +82,11 @@ public class EmailMensagem extends EntidadeBase {
     /** Evita repetir o mesmo e-mail automatico (ex.: CONFIRMACAO:15:2026-12-07T10:00). */
     @Column(length = 150, unique = true)
     private String chave;
+
+    /** Nome de exibicao do remetente (campanhas do mailing); nulo = o do sistema. */
+    @Column(name = "remetente_nome", length = 120)
+    private String remetenteNome;
+
+    @Column(name = "responder_para", length = 150)
+    private String responderPara;
 }
