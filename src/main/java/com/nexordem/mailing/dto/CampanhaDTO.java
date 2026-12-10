@@ -16,7 +16,8 @@ public record CampanhaDTO(Long id, Long unidadeId, String nome, String assunto, 
         JsonNode conteudoJson, String mjml, String html, TipoDestinatario tipoDestinatario,
         List<Categoria> categorias, List<Contato> contatos, String emailAvulso, String nomeAvulso,
         StatusCampanha status, LocalDateTime agendadaPara, boolean rastrearAberturas, boolean rastrearCliques,
-        int totalDestinatarios, int totalEnviados, int totalFalhas, int totalIgnorados, int totalDescadastros, int pendentes,
+        int totalDestinatarios, int totalEnviados, int totalFalhas, int totalIgnorados, int totalAberturas, int totalCliques, int totalDescadastros,
+        int pendentes,
         LocalDateTime iniciadaEm, LocalDateTime pausadaEm, LocalDateTime concluidaEm, LocalDateTime criadoEm,
         LocalDateTime atualizadoEm) {
 

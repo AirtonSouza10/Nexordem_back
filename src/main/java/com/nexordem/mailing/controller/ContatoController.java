@@ -28,6 +28,7 @@ import com.nexordem.controller.RequestMappingConstants;
 import com.nexordem.mailing.dto.ConfiguracaoImportacaoDTO;
 import com.nexordem.mailing.dto.ContatoDTO;
 import com.nexordem.mailing.dto.ContatoRequestDTO;
+import com.nexordem.mailing.dto.HistoricoContatoDTO;
 import com.nexordem.mailing.dto.ImportacaoContatosDTO;
 import com.nexordem.mailing.dto.ImportarPessoasDTO;
 import com.nexordem.mailing.dto.LoteContatosDTO;
@@ -40,6 +41,7 @@ import com.nexordem.mailing.enumerator.StatusContato;
 import com.nexordem.mailing.service.ContatoService;
 import com.nexordem.mailing.service.ImportacaoContatosService;
 import com.nexordem.mailing.service.ImportacaoPessoasService;
+import com.nexordem.mailing.service.RelatoriosMailingService;
 import com.nexordem.mailing.service.TitularDadosService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -55,6 +57,7 @@ public class ContatoController {
 
     private final ContatoService service;
     private final TitularDadosService titular;
+    private final RelatoriosMailingService relatorios;
     private final ImportacaoContatosService importacao;
     private final ImportacaoPessoasService pessoas;
 
@@ -109,6 +112,12 @@ public class ContatoController {
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=\"dados-contato-" + id + ".json\"")
                 .body(titular.exportar(id));
+    }
+
+    @Operation(summary = "Campanhas que o contato recebeu, com aberturas e cliques")
+    @GetMapping("/{id}/campanhas")
+    public List<HistoricoContatoDTO> campanhas(@PathVariable Long id) {
+        return relatorios.historicoContato(id);
     }
 
     @Operation(summary = "LGPD: exclui o contato a pedido do titular e anonimiza o histórico de envios")

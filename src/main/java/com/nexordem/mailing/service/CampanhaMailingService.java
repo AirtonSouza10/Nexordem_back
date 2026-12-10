@@ -3,12 +3,15 @@ package com.nexordem.mailing.service;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +21,8 @@ import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.mailing.dto.AgendarCampanhaDTO;
 import com.nexordem.mailing.dto.CampanhaDTO;
 import com.nexordem.mailing.dto.CampanhaEnvioDTO;
+import com.nexordem.service.ExportacaoService;
+import com.nexordem.utils.PlanilhaXlsx;
 import com.nexordem.mailing.dto.CampanhaRequestDTO;
 import com.nexordem.mailing.dto.CampanhaResumoDTO;
 import com.nexordem.mailing.dto.ChecagemEmailDTO;
@@ -92,10 +97,46 @@ public class CampanhaMailingService {
     }
 
     @Transactional(readOnly = true)
-    public Page<CampanhaEnvioDTO> destinatarios(Long id, StatusEnvioCampanha status, String termo, Pageable pageable) {
+    public Page<CampanhaEnvioDTO> destinatarios(Long id, StatusEnvioCampanha status, String termo, String interacao,
+            Pageable pageable) {
         CampanhaMailing c = carregar(id);
-        String t = termo == null ? "" : termo.trim().toLowerCase();
-        return envios.buscar(c.getId(), status, t, pageable).map(CampanhaMailingService::envioDTO);
+        return envios.buscar(c.getId(), status, termo(termo), interacao(interacao), pageable)
+                .map(CampanhaMailingService::envioDTO);
+    }
+
+    /** Destinatarios com o filtro da tela, em planilha (ate 50 mil linhas). */
+    @Transactional(readOnly = true)
+    public ExportacaoService.Arquivo exportarDestinatarios(Long id, StatusEnvioCampanha status, String termo,
+            String interacao) {
+        CampanhaMailing c = carregar(id);
+        List<CampanhaEnvio> lista = envios.buscar(c.getId(), status, termo(termo), interacao(interacao),
+                PageRequest.of(0, 50_000, Sort.by("id")))
+                .getContent();
+        List<String> colunas = List.of("Nome", "E-mail", "Situação", "Enviado em", "Aberto em", "Aberturas",
+                "Clicado em", "Cliques", "Descadastrou em", "Bounce em", "Detalhe");
+        List<List<Object>> linhas = new ArrayList<>();
+        for (CampanhaEnvio e : lista) {
+            linhas.add(Arrays.asList(e.getNome() == null ? "" : e.getNome(), e.getEmail(),
+                    e.getStatus().name(), vazio(e.getEnviadoEm()), vazio(e.getAbertoEm()), e.getTotalAberturas(),
+                    vazio(e.getClicadoEm()), e.getTotalCliques(), vazio(e.getDescadastradoEm()),
+                    vazio(e.getBounceEm()), e.getErro() == null ? "" : e.getErro()));
+        }
+        try (PlanilhaXlsx p = new PlanilhaXlsx()) {
+            p.aba("Destinatários", colunas, linhas, null);
+            return new ExportacaoService.Arquivo("campanha-" + c.getId() + "-destinatarios.xlsx", p.bytes());
+        }
+    }
+
+    private static Object vazio(Object o) {
+        return o == null ? "" : o;
+    }
+
+    private static String termo(String termo) {
+        return termo == null ? "" : termo.trim().toLowerCase();
+    }
+
+    private static String interacao(String interacao) {
+        return interacao == null ? "" : interacao.trim().toUpperCase();
     }
 
     /** Checagens do conteudo (as do editor) e da campanha: sem destinatarios ou sem conteudo nao envia. */
@@ -453,12 +494,14 @@ public class CampanhaMailingService {
         return new CampanhaResumoDTO(c.getId(), c.getUnidadeId(), c.getNome(), c.getAssunto(), c.getStatus(),
                 c.getTipoDestinatario(), c.getAgendadaPara(), c.getIniciadaEm(), c.getConcluidaEm(),
                 c.getTotalDestinatarios(), c.getTotalEnviados(), c.getTotalFalhas(), c.getTotalIgnorados(),
+                c.isRastrearAberturas(), c.isRastrearCliques(), c.getTotalAberturas(), c.getTotalCliques(),
                 c.getCriadoEm(), c.getAtualizadoEm());
     }
 
     static CampanhaEnvioDTO envioDTO(CampanhaEnvio e) {
         return new CampanhaEnvioDTO(e.getId(), e.getContatoId(), e.getEmail(), e.getNome(), e.getStatus(),
-                e.getTentativas(), e.getErro(), e.getEnviadoEm());
+                e.getTentativas(), e.getErro(), e.getEnviadoEm(), e.getAbertoEm(), e.getTotalAberturas(),
+                e.getClicadoEm(), e.getTotalCliques(), e.getDescadastradoEm(), e.getBounceEm());
     }
 
     private CampanhaDTO toDTO(CampanhaMailing c) {
@@ -477,7 +520,7 @@ public class CampanhaMailingService {
                 c.getMjml(), c.getHtmlCompilado(), c.getTipoDestinatario(), cats, cts, c.getEmailAvulso(),
                 c.getNomeAvulso(), c.getStatus(), c.getAgendadaPara(), c.isRastrearAberturas(), c.isRastrearCliques(),
                 c.getTotalDestinatarios(), c.getTotalEnviados(), c.getTotalFalhas(), c.getTotalIgnorados(),
-                c.getTotalDescadastros(), pendentes,
+                c.getTotalAberturas(), c.getTotalCliques(), c.getTotalDescadastros(), pendentes,
                 c.getIniciadaEm(), c.getPausadaEm(), c.getConcluidaEm(), c.getCriadoEm(), c.getAtualizadoEm());
     }
 }

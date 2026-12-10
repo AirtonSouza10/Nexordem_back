@@ -29,9 +29,16 @@ public interface CampanhaEnvioRepository extends JpaRepository<CampanhaEnvio, Lo
     @Query("""
             select e from CampanhaEnvio e where e.campanhaId = :campanhaId
             and (:status is null or e.status = :status)
-            and (:termo = '' or lower(e.email) like concat('%', :termo, '%') or lower(e.nome) like concat('%', :termo, '%'))""")
+            and (:termo = '' or lower(e.email) like concat('%', :termo, '%') or lower(e.nome) like concat('%', :termo, '%'))
+            and (:interacao = ''
+              or (:interacao = 'ABRIU' and e.abertoEm is not null)
+              or (:interacao = 'CLICOU' and e.clicadoEm is not null)
+              or (:interacao = 'NAO_ABRIU' and e.abertoEm is null
+                  and e.status = com.nexordem.mailing.enumerator.StatusEnvioCampanha.ENVIADO)
+              or (:interacao = 'DESCADASTROU' and e.descadastradoEm is not null)
+              or (:interacao = 'BOUNCE' and e.bounceEm is not null))""")
     Page<CampanhaEnvio> buscar(@Param("campanhaId") Long campanhaId, @Param("status") StatusEnvioCampanha status,
-            @Param("termo") String termo, Pageable pageable);
+            @Param("termo") String termo, @Param("interacao") String interacao, Pageable pageable);
 
     @Query("select e.status, count(e) from CampanhaEnvio e where e.campanhaId = :campanhaId group by e.status")
     List<Object[]> contarPorStatus(@Param("campanhaId") Long campanhaId);

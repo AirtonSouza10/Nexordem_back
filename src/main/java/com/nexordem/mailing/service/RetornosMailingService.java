@@ -62,6 +62,9 @@ public class RetornosMailingService {
             campanhas.findById(envio.getCampanhaId()).ifPresent(c -> unidades.add(c.getUnidadeId()));
             if (r.tipo() == Tipo.BOUNCE_PERMANENTE) {
                 envio.setErro(limitar("Devolvido: " + (r.detalhe() == null ? "endereço inexistente" : r.detalhe())));
+                if (envio.getBounceEm() == null) {
+                    envio.setBounceEm(java.time.LocalDateTime.now());
+                }
             }
         } else {
             contatos.findByEmailNormalizado(email).forEach(c -> unidades.add(c.getUnidadeId()));

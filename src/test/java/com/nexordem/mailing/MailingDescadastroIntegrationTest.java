@@ -218,6 +218,8 @@ class MailingDescadastroIntegrationTest {
                         + token(campanha, "eva." + s + "@x.com") + "\",\"detalhe\":\"550 user unknown\"}]"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$", is(1)));
         obter(API + "/contatos/" + eva).andExpect(jsonPath("$.status", is("BOUNCE")));
+        assertThat(envios.findByTokenRastreio(token(campanha, "eva." + s + "@x.com")).orElseThrow().getBounceEm())
+                .isNotNull();
 
         // exportar
         obter(API + "/contatos/" + dora + "/titular").andExpect(status().isOk())

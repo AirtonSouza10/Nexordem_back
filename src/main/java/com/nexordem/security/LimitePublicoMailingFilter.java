@@ -39,7 +39,9 @@ public class LimitePublicoMailingFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String uri = request.getRequestURI();
-        return !uri.startsWith(BASE) || uri.startsWith(BASE + "templates/") || uri.startsWith(BASE + "retornos");
+        // pixel de abertura e cliques: muitos acessos legitimos atras do mesmo IP (empresas); o token ja limita o efeito
+        return !uri.startsWith(BASE) || uri.startsWith(BASE + "templates/") || uri.startsWith(BASE + "retornos")
+                || uri.startsWith(BASE + "t/") || uri.startsWith(BASE + "r/");
     }
 
     @Override

@@ -1,10 +1,14 @@
 package com.nexordem.mailing.controller;
 
+import java.time.LocalDate;
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nexordem.controller.RequestMappingConstants;
 import com.nexordem.mailing.dto.AgendarCampanhaDTO;
+import com.nexordem.mailing.dto.CalendarioCampanhaDTO;
 import com.nexordem.mailing.dto.CampanhaDTO;
 import com.nexordem.mailing.dto.CampanhaEnvioDTO;
 import com.nexordem.mailing.dto.CampanhaRequestDTO;
@@ -26,11 +31,14 @@ import com.nexordem.mailing.dto.ConfiguracaoMailingDTO;
 import com.nexordem.mailing.dto.ContagemDestinatariosDTO;
 import com.nexordem.mailing.dto.ConteudoCampanhaDTO;
 import com.nexordem.mailing.dto.DestinatariosRequestDTO;
+import com.nexordem.mailing.dto.RelatorioCampanhaDTO;
 import com.nexordem.mailing.dto.VerificacaoEmailDTO;
+import com.nexordem.mailing.dto.VisaoGeralMailingDTO;
 import com.nexordem.mailing.enumerator.StatusCampanha;
 import com.nexordem.mailing.enumerator.StatusEnvioCampanha;
 import com.nexordem.mailing.service.CampanhaMailingService;
 import com.nexordem.mailing.service.ConfiguracaoMailingService;
+import com.nexordem.mailing.service.RelatoriosMailingService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,6 +52,7 @@ import lombok.RequiredArgsConstructor;
 public class CampanhaMailingController {
 
     private final CampanhaMailingService service;
+    private final RelatoriosMailingService relatorios;
     private final ConfiguracaoMailingService configuracao;
 
     @GetMapping("/campanhas")
@@ -106,8 +115,37 @@ public class CampanhaMailingController {
     @GetMapping("/campanhas/{id}/destinatarios")
     public Page<CampanhaEnvioDTO> destinatarios(@PathVariable Long id,
             @RequestParam(required = false) StatusEnvioCampanha status, @RequestParam(required = false) String termo,
+            @RequestParam(required = false) String interacao,
             @PageableDefault(size = 50, sort = "id") Pageable pageable) {
-        return service.destinatarios(id, status, termo, pageable);
+        return service.destinatarios(id, status, termo, interacao, pageable);
+    }
+
+    @Operation(summary = "Destinatários em planilha (.xlsx), com os mesmos filtros da lista")
+    @GetMapping("/campanhas/{id}/destinatarios/exportar")
+    public ResponseEntity<byte[]> exportarDestinatarios(@PathVariable Long id,
+            @RequestParam(required = false) StatusEnvioCampanha status, @RequestParam(required = false) String termo,
+            @RequestParam(required = false) String interacao) {
+        return Planilhas.resposta(service.exportarDestinatarios(id, status, termo, interacao));
+    }
+
+    @Operation(summary = "Relatório: taxas, linha do tempo de aberturas e cliques, links mais clicados")
+    @GetMapping("/campanhas/{id}/relatorio")
+    public RelatorioCampanhaDTO relatorio(@PathVariable Long id) {
+        return relatorios.campanha(id);
+    }
+
+    @Operation(summary = "Campanhas agendadas e disparadas entre duas datas (calendário)")
+    @GetMapping("/campanhas/calendario")
+    public List<CalendarioCampanhaDTO> calendario(@RequestParam Long unidadeId, @RequestParam LocalDate de,
+            @RequestParam LocalDate ate) {
+        return relatorios.calendario(unidadeId, de, ate);
+    }
+
+    @Operation(summary = "Visão geral do mailing da unidade nos últimos dias")
+    @GetMapping("/visao-geral")
+    public VisaoGeralMailingDTO visaoGeral(@RequestParam Long unidadeId,
+            @RequestParam(defaultValue = "30") int dias) {
+        return relatorios.visaoGeral(unidadeId, dias);
     }
 
     @PostMapping("/campanhas/{id}/enviar")

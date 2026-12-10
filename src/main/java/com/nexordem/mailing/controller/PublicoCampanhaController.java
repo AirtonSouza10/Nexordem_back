@@ -1,10 +1,13 @@
 package com.nexordem.mailing.controller;
 
-import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,6 +24,7 @@ import com.nexordem.mailing.dto.PreferenciasRequestDTO;
 import com.nexordem.mailing.dto.RemetenteDTO;
 import com.nexordem.mailing.dto.VersaoWebDTO;
 import com.nexordem.mailing.service.PublicoMailingService;
+import com.nexordem.mailing.service.RastreamentoMailingService;
 import com.nexordem.mailing.service.RemetenteService;
 import com.nexordem.mailing.service.RetornosMailingService;
 
@@ -39,6 +43,7 @@ public class PublicoCampanhaController {
     private final PublicoMailingService service;
     private final RemetenteService remetentes;
     private final RetornosMailingService retornos;
+    private final RastreamentoMailingService rastreamento;
 
     @Value("${api.mailing.retornos.segredo:}")
     private String segredoRetornos;
@@ -96,5 +101,26 @@ public class PublicoCampanhaController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(retornos.processar(lista));
+    }
+
+    @Operation(summary = "Pixel de abertura (só em campanhas com rastreamento de aberturas)")
+    @GetMapping("/t/o/{token}.gif")
+    public ResponseEntity<byte[]> abertura(@PathVariable String token) {
+        rastreamento.abertura(token);
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_GIF)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, max-age=0")
+                .body(RastreamentoMailingService.PIXEL);
+    }
+
+    @Operation(summary = "Clique rastreado: registra e redireciona para o link original da campanha")
+    @GetMapping("/r/{token}/{linkId}")
+    public ResponseEntity<Void> clique(@PathVariable String token, @PathVariable Long linkId,
+            @RequestHeader(name = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        String url = rastreamento.clique(token, linkId, userAgent);
+        if (url == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION, url)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 }

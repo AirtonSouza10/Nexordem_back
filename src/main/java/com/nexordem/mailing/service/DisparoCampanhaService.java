@@ -73,6 +73,7 @@ public class DisparoCampanhaService {
     private final ConfiguracaoMailingService configuracao;
     private final ContextoMailing contexto;
     private final FilaEmailService fila;
+    private final RastreamentoMailingService rastreamento;
     private final TransactionTemplate tx;
     private final tools.jackson.databind.ObjectMapper json;
 
@@ -93,7 +94,8 @@ public class DisparoCampanhaService {
             ContatoRepository contatos, SupressaoEmailRepository supressao, EmailMensagemRepository mensagens,
             UnidadeRepository unidades, DestinatariosCampanha destinatarios, ConfiguracaoMailingService configuracao,
             ContextoMailing contexto, FilaEmailService fila, PlatformTransactionManager transacoes,
-            tools.jackson.databind.ObjectMapper json) {
+            tools.jackson.databind.ObjectMapper json, RastreamentoMailingService rastreamento) {
+        this.rastreamento = rastreamento;
         this.json = json;
         this.campanhas = campanhas;
         this.envios = envios;
@@ -263,6 +265,7 @@ public class DisparoCampanhaService {
         Set<String> suprimidos = new HashSet<>(
                 supressao.suprimidos(c.getUnidadeId(), lote.stream().map(CampanhaEnvio::getEmail).toList()));
         int n = 0;
+        Map<String, Long> links = new java.util.HashMap<>();
         for (CampanhaEnvio e : lote) {
             Contato ct = e.getContatoId() == null ? null : porId.get(e.getContatoId());
             boolean saiu = (e.getContatoId() != null && (ct == null || ct.getStatus() != StatusContato.ATIVO))
@@ -281,7 +284,8 @@ public class DisparoCampanhaService {
             m.setNomeDestinatario(e.getNome() == null || e.getNome().isBlank() ? null : e.getNome());
             String assunto = MotorVariaveis.texto(c.getAssunto(), ctx.valores());
             m.setAssunto(assunto.length() > 250 ? assunto.substring(0, 250) : assunto);
-            m.setCorpoHtml(EditorEmailService.renderizar(c.getHtmlCompilado(), c.getPreHeader(), ctx));
+            m.setCorpoHtml(rastreamento.aplicar(c, e,
+                    EditorEmailService.renderizar(c.getHtmlCompilado(), c.getPreHeader(), ctx), links));
             m.setRemetenteNome(c.getRemetenteNome());
             m.setResponderPara(c.getResponderPara());
             m.setRemetenteEmail(c.getRemetenteEmail());
