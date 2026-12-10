@@ -28,6 +28,10 @@ public class EmailMensagem extends EntidadeBase {
     @Column(name = "evento_id")
     private Long eventoId;
 
+    /** Unidade dona da mensagem (mailing). */
+    @Column(name = "unidade_id")
+    private Long unidadeId;
+
     /** Campanha que gerou o e-mail (nulo nos automaticos). */
     @Column(name = "envio_id")
     private Long envioId;
@@ -78,4 +82,20 @@ public class EmailMensagem extends EntidadeBase {
     /** Evita repetir o mesmo e-mail automatico (ex.: CONFIRMACAO:15:2026-12-07T10:00). */
     @Column(length = 150, unique = true)
     private String chave;
+
+    /** Nome de exibicao do remetente (campanhas do mailing); nulo = o do sistema. */
+    @Column(name = "remetente_nome", length = 120)
+    private String remetenteNome;
+
+    @Column(name = "responder_para", length = 150)
+    private String responderPara;
+
+    /** Endereco do remetente (verificado); nulo = o do sistema. */
+    @Column(name = "remetente_email", length = 150)
+    private String remetenteEmail;
+
+    /** Cabecalhos extras (List-Unsubscribe, Message-ID...), em JSON. */
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String cabecalhos;
 }

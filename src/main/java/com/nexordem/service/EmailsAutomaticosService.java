@@ -142,7 +142,7 @@ public class EmailsAutomaticosService {
         m.setDestinatario(email.trim());
         m.setNomeDestinatario(i.getPessoa().getNomeCompleto());
         m.setAssunto(template.assunto(modelo.getAssunto(), ctx.valores()));
-        m.setCorpoHtml(template.corpo(modelo.getCorpoHtml(), ctx.valores(), ctx.brutos(), ctx.marca()));
+        m.setCorpoHtml(corpo(modelo, ctx));
         m.setChave(chave.length() > 150 ? chave.substring(0, 150) : chave);
         List<FilaEmailService.Anexo> anexos = m.getCorpoHtml().contains("cid:" + ContextoEmail.CID_QRCODE)
                 ? List.of(new FilaEmailService.Anexo("QRCODE", i.getCodigo()))
@@ -174,7 +174,7 @@ public class EmailsAutomaticosService {
         m.setDestinatario(email.trim());
         m.setNomeDestinatario(c.getNomeImpresso());
         m.setAssunto(template.assunto(modelo.getAssunto(), ctx.valores()));
-        m.setCorpoHtml(template.corpo(modelo.getCorpoHtml(), ctx.valores(), ctx.brutos(), ctx.marca()));
+        m.setCorpoHtml(corpo(modelo, ctx));
         // um envio por minuto por certificado (evita duplicar no clique repetido, mas permite reenviar depois)
         m.setChave("CERTIFICADO:" + c.getId() + ":" + LocalDateTime.now().withSecond(0).withNano(0));
         return fila.enfileirar(m, List.of(new FilaEmailService.Anexo("CERTIFICADO", String.valueOf(c.getId()))));
@@ -191,5 +191,12 @@ public class EmailsAutomaticosService {
         } catch (RuntimeException ex) {
             log.warn("E-mail automatico nao gerado para a inscricao {}: {}", inscricaoId, ex.getMessage());
         }
+    }
+
+    /** Modelo simples no layout padrao; modelo do editor visual como documento completo. */
+    private String corpo(ModeloEmail modelo, ContextoEmail.Contexto ctx) {
+        return modelo.isVisual()
+                ? com.nexordem.mailing.email.ModeloVisualEvento.renderizar(modelo.getCorpoHtml(), ctx.valores(), ctx.brutos())
+                : template.corpo(modelo.getCorpoHtml(), ctx.valores(), ctx.brutos(), ctx.marca());
     }
 }

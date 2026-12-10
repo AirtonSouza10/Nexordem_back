@@ -23,6 +23,7 @@ public class AgendadorEmails {
     private final FilaEmailService fila;
     private final EmailsAutomaticosService automaticos;
     private final CampanhaEmailService campanhas;
+    private final com.nexordem.mailing.service.DisparoCampanhaService mailing;
 
     @Scheduled(fixedDelayString = "${api.email.intervalo-ms:15000}", initialDelay = 20000)
     public void enviarFila() {
@@ -34,6 +35,7 @@ public class AgendadorEmails {
         } catch (RuntimeException e) {
             log.warn("Erro ao iniciar campanhas agendadas: {}", e.getMessage());
         }
+        mailing.ciclo();
         try {
             fila.processarFila();
         } catch (RuntimeException e) {
@@ -44,6 +46,7 @@ public class AgendadorEmails {
         } catch (RuntimeException e) {
             log.warn("Erro ao encerrar campanhas: {}", e.getMessage());
         }
+        mailing.depoisDaFila();
     }
 
     /** De hora em hora, coloca na fila os lembretes de eventos proximos. */

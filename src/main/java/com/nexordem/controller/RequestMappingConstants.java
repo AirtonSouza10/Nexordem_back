@@ -24,4 +24,5 @@ public final class RequestMappingConstants {
     public static final String MODELOS_EMAIL = VERSAO + "/modelos-email";
     public static final String MODELOS_CERTIFICADO = VERSAO + "/modelos-certificado";
     public static final String LOGOTIPOS = VERSAO + "/logotipos";
+    public static final String MAILING = VERSAO + "/mailing";
 }

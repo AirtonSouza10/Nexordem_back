@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.nexordem.dto.ModeloEmailDTO;
 import com.nexordem.dto.ModeloEmailRequestDTO;
+import com.nexordem.dto.ModeloVisualDTO;
 import com.nexordem.dto.PreviaEmailDTO;
 import com.nexordem.dto.PreviaEmailRequestDTO;
 import com.nexordem.dto.VariavelEmailDTO;
@@ -56,6 +57,24 @@ public class ModeloEmailController {
     @GetMapping("/{id}")
     public ModeloEmailDTO buscar(@PathVariable Long id) {
         return service.buscar(id);
+    }
+
+    @Operation(summary = "Estado do editor visual do modelo")
+    @GetMapping("/{id}/visual")
+    public ModeloVisualDTO visual(@PathVariable Long id) {
+        return service.visual(id);
+    }
+
+    @Operation(summary = "Salva o modelo feito no editor visual do mailing")
+    @PutMapping("/{id}/visual")
+    public ModeloEmailDTO salvarVisual(@PathVariable Long id, @RequestBody @Valid ModeloVisualDTO dto) {
+        return service.salvarVisual(id, dto);
+    }
+
+    @Operation(summary = "Volta ao modelo simples (o texto de antes do editor visual)")
+    @DeleteMapping("/{id}/visual")
+    public ModeloEmailDTO desfazerVisual(@PathVariable Long id) {
+        return service.desfazerVisual(id);
     }
 
     @Operation(summary = "Cria modelo (sem unidade = sistema todo, só SUPER_ADMIN)")
