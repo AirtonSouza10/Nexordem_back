@@ -1,12 +1,14 @@
 package com.nexordem.service;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.nexordem.dto.ModeloEmailDTO;
 import com.nexordem.dto.ModeloEmailRequestDTO;
+import com.nexordem.dto.ModeloVisualDTO;
 import com.nexordem.dto.PreviaEmailDTO;
 import com.nexordem.dto.PreviaEmailRequestDTO;
 import com.nexordem.dto.VariavelEmailDTO;
@@ -20,6 +22,8 @@ import com.nexordem.enumerator.Perfil;
 import com.nexordem.exceptions.AcessoNegadoException;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
+import com.nexordem.mailing.email.ModeloVisualEvento;
+import com.nexordem.mailing.email.SanitizadorHtmlEmail;
 import com.nexordem.repository.InscricaoEventoRepository;
 import com.nexordem.repository.ModeloEmailRepository;
 import com.nexordem.repository.UnidadeRepository;
@@ -27,6 +31,7 @@ import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.security.EventoAcessoService;
 
 import lombok.RequiredArgsConstructor;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Modelos de e-mail. Os do sistema todo (sem unidade) sao do SUPER_ADMIN; os de uma unidade, dos gestores dela.
@@ -46,6 +51,7 @@ public class ModeloEmailService {
     private final AuditoriaService auditoria;
     private final TemplateEmail template;
     private final ContextoEmail contexto;
+    private final ObjectMapper json;
 
     @Transactional(readOnly = true)
     public List<ModeloEmailDTO> listar() {
@@ -104,6 +110,59 @@ public class ModeloEmailService {
         auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EXCLUSAO, antes, null);
     }
 
+    // ------------------------------------------------------------------ editor visual (mailing)
+
+    /** Estado do editor visual (nulo se o modelo ainda e simples). */
+    @Transactional(readOnly = true)
+    public ModeloVisualDTO visual(Long id) {
+        ModeloEmail m = carregar(id);
+        return new ModeloVisualDTO(m.getEditorJson() == null ? null : json.readTree(m.getEditorJson()),
+                m.isVisual() ? m.getCorpoHtml() : "");
+    }
+
+    /** Grava o e-mail feito no editor visual; o texto simples fica guardado para poder voltar. */
+    @Transactional
+    public ModeloEmailDTO salvarVisual(Long id, ModeloVisualDTO dto) {
+        ModeloEmail m = carregar(id);
+        exigirEdicao(m.getUnidade());
+        ModeloEmailDTO antes = toDTO(m);
+        String html = SanitizadorHtmlEmail.limpar(dto.html());
+        if (!m.isVisual()) {
+            m.setCorpoSimples(m.getCorpoHtml());
+        }
+        m.setVisual(true);
+        m.setCorpoHtml(html);
+        m.setEditorJson(dto.conteudoJson() == null || dto.conteudoJson().isNull() ? null
+                : json.writeValueAsString(dto.conteudoJson()));
+        repository.saveAndFlush(m);
+        ModeloEmailDTO depois = toDTO(m);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EDICAO, resumo(antes), resumo(depois));
+        return depois;
+    }
+
+    /** Volta ao modelo simples (o texto de antes do editor visual). */
+    @Transactional
+    public ModeloEmailDTO desfazerVisual(Long id) {
+        ModeloEmail m = carregar(id);
+        exigirEdicao(m.getUnidade());
+        if (!m.isVisual()) {
+            return toDTO(m);
+        }
+        m.setVisual(false);
+        m.setCorpoHtml(m.getCorpoSimples() != null ? m.getCorpoSimples()
+                : "<p>Olá, {{participante.primeiroNome}}!</p>");
+        m.setCorpoSimples(null);
+        m.setEditorJson(null);
+        repository.saveAndFlush(m);
+        ModeloEmailDTO depois = toDTO(m);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EDICAO, Map.of("visual", true), resumo(depois));
+        return depois;
+    }
+
+    private static Map<String, Object> resumo(ModeloEmailDTO d) {
+        return Map.of("nome", d.nome(), "assunto", d.assunto(), "visual", d.visual(), "ativo", d.ativo());
+    }
+
     /** Mostra o e-mail como vai chegar, com os dados de uma inscricao real ou de exemplo. */
     @Transactional(readOnly = true)
     public PreviaEmailDTO previsualizar(PreviaEmailRequestDTO dto) {
@@ -128,20 +187,27 @@ public class ModeloEmailService {
             ctx = contexto.daInscricao(i, false);
             dadosDe = i.getPessoa().getNomeCompleto() + " · " + i.getEvento().getTitulo();
         }
-        return new PreviaEmailDTO(template.assunto(dto.assunto(), ctx.valores()),
-                template.corpo(dto.corpoHtml(), ctx.valores(), ctx.brutos(), ctx.marca()), dadosDe);
+        String corpo = Boolean.TRUE.equals(dto.visual())
+                ? ModeloVisualEvento.renderizar(dto.corpoHtml(), ctx.valores(), ctx.brutos())
+                : template.corpo(dto.corpoHtml(), ctx.valores(), ctx.brutos(), ctx.marca());
+        return new PreviaEmailDTO(template.assunto(dto.assunto(), ctx.valores()), corpo, dadosDe);
     }
 
     private void preencher(ModeloEmail m, ModeloEmailRequestDTO dto) {
         template.validar(dto.assunto());
-        template.validar(dto.corpoHtml());
+        if (!m.isVisual()) {
+            // no modelo visual o corpo so muda pelo editor (salvarVisual)
+            template.validar(dto.corpoHtml());
+        }
         if (m.isPadrao() && m.getFinalidade() != dto.finalidade()) {
             throw new NegocioException("MODELO_PADRAO", "A finalidade de um modelo do sistema não muda.");
         }
         m.setNome(dto.nome().trim());
         m.setFinalidade(dto.finalidade());
         m.setAssunto(dto.assunto().trim());
-        m.setCorpoHtml(dto.corpoHtml());
+        if (!m.isVisual()) {
+            m.setCorpoHtml(dto.corpoHtml());
+        }
         m.setAtivo(dto.ativo() == null || dto.ativo());
     }
 
@@ -185,6 +251,6 @@ public class ModeloEmailService {
     static ModeloEmailDTO toDTO(ModeloEmail m) {
         return new ModeloEmailDTO(m.getId(), m.getUnidade() == null ? null : m.getUnidade().getId(),
                 m.getUnidade() == null ? null : m.getUnidade().getNome(), m.getNome(), m.getFinalidade(),
-                m.getAssunto(), m.getCorpoHtml(), m.isAtivo(), m.isPadrao(), m.getAtualizadoEm());
+                m.getAssunto(), m.getCorpoHtml(), m.isAtivo(), m.isPadrao(), m.isVisual(), m.getAtualizadoEm());
     }
 }

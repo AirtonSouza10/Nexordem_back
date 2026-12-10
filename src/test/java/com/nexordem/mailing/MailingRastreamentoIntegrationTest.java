@@ -172,6 +172,13 @@ class MailingRastreamentoIntegrationTest {
                 .andExpect(header().string("Content-Disposition",
                         "attachment; filename=\"campanha-" + campanha + "-destinatarios.xlsx\""));
 
+        // reenvio so para quem nao abriu (Caio)
+        enviar(post(API + "/campanhas/" + campanha + "/reenviar-nao-abriram"), "").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome", is("Reenvio: Rastreada " + s)))
+                .andExpect(jsonPath("$.tipoDestinatario", is("CONTATOS")))
+                .andExpect(jsonPath("$.status", is("RASCUNHO"))).andExpect(jsonPath("$.contatos", hasSize(1)))
+                .andExpect(jsonPath("$.contatos[0].email", is("caio." + s + "@x.com")));
+
         // ficha do contato, visao geral e calendario
         obter(API + "/contatos/" + ana + "/campanhas").andExpect(jsonPath("$[*].campanha", hasItem("Rastreada " + s)))
                 .andExpect(jsonPath("$[?(@.campanhaId == " + campanha + ")].totalAberturas", hasItem(2)));

@@ -38,6 +38,7 @@ import com.nexordem.mailing.enumerator.StatusCampanha;
 import com.nexordem.mailing.enumerator.StatusEnvioCampanha;
 import com.nexordem.mailing.service.CampanhaMailingService;
 import com.nexordem.mailing.service.ConfiguracaoMailingService;
+import com.nexordem.mailing.service.DivulgacaoEventoService;
 import com.nexordem.mailing.service.RelatoriosMailingService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,6 +54,7 @@ public class CampanhaMailingController {
 
     private final CampanhaMailingService service;
     private final RelatoriosMailingService relatorios;
+    private final DivulgacaoEventoService divulgacao;
     private final ConfiguracaoMailingService configuracao;
 
     @GetMapping("/campanhas")
@@ -79,6 +81,13 @@ public class CampanhaMailingController {
     @ResponseStatus(HttpStatus.CREATED)
     public CampanhaDTO deTemplate(@PathVariable Long templateId, @RequestParam Long unidadeId) {
         return service.criarDeTemplate(templateId, unidadeId);
+    }
+
+    @Operation(summary = "Divulgar evento: rascunho com o convite preenchido com os dados do evento")
+    @PostMapping("/campanhas/de-evento/{eventoId}")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CampanhaDTO deEvento(@PathVariable Long eventoId) {
+        return divulgacao.divulgar(eventoId);
     }
 
     @Operation(summary = "Altera configuração e destinatários (rascunho ou agendada)")
@@ -177,6 +186,13 @@ public class CampanhaMailingController {
     @PostMapping("/campanhas/{id}/cancelar")
     public CampanhaDTO cancelar(@PathVariable Long id) {
         return service.cancelar(id);
+    }
+
+    @Operation(summary = "Novo rascunho com o mesmo conteúdo para quem não abriu")
+    @PostMapping("/campanhas/{id}/reenviar-nao-abriram")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CampanhaDTO reenviarNaoAbriram(@PathVariable Long id) {
+        return service.reenviarNaoAbriram(id);
     }
 
     @PostMapping("/campanhas/{id}/duplicar")

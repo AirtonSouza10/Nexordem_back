@@ -5,7 +5,8 @@ API da Gestão Institucional da OAB/DF: unidades (sede e subseções), comissõe
 painel por unidade, exportação em Excel e auditoria. Inclui o **módulo de eventos**: agenda pública,
 inscrições com lotes e descontos, pagamentos, check-in por QR code, presença por sessão, e-mails automáticos e
 campanhas, certificados em PDF com validação pública, painel e relatórios do evento
-(detalhes em [docs/eventos.md](docs/eventos.md)).
+(detalhes em [docs/eventos.md](docs/eventos.md)) e o **módulo de mailing**: contatos, campanhas com editor
+visual, rastreamento e LGPD (instalação, SPF/DKIM/DMARC e entregabilidade em [docs/mailing.md](docs/mailing.md)).
 
 O frontend Angular está em [Nexordem_front](https://github.com/AirtonSouza10/Nexordem_front).
 

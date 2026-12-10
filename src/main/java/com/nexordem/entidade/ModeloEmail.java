@@ -45,4 +45,16 @@ public class ModeloEmail extends EntidadeBase {
     /** Modelo que veio com o sistema (nao pode ser excluido, so editado). */
     @Column(nullable = false)
     private boolean padrao;
+
+    /** Feito no editor visual do mailing: corpoHtml e um documento completo (sem o layout padrao). */
+    @Column(nullable = false)
+    private boolean visual;
+
+    /** Estado do editor visual, para reabrir. */
+    @Column(name = "editor_json", columnDefinition = "text")
+    private String editorJson;
+
+    /** Texto do modelo simples guardado ao passar para o editor visual (volta se o visual for desfeito). */
+    @Column(name = "corpo_simples", columnDefinition = "text")
+    private String corpoSimples;
 }

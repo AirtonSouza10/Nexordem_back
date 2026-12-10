@@ -21,8 +21,6 @@ import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.mailing.dto.AgendarCampanhaDTO;
 import com.nexordem.mailing.dto.CampanhaDTO;
 import com.nexordem.mailing.dto.CampanhaEnvioDTO;
-import com.nexordem.service.ExportacaoService;
-import com.nexordem.utils.PlanilhaXlsx;
 import com.nexordem.mailing.dto.CampanhaRequestDTO;
 import com.nexordem.mailing.dto.CampanhaResumoDTO;
 import com.nexordem.mailing.dto.ChecagemEmailDTO;
@@ -46,6 +44,8 @@ import com.nexordem.mailing.repository.ContatoRepository;
 import com.nexordem.mailing.repository.TemplateMailingRepository;
 import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.service.AuditoriaService;
+import com.nexordem.service.ExportacaoService;
+import com.nexordem.utils.PlanilhaXlsx;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.JsonNode;
@@ -194,6 +194,17 @@ public class CampanhaMailingService {
         return toDTO(c);
     }
 
+    /** Conteudo montado pelo sistema (ex.: convite preenchido com os dados do evento), ainda em MJML. */
+    @Transactional
+    CampanhaDTO conteudoGerado(Long id, String mjml, String html) {
+        CampanhaMailing c = editavel(id);
+        c.setConteudoJson(null);
+        c.setMjml(mjml);
+        c.setHtmlCompilado(html);
+        repository.saveAndFlush(c);
+        return toDTO(c);
+    }
+
     /** Cria um rascunho a partir de um template da galeria ("Usar"). */
     @Transactional
     public CampanhaDTO criarDeTemplate(Long templateId, Long unidadeId) {
@@ -258,9 +269,52 @@ public class CampanhaMailingService {
     @Transactional
     public CampanhaDTO duplicar(Long id) {
         CampanhaMailing o = carregar(id);
+        CampanhaMailing c = copiar(o, "Cópia de " + o.getNome());
+        c.setTipoDestinatario(o.getTipoDestinatario());
+        c.setCategoriaIds(new LinkedHashSet<>(o.getCategoriaIds()));
+        c.setContatoIds(new LinkedHashSet<>(o.getContatoIds()));
+        c.setEmailAvulso(o.getEmailAvulso());
+        c.setNomeAvulso(o.getNomeAvulso());
+        repository.saveAndFlush(c);
+        auditoria.registrar(ENTIDADE, c.getId(), AcaoAuditoria.CRIACAO, null,
+                Map.of("duplicadaDe", id, "nome", c.getNome()));
+        return toDTO(c);
+    }
+
+    /**
+     * Novo rascunho com o mesmo conteudo, so para quem recebeu e nao abriu (nem clicou, saiu da lista ou voltou
+     * com bounce). Exige a campanha concluida e com rastreamento de aberturas; o assunto pode ser trocado antes.
+     */
+    @Transactional
+    public CampanhaDTO reenviarNaoAbriram(Long id) {
+        CampanhaMailing o = carregar(id);
+        if (o.getStatus() != StatusCampanha.CONCLUIDA && o.getStatus() != StatusCampanha.CONCLUIDA_COM_FALHAS) {
+            throw new NegocioException("CAMPANHA_NAO_CONCLUIDA", "Espere o envio terminar para reenviar.");
+        }
+        if (!o.isRastrearAberturas()) {
+            throw new NegocioException("SEM_RASTREIO_ABERTURAS",
+                    "Esta campanha não registrou aberturas, então não dá para saber quem não abriu.");
+        }
+        List<Long> ids = envios.naoAbriram(id);
+        if (ids.isEmpty()) {
+            throw new NegocioException("TODOS_ABRIRAM", "Todos os destinatários já abriram esta campanha.");
+        }
+        if (ids.size() > DestinatariosCampanha.MAX_CONTATOS_ESCOLHIDOS) {
+            throw new NegocioException("CONTATOS_DEMAIS", "Mais de " + DestinatariosCampanha.MAX_CONTATOS_ESCOLHIDOS
+                    + " destinatários não abriram: use uma categoria para o reenvio.");
+        }
+        CampanhaMailing c = copiar(o, "Reenvio: " + o.getNome());
+        c.setTipoDestinatario(TipoDestinatario.CONTATOS);
+        c.setContatoIds(new LinkedHashSet<>(ids));
+        repository.saveAndFlush(c);
+        auditoria.registrar(ENTIDADE, c.getId(), AcaoAuditoria.CRIACAO, null,
+                Map.of("reenvioDe", id, "nome", c.getNome(), "contatos", ids.size()));
+        return toDTO(c);
+    }
+
+    private CampanhaMailing copiar(CampanhaMailing o, String nome) {
         CampanhaMailing c = new CampanhaMailing();
         c.setUnidadeId(o.getUnidadeId());
-        String nome = "Cópia de " + o.getNome();
         c.setNome(nome.length() > 150 ? nome.substring(0, 150) : nome);
         c.setAssunto(o.getAssunto());
         c.setPreHeader(o.getPreHeader());
@@ -271,18 +325,10 @@ public class CampanhaMailingService {
         c.setConteudoJson(o.getConteudoJson());
         c.setMjml(o.getMjml());
         c.setHtmlCompilado(o.getHtmlCompilado());
-        c.setTipoDestinatario(o.getTipoDestinatario());
-        c.setCategoriaIds(new LinkedHashSet<>(o.getCategoriaIds()));
-        c.setContatoIds(new LinkedHashSet<>(o.getContatoIds()));
-        c.setEmailAvulso(o.getEmailAvulso());
-        c.setNomeAvulso(o.getNomeAvulso());
         c.setRastrearAberturas(o.isRastrearAberturas());
         c.setRastrearCliques(o.isRastrearCliques());
         c.setCriadoPor(acesso.usuarioId());
-        repository.saveAndFlush(c);
-        auditoria.registrar(ENTIDADE, c.getId(), AcaoAuditoria.CRIACAO, null,
-                Map.of("duplicadaDe", id, "nome", c.getNome()));
-        return toDTO(c);
+        return c;
     }
 
     // ------------------------------------------------------------------ envio

@@ -11,6 +11,6 @@ public record ModeloEmailRequestDTO(
         @NotBlank(message = "Informe o nome") @Size(max = 120, message = "Máximo de 120 caracteres") String nome,
         @NotNull(message = "Informe a finalidade") FinalidadeEmail finalidade,
         @NotBlank(message = "Informe o assunto") @Size(max = 200, message = "Máximo de 200 caracteres") String assunto,
-        @NotBlank(message = "Escreva o texto do e-mail") @Size(max = 100000, message = "Texto muito longo") String corpoHtml,
+        @NotBlank(message = "Escreva o texto do e-mail") @Size(max = 1048576, message = "Texto muito longo") String corpoHtml,
         Boolean ativo) {
 }

@@ -94,4 +94,11 @@ public interface CampanhaEnvioRepository extends JpaRepository<CampanhaEnvio, Lo
             where campanha_id = :campanhaId and status = 'PENDENTE' and email_mensagem_id is null""",
             nativeQuery = true)
     int cancelarPendentes(@Param("campanhaId") Long campanhaId);
+
+    /** Contatos que receberam e nao interagiram (para o reenvio a quem nao abriu). */
+    @Query("""
+            select e.contatoId from CampanhaEnvio e where e.campanhaId = :campanhaId and e.contatoId is not null
+            and e.status = com.nexordem.mailing.enumerator.StatusEnvioCampanha.ENVIADO and e.abertoEm is null
+            and e.clicadoEm is null and e.descadastradoEm is null and e.bounceEm is null order by e.id""")
+    List<Long> naoAbriram(@Param("campanhaId") Long campanhaId);
 }

@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Size;
  */
 public record PreviaEmailRequestDTO(
         @NotNull(message = "Informe o assunto") @Size(max = 200) String assunto,
-        @NotNull(message = "Informe o texto") @Size(max = 100000) String corpoHtml,
-        @Size(max = 20) String codigoInscricao, Long unidadeId) {
+        @NotNull(message = "Informe o texto") @Size(max = 1048576) String corpoHtml,
+        @Size(max = 20) String codigoInscricao, Long unidadeId,
+        /** Modelo do editor visual: documento completo, sem o layout padrao. */
+        Boolean visual) {
 }
