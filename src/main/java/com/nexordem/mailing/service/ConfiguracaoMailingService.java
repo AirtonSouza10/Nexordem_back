@@ -36,8 +36,9 @@ public class ConfiguracaoMailingService {
     /** Sem checar acesso (uso interno do disparo). */
     public ConfiguracaoMailingDTO limites(Long unidadeId) {
         return repository.findById(unidadeId)
-                .map(c -> new ConfiguracaoMailingDTO(unidadeId, c.getLimitePorMinuto(), c.getLimitePorHora(), false))
-                .orElseGet(() -> new ConfiguracaoMailingDTO(unidadeId, padraoPorMinuto, padraoPorHora, true));
+                .map(c -> new ConfiguracaoMailingDTO(unidadeId, c.getLimitePorMinuto(), c.getLimitePorHora(),
+                        c.isPermitirTrocaCategoria(), false))
+                .orElseGet(() -> new ConfiguracaoMailingDTO(unidadeId, padraoPorMinuto, padraoPorHora, false, true));
     }
 
     @Transactional
@@ -51,6 +52,7 @@ public class ConfiguracaoMailingService {
         });
         c.setLimitePorMinuto(dto.limitePorMinuto());
         c.setLimitePorHora(Math.max(dto.limitePorHora(), dto.limitePorMinuto()));
+        c.setPermitirTrocaCategoria(dto.trocaCategoriaPermitida());
         repository.save(c);
         ConfiguracaoMailingDTO depois = limites(unidadeId);
         auditoria.registrar("MailingConfiguracao", unidadeId, AcaoAuditoria.EDICAO, antes, depois);

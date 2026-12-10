@@ -2,6 +2,7 @@ package com.nexordem.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import org.jsoup.Jsoup;
 import org.slf4j.Logger;
@@ -149,12 +150,17 @@ public class FilaEmailService {
     }
 
     private MimeMessage montar(EmailMensagem m) throws Exception {
-        MimeMessage msg = mailSender.createMimeMessage();
+        Map<String, String> extras = m.getCabecalhos() == null ? Map.of()
+                : json.readValue(m.getCabecalhos(), new TypeReference<Map<String, String>>() {
+                });
+        MimeMessage msg = criarMensagem(extras.get("Message-ID"));
         MimeMessageHelper h = new MimeMessageHelper(msg, true, "UTF-8");
         InternetAddress de = new InternetAddress(remetente);
-        if (m.getRemetenteNome() != null && !m.getRemetenteNome().isBlank()) {
-            de = new InternetAddress(de.getAddress(), m.getRemetenteNome(), "UTF-8");
-        }
+        String endereco = m.getRemetenteEmail() == null || m.getRemetenteEmail().isBlank() ? de.getAddress()
+                : m.getRemetenteEmail();
+        String nome = m.getRemetenteNome() != null && !m.getRemetenteNome().isBlank() ? m.getRemetenteNome()
+                : de.getPersonal();
+        de = nome == null ? new InternetAddress(endereco) : new InternetAddress(endereco, nome, "UTF-8");
         h.setFrom(de);
         if (m.getResponderPara() != null && !m.getResponderPara().isBlank()) {
             h.setReplyTo(m.getResponderPara());
@@ -162,6 +168,11 @@ public class FilaEmailService {
         h.setTo(m.getNomeDestinatario() == null ? new InternetAddress(m.getDestinatario())
                 : new InternetAddress(m.getDestinatario(), m.getNomeDestinatario(), "UTF-8"));
         h.setSubject(m.getAssunto());
+        for (Map.Entry<String, String> c : extras.entrySet()) {
+            if (!"Message-ID".equals(c.getKey())) {
+                msg.setHeader(c.getKey(), c.getValue());
+            }
+        }
         String corpo = m.getCorpoHtml();
         if (corpo.contains(TemplateEmail.LINK_DESCADASTRO)) {
             String link = descadastro.link(m.getId());
@@ -202,6 +213,19 @@ public class FilaEmailService {
             }
         }
         return msg;
+    }
+
+    /** Com Message-ID proprio, a mensagem nao deixa o JavaMail trocar o identificador ao salvar. */
+    private MimeMessage criarMensagem(String messageId) {
+        if (messageId == null || !(mailSender instanceof org.springframework.mail.javamail.JavaMailSenderImpl impl)) {
+            return mailSender.createMimeMessage();
+        }
+        return new MimeMessage(impl.getSession()) {
+            @Override
+            protected void updateMessageID() throws jakarta.mail.MessagingException {
+                setHeader("Message-ID", messageId);
+            }
+        };
     }
 
     private void marcarCertificadosEnviados(EmailMensagem m) {

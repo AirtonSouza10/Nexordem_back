@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Size;
  * Configuracao e destinatarios da campanha (o conteudo vai em {@link ConteudoCampanhaDTO}).
  *
  * @param templateOrigemId na criacao, copia o conteudo deste template
+ * @param remetenteEmail   remetente verificado da unidade; vazio = endereco padrao do sistema
  * @param emailAvulso      envio individual para quem nao esta nos contatos
  */
 public record CampanhaRequestDTO(
@@ -21,6 +22,7 @@ public record CampanhaRequestDTO(
         @Size(max = 250) String assunto,
         @Size(max = 250) String preHeader,
         @Size(max = 120) String remetenteNome,
+        @Size(max = 150) String remetenteEmail,
         @Email @Size(max = 150) String responderPara,
         @NotNull TipoDestinatario tipoDestinatario,
         List<Long> categoriaIds,

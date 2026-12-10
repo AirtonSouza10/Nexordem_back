@@ -65,6 +65,7 @@ public class CampanhaMailingService {
     private final UnidadeRepository unidades;
     private final DestinatariosCampanha destinatarios;
     private final DisparoCampanhaService disparo;
+    private final RemetenteService remetentes;
     private final ContextoMailing contexto;
     private final MailingAcessoService acesso;
     private final AuditoriaService auditoria;
@@ -118,6 +119,10 @@ public class CampanhaMailingService {
             itens.add(new ChecagemEmailDTO(ChecagemEmailDTO.Nivel.ERRO, "ASSUNTO_VAZIO", "Preencha o assunto.",
                     List.of()));
         }
+        if (c.getRemetenteEmail() != null && !remetentes.verificado(c.getUnidadeId(), c.getRemetenteEmail())) {
+            itens.add(new ChecagemEmailDTO(ChecagemEmailDTO.Nivel.ERRO, "REMETENTE_NAO_VERIFICADO",
+                    "O remetente " + c.getRemetenteEmail() + " não está mais confirmado. Escolha outro.", List.of()));
+        }
         if (DestinatariosCampanha.contar(destinatarios.resolver(DisparoCampanhaService.destinatariosDe(c)))
                 .total() == 0) {
             itens.add(new ChecagemEmailDTO(ChecagemEmailDTO.Nivel.ERRO, "SEM_DESTINATARIOS",
@@ -155,7 +160,7 @@ public class CampanhaMailingService {
         TemplateMailing t = templateVisivel(templateId, unidadeId);
         String nome = t.getNome() + " · " + LocalDateTime.now().format(DATA);
         return criar(new CampanhaRequestDTO(unidadeId, nome.length() > 150 ? nome.substring(0, 150) : nome,
-                null, null, null, null, TipoDestinatario.CATEGORIAS, List.of(), List.of(), null, null, false, false,
+                null, null, null, null, null, TipoDestinatario.CATEGORIAS, List.of(), List.of(), null, null, false, false,
                 templateId));
     }
 
@@ -317,6 +322,12 @@ public class CampanhaMailingService {
         c.setAssunto(vazioNulo(dto.assunto()));
         c.setPreHeader(vazioNulo(dto.preHeader()));
         c.setRemetenteNome(vazioNulo(dto.remetenteNome()));
+        String remetente = vazioNulo(dto.remetenteEmail());
+        if (remetente != null && !remetentes.verificado(c.getUnidadeId(), remetente)) {
+            throw new NegocioException("REMETENTE_NAO_VERIFICADO",
+                    "Escolha um remetente confirmado da unidade (ou o endereço padrão do sistema).");
+        }
+        c.setRemetenteEmail(remetente == null ? null : EmailsMailing.normalizar(remetente));
         c.setResponderPara(vazioNulo(dto.responderPara()) == null ? null : EmailsMailing.normalizar(dto.responderPara()));
         c.setTipoDestinatario(dto.tipoDestinatario());
         c.setRastrearAberturas(Boolean.TRUE.equals(dto.rastrearAberturas()));
@@ -465,7 +476,8 @@ public class CampanhaMailingService {
                 c.getRemetenteNome(), c.getRemetenteEmail(), c.getResponderPara(), c.getTemplateOrigemId(), conteudo,
                 c.getMjml(), c.getHtmlCompilado(), c.getTipoDestinatario(), cats, cts, c.getEmailAvulso(),
                 c.getNomeAvulso(), c.getStatus(), c.getAgendadaPara(), c.isRastrearAberturas(), c.isRastrearCliques(),
-                c.getTotalDestinatarios(), c.getTotalEnviados(), c.getTotalFalhas(), c.getTotalIgnorados(), pendentes,
+                c.getTotalDestinatarios(), c.getTotalEnviados(), c.getTotalFalhas(), c.getTotalIgnorados(),
+                c.getTotalDescadastros(), pendentes,
                 c.getIniciadaEm(), c.getPausadaEm(), c.getConcluidaEm(), c.getCriadoEm(), c.getAtualizadoEm());
     }
 }

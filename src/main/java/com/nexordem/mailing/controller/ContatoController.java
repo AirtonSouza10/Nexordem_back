@@ -1,6 +1,7 @@
 package com.nexordem.mailing.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +40,7 @@ import com.nexordem.mailing.enumerator.StatusContato;
 import com.nexordem.mailing.service.ContatoService;
 import com.nexordem.mailing.service.ImportacaoContatosService;
 import com.nexordem.mailing.service.ImportacaoPessoasService;
+import com.nexordem.mailing.service.TitularDadosService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -52,6 +54,7 @@ import lombok.RequiredArgsConstructor;
 public class ContatoController {
 
     private final ContatoService service;
+    private final TitularDadosService titular;
     private final ImportacaoContatosService importacao;
     private final ImportacaoPessoasService pessoas;
 
@@ -98,6 +101,21 @@ public class ContatoController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable Long id) {
         service.excluir(id);
+    }
+
+    @Operation(summary = "LGPD: exporta tudo o que o mailing guarda sobre o contato (JSON)")
+    @GetMapping("/{id}/titular")
+    public ResponseEntity<Map<String, Object>> exportarTitular(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"dados-contato-" + id + ".json\"")
+                .body(titular.exportar(id));
+    }
+
+    @Operation(summary = "LGPD: exclui o contato a pedido do titular e anonimiza o histórico de envios")
+    @DeleteMapping("/{id}/titular")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluirTitular(@PathVariable Long id, @RequestParam(defaultValue = "true") boolean manterBloqueio) {
+        titular.excluir(id, manterBloqueio);
     }
 
     @Operation(summary = "Ações em lote: mover de categoria ou excluir")

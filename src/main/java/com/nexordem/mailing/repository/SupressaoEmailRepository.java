@@ -18,6 +18,8 @@ public interface SupressaoEmailRepository extends JpaRepository<SupressaoEmail, 
 
     boolean existsByUnidadeIdAndEmail(Long unidadeId, String email);
 
+    void deleteByUnidadeIdAndEmail(Long unidadeId, String email);
+
     @Query("select s.email from SupressaoEmail s where s.unidadeId = :unidadeId and s.email in :emails")
     List<String> suprimidos(@Param("unidadeId") Long unidadeId, @Param("emails") Collection<String> emails);
 

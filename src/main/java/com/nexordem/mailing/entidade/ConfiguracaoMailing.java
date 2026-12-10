@@ -30,6 +30,10 @@ public class ConfiguracaoMailing {
     @Column(name = "limite_por_hora", nullable = false)
     private int limitePorHora;
 
+    /** Na pagina de preferencias, o contato pode trocar a propria categoria (area de interesse). */
+    @Column(name = "permitir_troca_categoria", nullable = false)
+    private boolean permitirTrocaCategoria;
+
     @Column(name = "criado_em", nullable = false, updatable = false)
     private LocalDateTime criadoEm;
 

@@ -62,6 +62,9 @@ public class CampanhaEnvio extends EntidadeBase {
     @Column(name = "total_cliques", nullable = false)
     private int totalCliques;
 
+    @Column(name = "descadastrado_em")
+    private LocalDateTime descadastradoEm;
+
     @Column(name = "token_rastreio", nullable = false, length = 64, unique = true)
     private String tokenRastreio;
 }

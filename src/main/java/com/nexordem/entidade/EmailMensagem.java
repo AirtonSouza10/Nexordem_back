@@ -89,4 +89,13 @@ public class EmailMensagem extends EntidadeBase {
 
     @Column(name = "responder_para", length = 150)
     private String responderPara;
+
+    /** Endereco do remetente (verificado); nulo = o do sistema. */
+    @Column(name = "remetente_email", length = 150)
+    private String remetenteEmail;
+
+    /** Cabecalhos extras (List-Unsubscribe, Message-ID...), em JSON. */
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private String cabecalhos;
 }

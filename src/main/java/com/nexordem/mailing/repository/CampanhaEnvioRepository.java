@@ -14,6 +14,18 @@ import com.nexordem.mailing.enumerator.StatusEnvioCampanha;
 
 public interface CampanhaEnvioRepository extends JpaRepository<CampanhaEnvio, Long> {
 
+    java.util.Optional<CampanhaEnvio> findByTokenRastreio(String token);
+
+    List<CampanhaEnvio> findByContatoId(Long contatoId);
+
+    /** Direitos do titular: tira os dados pessoais das mensagens ja enviadas a ele. */
+    @Modifying
+    @Query(value = """
+            update email_mensagem m set destinatario = :anonimo, nome_destinatario = null,
+              corpo_html = '[removido a pedido do titular]', cabecalhos = null, atualizado_em = now()
+            from mailing_campanha_envio e where e.email_mensagem_id = m.id and e.id = :envioId""", nativeQuery = true)
+    int anonimizarMensagem(@Param("envioId") Long envioId, @Param("anonimo") String anonimo);
+
     @Query("""
             select e from CampanhaEnvio e where e.campanhaId = :campanhaId
             and (:status is null or e.status = :status)

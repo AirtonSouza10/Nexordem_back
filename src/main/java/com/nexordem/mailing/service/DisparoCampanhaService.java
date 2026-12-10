@@ -74,11 +74,27 @@ public class DisparoCampanhaService {
     private final ContextoMailing contexto;
     private final FilaEmailService fila;
     private final TransactionTemplate tx;
+    private final tools.jackson.databind.ObjectMapper json;
+
+    @org.springframework.beans.factory.annotation.Value("${api.publica.url:http://localhost:8080}")
+    private String apiUrl;
+
+    private String dominioPadrao = "nexordem.local";
+
+    @org.springframework.beans.factory.annotation.Value("${api.email.remetente:Nexordem <nao-responda@nexordem.local>}")
+    void setRemetentePadrao(String remetente) {
+        int a = remetente.lastIndexOf('@');
+        if (a > 0) {
+            dominioPadrao = remetente.substring(a + 1).replace(">", "").trim();
+        }
+    }
 
     public DisparoCampanhaService(CampanhaMailingRepository campanhas, CampanhaEnvioRepository envios,
             ContatoRepository contatos, SupressaoEmailRepository supressao, EmailMensagemRepository mensagens,
             UnidadeRepository unidades, DestinatariosCampanha destinatarios, ConfiguracaoMailingService configuracao,
-            ContextoMailing contexto, FilaEmailService fila, PlatformTransactionManager transacoes) {
+            ContextoMailing contexto, FilaEmailService fila, PlatformTransactionManager transacoes,
+            tools.jackson.databind.ObjectMapper json) {
+        this.json = json;
         this.campanhas = campanhas;
         this.envios = envios;
         this.contatos = contatos;
@@ -268,12 +284,31 @@ public class DisparoCampanhaService {
             m.setCorpoHtml(EditorEmailService.renderizar(c.getHtmlCompilado(), c.getPreHeader(), ctx));
             m.setRemetenteNome(c.getRemetenteNome());
             m.setResponderPara(c.getResponderPara());
+            m.setRemetenteEmail(c.getRemetenteEmail());
+            m.setCabecalhos(cabecalhos(c, e));
             fila.enfileirar(m, List.of());
             e.setEmailMensagemId(m.getId());
             n++;
         }
         envios.saveAll(lote);
         return n;
+    }
+
+    /**
+     * Descadastro em um clique (RFC 8058: o provedor faz POST no endereco), mais o link da pagina, e um
+     * Message-ID proprio para relacionar retornos (bounces) ao destinatario.
+     */
+    String cabecalhos(CampanhaMailing c, CampanhaEnvio e) {
+        String umClique = apiUrl + "/api/v1/publico/mailing/descadastro/" + e.getTokenRastreio() + "/um-clique";
+        String dominio = c.getRemetenteEmail() != null ? c.getRemetenteEmail().substring(c.getRemetenteEmail().indexOf('@') + 1)
+                : dominioPadrao;
+        Map<String, String> h = new java.util.LinkedHashMap<>();
+        h.put("List-Unsubscribe", "<" + umClique + ">");
+        h.put("List-Unsubscribe-Post", "List-Unsubscribe=One-Click");
+        h.put("Message-ID", "<mailing." + c.getId() + "." + e.getId() + "." + e.getTokenRastreio().substring(0, 8)
+                + "@" + dominio + ">");
+        h.put("X-Nexordem-Campanha", String.valueOf(c.getId()));
+        return json.writeValueAsString(h);
     }
 
     /** Quantas mensagens a unidade ainda pode por na fila agora (limite por minuto e por hora). */
