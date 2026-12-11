@@ -40,6 +40,8 @@ import com.nexordem.logotipo.LogotiposImpressao;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.repository.ModeloCertificadoRepository;
 import com.nexordem.repository.UnidadeRepository;
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.VariavelRegistry;
 import com.nexordem.security.EscopoUnidadeService;
 
 import lombok.RequiredArgsConstructor;
@@ -63,6 +65,7 @@ public class ModeloCertificadoService {
     private final GeradorCertificado gerador;
     private final ArquivoService arquivos;
     private final ArquivoRepository arquivoRepository;
+    private final VariavelRegistry variaveis;
 
     /** Nome com que o fundo e guardado: marca de que o arquivo foi enviado como fundo de certificado. */
     private static final String NOME_FUNDO = "fundo-certificado";
@@ -80,8 +83,7 @@ public class ModeloCertificadoService {
     }
 
     public List<VariavelEmailDTO> variaveis() {
-        return ContextoCertificado.VARIAVEIS.stream()
-                .map(v -> new VariavelEmailDTO(v.nome(), v.descricao(), v.exemplo())).toList();
+        return variaveis.legado(ContextoVariaveis.CERTIFICADO, null);
     }
 
     @Transactional
@@ -249,12 +251,22 @@ public class ModeloCertificadoService {
         }
     }
 
+    private static String nulo(String s) {
+        return s == null ? "" : s;
+    }
+
     private static boolean dentro(double v, double min, double max) {
         return !Double.isNaN(v) && v >= min && v <= max;
     }
 
     private void preencher(ModeloCertificado m, ModeloCertificadoRequestDTO dto) {
         validarConteudo(m.getTipo(), dto.htmlConteudo(), dto.versoHtml(), dto.imagemFundoId(), dto.campos());
+        List<String> textos = new java.util.ArrayList<>(List.of(nulo(dto.htmlConteudo()), nulo(dto.versoHtml())));
+        if (dto.campos() != null) {
+            dto.campos().stream().filter(c -> c.tipo() == CampoPosicionado.Tipo.TEXTO)
+                    .forEach(c -> textos.add(nulo(c.conteudo())));
+        }
+        variaveis.validar(ContextoVariaveis.CERTIFICADO, null, textos.toArray(String[]::new));
         if (m.getTipo() == TipoModeloCertificado.IMAGEM_FUNDO) {
             UUID atual = m.getImagemFundo() == null ? null : m.getImagemFundo().getId();
             if (!dto.imagemFundoId().equals(atual)) {

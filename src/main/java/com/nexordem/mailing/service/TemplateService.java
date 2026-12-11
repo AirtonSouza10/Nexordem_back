@@ -33,6 +33,9 @@ import com.nexordem.repository.UsuarioRepository;
 import com.nexordem.service.ArquivoService;
 import com.nexordem.service.AuditoriaService;
 
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.VariavelRegistry;
+
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -57,6 +60,7 @@ public class TemplateService {
     private final ArquivoService arquivos;
     private final UsuarioRepository usuarios;
     private final ObjectMapper json;
+    private final VariavelRegistry variaveis;
 
     @Value("${api.publica.url:http://localhost:8080}")
     private String apiUrl;
@@ -215,6 +219,9 @@ public class TemplateService {
         if ((dto.conteudoJson() == null || dto.conteudoJson().isNull()) && (dto.mjml() == null || dto.mjml().isBlank())) {
             throw new NegocioException("CONTEUDO_OBRIGATORIO", "O template precisa do conteúdo do editor.");
         }
+        // global (sem unidade): os campos extras variam por unidade, entao qualquer contato.<chave> e aceito
+        variaveis.validar(ContextoVariaveis.MAILING_CONTATO, t.getUnidadeId(), dto.assunto(), dto.preHeader(),
+                dto.html());
         t.setNome(dto.nome().trim());
         t.setDescricao(vazio(dto.descricao()));
         t.setCategoria(dto.categoria());

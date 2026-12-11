@@ -11,7 +11,7 @@ import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.mailing.dto.DescadastroMailingDTO;
 import com.nexordem.mailing.dto.VersaoWebDTO;
 import com.nexordem.mailing.email.ContextoMailing;
-import com.nexordem.mailing.email.MotorVariaveis;
+import com.nexordem.variaveis.MotorVariaveis;
 import com.nexordem.mailing.entidade.CampanhaEnvio;
 import com.nexordem.mailing.entidade.CampanhaMailing;
 import com.nexordem.mailing.entidade.CategoriaContato;

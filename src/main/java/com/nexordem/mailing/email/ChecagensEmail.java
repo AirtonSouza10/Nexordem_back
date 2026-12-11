@@ -1,5 +1,6 @@
 package com.nexordem.mailing.email;
 
+import com.nexordem.variaveis.MotorVariaveis;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -96,10 +97,12 @@ public final class ChecagensEmail {
                     limitar(new ArrayList<>(invalidos))));
         }
 
-        List<String> desconhecidas = MotorVariaveis.usadas(h).stream().filter(v -> !conhecidas.contains(v)).toList();
+        java.util.Set<String> usadas = new LinkedHashSet<>(MotorVariaveis.usadas(assunto == null ? "" : assunto));
+        usadas.addAll(MotorVariaveis.usadas(h));
+        List<String> desconhecidas = usadas.stream().filter(v -> !conhecidas.contains(v)).toList();
         if (!desconhecidas.isEmpty()) {
-            itens.add(new ChecagemEmailDTO(Nivel.ALERTA, "VARIAVEL_DESCONHECIDA",
-                    "Variáveis que não existem ficam em branco no envio.",
+            itens.add(new ChecagemEmailDTO(Nivel.ERRO, "VARIAVEL_DESCONHECIDA",
+                    "Há variáveis que não existem. Corrija ou remova antes de enviar.",
                     limitar(desconhecidas.stream().map(v -> "{{" + v + "}}").toList())));
         }
 

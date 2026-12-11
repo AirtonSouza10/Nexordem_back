@@ -118,6 +118,7 @@ public class CertificadoService {
     private final EmailsAutomaticosService emails;
     private final ApplicationEventPublisher publicador;
     private final ObjectMapper json;
+    private final com.nexordem.variaveis.VariavelRegistry variaveis;
 
     // ------------------------------------------------------------------ configuracao
 
@@ -752,6 +753,7 @@ public class CertificadoService {
             return null;
         }
         template.validar(valor);
+        variaveis.validar(com.nexordem.variaveis.ContextoVariaveis.CERTIFICADO, null, valor);
         return valor.trim();
     }
 

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import com.nexordem.email.TemplateEmail;
 import com.nexordem.enumerator.OrientacaoCertificado;
 import com.nexordem.exceptions.NegocioException;
+import com.nexordem.variaveis.MotorVariaveis;
 import com.nexordem.pdf.FontesPdf;
 import com.openhtmltopdf.outputdevice.helper.ExternalResourceControlPriority;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
@@ -60,7 +61,9 @@ public class TemplateCertificado {
 
     public String puro(String template, Map<String, String> valores) {
         try {
-            return compiladorPuro.compile(neutralizar(template)).execute(TemplateEmail.aninhar(valores)).trim();
+            MotorVariaveis.PreResolvido pre = MotorVariaveis.preResolver(template, valores);
+            return compiladorPuro.compile(neutralizar(pre.template())).execute(TemplateEmail.aninhar(pre.valores()))
+                    .trim();
         } catch (MustacheException e) {
             throw new NegocioException("MODELO_INVALIDO", "Campo com variável mal escrita: " + e.getMessage());
         }
@@ -124,7 +127,9 @@ public class TemplateCertificado {
     }
 
     private String executar(String template, Map<String, String> valores, Map<String, String> brutos) {
-        String t = neutralizar(template);
+        MotorVariaveis.PreResolvido pre = MotorVariaveis.preResolver(template, valores);
+        valores = pre.valores();
+        String t = neutralizar(pre.template());
         Map<String, String> marcas = new LinkedHashMap<>();
         int n = 0;
         for (String nome : BRUTAS) {
@@ -150,6 +155,7 @@ public class TemplateCertificado {
     private static String neutralizar(String template) {
         String t = template == null ? "" : template;
         t = TRIPLA.matcher(t).replaceAll("{{$1}}");
+        t = MotorVariaveis.VARIAVEL.matcher(t).replaceAll("{{$1}}");
         return E_COMERCIAL.matcher(t).replaceAll("{{");
     }
 }

@@ -21,7 +21,7 @@ import com.nexordem.mailing.dto.EnvioTesteRequestDTO;
 import com.nexordem.mailing.dto.VerificacaoEmailDTO;
 import com.nexordem.mailing.email.ChecagensEmail;
 import com.nexordem.mailing.email.ContextoMailing;
-import com.nexordem.mailing.email.MotorVariaveis;
+import com.nexordem.variaveis.MotorVariaveis;
 import com.nexordem.mailing.email.SanitizadorHtmlEmail;
 import com.nexordem.mailing.entidade.Contato;
 import com.nexordem.mailing.repository.ContatoRepository;

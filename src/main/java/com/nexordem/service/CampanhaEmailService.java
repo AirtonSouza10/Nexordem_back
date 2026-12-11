@@ -105,6 +105,7 @@ public class CampanhaEmailService {
     private final AuditoriaService auditoria;
     private final ObjectMapper json;
     private final TransactionTemplate tx;
+    private final com.nexordem.variaveis.VariavelRegistry variaveis;
 
     public CampanhaEmailService(EnvioEmailRepository repository, EmailMensagemRepository mensagens,
             InscricaoEventoRepository inscricoes, EquipeEventoRepository equipes,
@@ -113,7 +114,7 @@ public class CampanhaEmailService {
             EscopoUnidadeService escopo, CertificadoService certificados, ContextoEmail contexto,
             ContextoCertificado contextoCertificado, TemplateEmail template, FilaEmailService fila,
             DescadastroService descadastro, ArquivoService arquivos, AuditoriaService auditoria, ObjectMapper json,
-            PlatformTransactionManager transacoes) {
+            PlatformTransactionManager transacoes, com.nexordem.variaveis.VariavelRegistry variaveis) {
         this.repository = repository;
         this.mensagens = mensagens;
         this.inscricoes = inscricoes;
@@ -135,6 +136,7 @@ public class CampanhaEmailService {
         this.auditoria = auditoria;
         this.json = json;
         this.tx = new TransactionTemplate(transacoes);
+        this.variaveis = variaveis;
     }
 
     /** Uma pessoa do filtro, com o que for preciso para montar o e-mail dela. */
@@ -550,6 +552,7 @@ public class CampanhaEmailService {
         }
         template.validar(assunto);
         template.validar(corpo);
+        variaveis.validar(com.nexordem.variaveis.ContextoVariaveis.EVENTO_INSCRICAO, null, assunto, corpo);
     }
 
     private EnvioEmail carregar(Long eventoId, Long id) {

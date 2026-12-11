@@ -1,5 +1,6 @@
 package com.nexordem.mailing.email;
 
+import com.nexordem.variaveis.MotorVariaveis;
 import java.util.Map;
 
 import org.jsoup.Jsoup;

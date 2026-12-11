@@ -1,5 +1,11 @@
 package com.nexordem.email;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import com.nexordem.variaveis.CatalogoVariaveis;
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.Formatadores;
+
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
@@ -116,6 +122,10 @@ public class ContextoEmail {
     private Contexto contexto(Map<String, String> v, Map<String, String> brutos, Evento e) {
         MarcaEmail.Marca marca = marcas.daUnidade(e.getUnidade().getId(), e.getUnidade().getNome());
         brutos.put("unidade.logo", marca.img());
+        v.put("unidade.logoUrl", marca.logoUrl() == null ? "" : marca.logoUrl());
+        LocalDate hoje = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        v.put("data.hoje", hoje.format(EXTENSO));
+        v.put("data.hoje" + Formatadores.BRUTO, hoje.toString());
         return new Contexto(v, brutos, marca);
     }
 
@@ -125,9 +135,7 @@ public class ContextoEmail {
      */
     public Contexto ficticio(Long unidadeId, String unidadeNome) {
         Map<String, String> v = new LinkedHashMap<>();
-        for (TemplateEmail.Variavel x : TemplateEmail.VARIAVEIS) {
-            v.put(x.nome(), x.exemplo());
-        }
+        v.putAll(CatalogoVariaveis.exemplos(ContextoVariaveis.EVENTO_INSCRICAO));
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("inscricao.qrcode", qrcode("EVT-7K3P9Q", false));
         brutos.put("inscricao.orientacao", "<p>Sua inscrição está confirmada. Guarde o QR code para a entrada.</p>");
@@ -135,12 +143,19 @@ public class ContextoEmail {
         v.put("unidade.nome", nome);
         MarcaEmail.Marca marca = marcas.daUnidade(unidadeId, nome);
         brutos.put("unidade.logo", marca.img());
+        v.put("unidade.logoUrl", marca.logoUrl() == null ? "" : marca.logoUrl());
         return new Contexto(v, brutos, marca);
     }
 
     private void evento(Map<String, String> v, Evento e) {
         v.put("evento.titulo", e.getTitulo());
         v.put("evento.dataInicio", e.getDataInicio().format(EXTENSO));
+        // valores de origem para as formatacoes ({{evento.dataInicio | data:"dd/MM"}}, {{evento.cargaHoraria | horas}})
+        v.put("evento.dataInicio" + Formatadores.BRUTO, e.getDataInicio().toString());
+        v.put("evento.horaInicio" + Formatadores.BRUTO, e.getDataInicio().toString());
+        v.put("evento.dataFim" + Formatadores.BRUTO, e.getDataFim().toString());
+        v.put("evento.horaFim" + Formatadores.BRUTO, e.getDataFim().toString());
+        v.put("evento.cargaHoraria" + Formatadores.BRUTO, String.valueOf(e.getCargaHorariaTotal()));
         v.put("evento.horaInicio", e.getDataInicio().format(HORA));
         v.put("evento.dataFim", e.getDataFim().format(EXTENSO));
         v.put("evento.horaFim", e.getDataFim().format(HORA));

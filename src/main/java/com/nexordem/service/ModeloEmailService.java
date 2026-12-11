@@ -29,6 +29,8 @@ import com.nexordem.repository.ModeloEmailRepository;
 import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.security.EventoAcessoService;
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.VariavelRegistry;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
@@ -52,6 +54,7 @@ public class ModeloEmailService {
     private final TemplateEmail template;
     private final ContextoEmail contexto;
     private final ObjectMapper json;
+    private final VariavelRegistry variaveis;
 
     @Transactional(readOnly = true)
     public List<ModeloEmailDTO> listar() {
@@ -66,8 +69,7 @@ public class ModeloEmailService {
     }
 
     public List<VariavelEmailDTO> variaveis() {
-        return TemplateEmail.VARIAVEIS.stream().map(v -> new VariavelEmailDTO(v.nome(), v.descricao(), v.exemplo()))
-                .toList();
+        return variaveis.legado(ContextoVariaveis.EVENTO_INSCRICAO, null);
     }
 
     @Transactional
@@ -127,6 +129,7 @@ public class ModeloEmailService {
         exigirEdicao(m.getUnidade());
         ModeloEmailDTO antes = toDTO(m);
         String html = SanitizadorHtmlEmail.limpar(dto.html());
+        variaveis.validar(ContextoVariaveis.EVENTO_INSCRICAO, null, html);
         if (!m.isVisual()) {
             m.setCorpoSimples(m.getCorpoHtml());
         }
@@ -199,6 +202,8 @@ public class ModeloEmailService {
             // no modelo visual o corpo so muda pelo editor (salvarVisual)
             template.validar(dto.corpoHtml());
         }
+        variaveis.validar(ContextoVariaveis.EVENTO_INSCRICAO, null, dto.assunto(),
+                m.isVisual() ? null : dto.corpoHtml());
         if (m.isPadrao() && m.getFinalidade() != dto.finalidade()) {
             throw new NegocioException("MODELO_PADRAO", "A finalidade de um modelo do sistema não muda.");
         }
