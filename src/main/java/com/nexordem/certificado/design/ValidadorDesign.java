@@ -24,13 +24,23 @@ public final class ValidadorDesign {
             "arquivo:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})");
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_-]{1,40}");
     private static final Pattern VARIAVEL = Pattern.compile("[A-Za-z][\\w.]{0,80}");
-    private static final Set<String> TIPOS = Set.of("texto", "imagem", "forma", "qrcode");
+    private static final Set<String> TIPOS = Set.of("texto", "imagem", "forma", "qrcode", "assinatura",
+            "assinaturas", "logotipo", "moldura", "programacao");
+    private static final Set<String> OPERADORES = Set.of("preenchido", "vazio", "igual", "diferente", "contem");
+    private static final Pattern LOGOTIPO = Pattern.compile(
+            "unidade\\.logo|unidade\\.logoFundoEscuro|unidade\\.simbolo|unidade\\.logoMonocromatico|sistema\\.logo"
+                    + "|evento\\.parceiros|parceiro:\\d{1,12}");
     private static final Set<String> FUNDOS = Set.of("cor", "degrade", "imagem", "pdf");
 
     private ValidadorDesign() {
     }
 
     public static void validar(JsonNode d) {
+        validar(d, Set.of());
+    }
+
+    /** @param familiasExtras fontes enviadas pela unidade que o design pode usar */
+    public static void validar(JsonNode d, Set<String> familiasExtras) {
         if (d == null || !d.isObject()) {
             erro("Design vazio.");
         }
@@ -53,7 +63,7 @@ public final class ValidadorDesign {
                 erro("Cada página aceita até " + MAX_ELEMENTOS + " elementos.");
             }
             for (JsonNode e : els) {
-                elemento(e, largura, altura);
+                elemento(e, largura, altura, familiasExtras);
             }
         }
     }
@@ -84,7 +94,7 @@ public final class ValidadorDesign {
         }
     }
 
-    private static void elemento(JsonNode e, double largura, double altura) {
+    private static void elemento(JsonNode e, double largura, double altura, Set<String> extras) {
         id(e);
         String tipo = texto(e, "tipo", TIPOS);
         numero(e, "x", -largura, largura * 2);
@@ -97,6 +107,16 @@ public final class ValidadorDesign {
                 && !VARIAVEL.matcher(e.get("condicao").asString()).matches()) {
             erro("Condição inválida no elemento " + e.path("id").asString() + ".");
         }
+        JsonNode regra = e.path("regra");
+        if (regra.isObject()) {
+            if (!VARIAVEL.matcher(regra.path("variavel").asString("")).matches()) {
+                erro("Regra \"exibir só se\" sem variável.");
+            }
+            texto(regra, "operador", OPERADORES);
+            if (regra.path("valor").asString("").length() > 200) {
+                erro("Valor da regra longo demais.");
+            }
+        }
         JsonNode p = e.path("props");
         if (!p.isObject()) {
             erro("Elemento sem propriedades.");
@@ -106,16 +126,8 @@ public final class ValidadorDesign {
                 if (!p.path("texto").isString() || p.path("texto").asString().length() > MAX_TEXTO) {
                     erro("Texto vazio ou longo demais (até " + MAX_TEXTO + " caracteres).");
                 }
-                if (!FontesCertificado.FAMILIAS.contains(p.path("fonte").asString())) {
-                    erro("Fonte não disponível: " + p.path("fonte").asString() + ".");
-                }
-                numero(p, "tamanho", 4, 300);
+                estiloTexto(p, extras);
                 opcional(p, "tamanhoMinimo", 4, 300);
-                opcional(p, "peso", 100, 900);
-                opcional(p, "entrelinha", 0.5, 4);
-                opcional(p, "espacamento", -0.5, 2);
-                opcional(p, "espacoPalavras", -0.5, 2);
-                cor(p, "cor", false);
             }
             case "imagem" -> arquivo(p, "arquivo", true);
             case "forma" -> {
@@ -125,12 +137,54 @@ public final class ValidadorDesign {
                 opcional(p, "espessura", 0, 50);
                 opcional(p, "raio", 0, 500);
             }
-            default -> {
+            case "qrcode" -> {
                 if (!p.path("conteudo").isString() || p.path("conteudo").asString().length() > 500) {
                     erro("Conteúdo do QR code inválido.");
                 }
                 cor(p, "cor", false);
             }
+            case "assinatura" -> {
+                numero(p, "indice", 1, 10);
+                estiloTexto(p, extras);
+                cor(p, "corLinha", false);
+            }
+            case "assinaturas" -> {
+                estiloTexto(p, extras);
+                cor(p, "corLinha", false);
+            }
+            case "logotipo" -> {
+                if (!LOGOTIPO.matcher(p.path("chave").asString("")).matches()) {
+                    erro("Logotipo inválido.");
+                }
+            }
+            case "moldura" -> {
+                if (!Molduras.existe(p.path("chave").asString(""))) {
+                    erro("Moldura não encontrada.");
+                }
+                cor(p, "cor", true);
+            }
+            default -> {
+                estiloTexto(p, extras);
+                cor(p, "corCabecalho", false);
+                cor(p, "corTextoCabecalho", false);
+                cor(p, "corLinhas", false);
+            }
+        }
+    }
+
+    private static void estiloTexto(JsonNode p, Set<String> extras) {
+        String fonte = p.path("fonte").asString();
+        if (!FontesCertificado.FAMILIAS.contains(fonte) && !extras.contains(fonte)) {
+            erro("Fonte não disponível: " + fonte + ".");
+        }
+        numero(p, "tamanho", 4, 300);
+        opcional(p, "peso", 100, 900);
+        opcional(p, "entrelinha", 0.5, 4);
+        opcional(p, "espacamento", -0.5, 2);
+        opcional(p, "espacoPalavras", -0.5, 2);
+        cor(p, "cor", false);
+        if (p.has("alinhamento")) {
+            texto(p, "alinhamento", Set.of("esquerda", "centro", "direita", "justificado"));
         }
     }
 

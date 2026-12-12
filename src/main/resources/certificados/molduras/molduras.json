@@ -1,0 +1,26 @@
+[
+  {
+    "chave": "classica",
+    "nome": "Clássica dupla"
+  },
+  {
+    "chave": "art-deco",
+    "nome": "Cantos art déco"
+  },
+  {
+    "chave": "filete",
+    "nome": "Filete com losangos"
+  },
+  {
+    "chave": "ondas",
+    "nome": "Ondas (guilhoché)"
+  },
+  {
+    "chave": "florais",
+    "nome": "Cantos florais"
+  },
+  {
+    "chave": "faixas",
+    "nome": "Faixas diagonais"
+  }
+]

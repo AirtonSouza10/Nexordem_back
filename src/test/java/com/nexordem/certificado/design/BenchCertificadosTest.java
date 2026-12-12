@@ -95,8 +95,9 @@ class BenchCertificadosTest {
             List<Future<byte[]>> fs = new ArrayList<>();
             for (int i = 0; i < n; i++) {
                 Map<String, String> v = valores(i);
-                fs.add(ex.submit(() -> r.pdf(design, v,
-                        id -> id.equals(FUNDO) ? new ChromiumCertificados.Recurso("application/pdf", fundoPdf) : null)));
+                fs.add(ex.submit(() -> r.pdf(design, new DadosDesign(v, RenderDesignCertificadoTest.ASSINATURAS, null,
+                        List.of(), List.of(),
+                        id -> id.equals(FUNDO) ? new ChromiumCertificados.Recurso("application/pdf", fundoPdf) : null))));
             }
             long bytes = 0;
             for (Future<byte[]> f : fs) {

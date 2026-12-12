@@ -73,7 +73,7 @@ public class ChromiumCertificados {
     }
 
     /** PDF (todas as paginas do design) com o design ja resolvido (variaveis trocadas, QR code pronto). */
-    public byte[] pdf(String designJson, double larguraMm, double alturaMm, Map<String, Recurso> recursos) {
+    public byte[] pdf(String designJson, double larguraMm, double alturaMm, Function<String, Recurso> recursos) {
         return usar(t -> t.pdf(designJson, larguraMm, alturaMm, recursos));
     }
 
@@ -207,7 +207,7 @@ public class ChromiumCertificados {
         private final Playwright playwright;
         private final Browser navegador;
         private final Page pagina;
-        private Map<String, Recurso> recursos = Map.of();
+        private Function<String, Recurso> recursos = r -> null;
 
         Trabalhador(Path executavel, String html) {
             Playwright.CreateOptions co = new Playwright.CreateOptions();
@@ -252,8 +252,14 @@ public class ChromiumCertificados {
                 corpo = FontesCertificado.conteudo(caminho.substring("/fontes/".length()));
                 tipo = "font/woff2";
             } else if (caminho.startsWith("/recursos/")) {
-                Recurso rec = recursos.get(URLDecoder.decode(caminho.substring("/recursos/".length()),
-                        StandardCharsets.UTF_8));
+                Recurso rec;
+                try {
+                    rec = recursos.apply(URLDecoder.decode(caminho.substring("/recursos/".length()),
+                            StandardCharsets.UTF_8));
+                } catch (RuntimeException e) {
+                    log.debug("Recurso do certificado indisponível: {}", e.getMessage());
+                    rec = null;
+                }
                 if (rec != null) {
                     corpo = rec.conteudo();
                     tipo = rec.contentType();
@@ -267,12 +273,12 @@ public class ChromiumCertificados {
                     .setHeaders(Map.of("Cache-Control", "max-age=3600")));
         }
 
-        private void desenhar(String json, Map<String, Recurso> rec) {
-            this.recursos = rec == null ? Map.of() : rec;
+        private void desenhar(String json, Function<String, Recurso> rec) {
+            this.recursos = rec == null ? r -> null : rec;
             pagina.evaluate("j => NexCertificado.renderizar(j)", json);
         }
 
-        byte[] pdf(String json, double largura, double altura, Map<String, Recurso> rec) {
+        byte[] pdf(String json, double largura, double altura, Function<String, Recurso> rec) {
             desenhar(json, rec);
             return pagina.pdf(new Page.PdfOptions().setWidth(mm(largura)).setHeight(mm(altura))
                     .setPrintBackground(true).setMargin(new Margin().setTop("0").setRight("0").setBottom("0")

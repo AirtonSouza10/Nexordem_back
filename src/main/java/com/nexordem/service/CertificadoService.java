@@ -213,6 +213,27 @@ public class CertificadoService {
         return renderizar(e, c, dados);
     }
 
+    /**
+     * Dados reais de uma inscricao do evento para a previa do editor visual (sem emitir nada): o texto e as
+     * assinaturas sao os configurados no evento. Codigo de validacao de exemplo.
+     */
+    @Transactional(readOnly = true)
+    public ContextoCertificado.Contexto contextoParaPrevia(Long eventoId, String codigoInscricao) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        InscricaoEvento i = inscricoes.findByCodigo(codigoInscricao == null ? "" : codigoInscricao.trim().toUpperCase())
+                .filter(x -> x.getEvento().getId().equals(eventoId))
+                .orElseThrow(() -> new NegocioException("INSCRICAO_NAO_ENCONTRADA",
+                        "Não há inscrição com este código neste evento."));
+        ConfiguracaoCertificadoEvento cfg = configuracoes.findById(eventoId)
+                .orElseGet(() -> new ConfiguracaoCertificadoEvento(eventoId));
+        Pessoa pessoa = i.getPessoa();
+        var dados = new ContextoCertificado.Dados(e, pessoa, TipoCertificado.PARTICIPANTE, null, null,
+                e.getCargaHorariaTotal(), "8F2K-91QX-7TZ3", LocalDateTime.now(), pessoa.getNomeCompleto().trim());
+        String texto = Objects.requireNonNullElse(cfg.getTextoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE);
+        return contexto.montar(dados, texto, cfg.getAssinaturas(), template);
+    }
+
     // ------------------------------------------------------------------ painel
 
     @Transactional(readOnly = true)

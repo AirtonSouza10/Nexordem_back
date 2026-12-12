@@ -79,21 +79,29 @@ class RenderDesignCertificadoTest {
         return v;
     }
 
-    private static final RenderDesignCertificado.Arquivos SEM_ARQUIVOS = id -> null;
+    static final List<DadosDesign.Assinatura> ASSINATURAS = List.of(
+            new DadosDesign.Assinatura("Dra. Ana Lúcia Ribeiro", "Presidente da Subseção", null),
+            new DadosDesign.Assinatura("Dr. Carlos Eduardo Lima", "Presidente da Comissão", null));
+
+    static DadosDesign dados(Map<String, String> v) {
+        return new DadosDesign(v, ASSINATURAS, null, List.of(new String[] { "07/12/2026", "Abertura", "4 horas" },
+                new String[] { "08/12/2026", "Oficina de contratos", "4 horas" }), List.of(), id -> null);
+    }
 
     @Test
     void exemploGeraA4PaisagemComFontesTrueTypeEAcentos() throws Exception {
         assumeTrue(chromium.disponivel(), "sem Chromium");
-        byte[] pdf = render.pdf(exemplo(), valores("João Conceição Araújo", "12345/DF"), SEM_ARQUIVOS);
+        byte[] pdf = render.pdf(exemplo(), dados(valores("João Conceição Araújo", "12345/DF")));
         Files.write(SAIDA.resolve("classico.pdf"), pdf);
         try (PDDocument d = Loader.loadPDF(pdf)) {
-            assertThat(d.getNumberOfPages()).isEqualTo(1);
+            assertThat(d.getNumberOfPages()).as("frente e verso").isEqualTo(2);
             PDRectangle caixa = d.getPage(0).getMediaBox();
             assertThat(caixa.getWidth()).isCloseTo(841.9f, org.assertj.core.data.Offset.offset(1f));
             assertThat(caixa.getHeight()).isCloseTo(595.3f, org.assertj.core.data.Offset.offset(1f));
             String texto = new PDFTextStripper().getText(d);
             assertThat(texto).contains("João Conceição Araújo", "Certificamos que", "OAB 12345/DF",
-                    "Ceilândia");
+                    "Ceilândia", "Dra. Ana Lúcia Ribeiro", "Presidente da Comissão", "Programação",
+                    "Oficina de contratos", "Atividade");
             List<String> fontes = new ArrayList<>();
             for (COSName n : d.getPage(0).getResources().getFontNames()) {
                 PDFont f = d.getPage(0).getResources().getFont(n);
@@ -108,8 +116,8 @@ class RenderDesignCertificadoTest {
     void nomeLongoDiminuiAteCaberEmUmaLinha() throws Exception {
         assumeTrue(chromium.disponivel(), "sem Chromium");
         String longo = "Maria Aparecida dos Santos Vasconcelos de Albuquerque Cavalcanti Figueiredo";
-        byte[] curto = render.pdf(exemplo(), valores("Ana Lima", ""), SEM_ARQUIVOS);
-        byte[] grande = render.pdf(exemplo(), valores(longo, ""), SEM_ARQUIVOS);
+        byte[] curto = render.pdf(exemplo(), dados(valores("Ana Lima", "")));
+        byte[] grande = render.pdf(exemplo(), dados(valores(longo, "")));
         Files.write(SAIDA.resolve("classico-nome-longo.pdf"), grande);
         Medida c = medir(curto, "Ana Lima");
         Medida g = medir(grande, longo);
@@ -126,7 +134,7 @@ class RenderDesignCertificadoTest {
     @Test
     void elementoCondicionalSomeSemValor() throws Exception {
         assumeTrue(chromium.disponivel(), "sem Chromium");
-        byte[] pdf = render.pdf(exemplo(), valores("Ana Lima", ""), SEM_ARQUIVOS);
+        byte[] pdf = render.pdf(exemplo(), dados(valores("Ana Lima", "")));
         try (PDDocument d = Loader.loadPDF(pdf)) {
             assertThat(new PDFTextStripper().getText(d)).doesNotContain("OAB");
         }
@@ -140,11 +148,11 @@ class RenderDesignCertificadoTest {
         ObjectNode d = (ObjectNode) exemplo();
         ObjectNode pagina = (ObjectNode) d.path("paginas").get(0);
         pagina.set("fundo", JSON.createObjectNode().put("tipo", "pdf").put("arquivo", "arquivo:" + id));
-        byte[] pdf = render.pdf(d, valores("Ana Lima", ""),
-                i -> i.equals(id) ? new ChromiumCertificados.Recurso("application/pdf", fundo) : null);
+        byte[] pdf = render.pdf(d, new DadosDesign(valores("Ana Lima", ""), ASSINATURAS, null, List.of(), List.of(),
+                i -> i.equals(id) ? new ChromiumCertificados.Recurso("application/pdf", fundo) : null));
         Files.write(SAIDA.resolve("classico-fundo-pdf.pdf"), pdf);
         try (PDDocument doc = Loader.loadPDF(pdf)) {
-            assertThat(doc.getNumberOfPages()).isEqualTo(1);
+            assertThat(doc.getNumberOfPages()).isEqualTo(2);
             String texto = new PDFTextStripper().getText(doc);
             assertThat(texto).contains("FUNDO VETORIAL", "Ana Lima");
             assertThat(imagens(doc.getPage(0).getResources())).as("sem imagem rasterizada").isZero();
@@ -156,7 +164,7 @@ class RenderDesignCertificadoTest {
     @Test
     void validadorRecusaCssUrlFonteForaDoCatalogoEArquivoExterno() throws Exception {
         ObjectNode d = (ObjectNode) exemplo();
-        ObjectNode titulo = (ObjectNode) d.path("paginas").get(0).path("elementos").get(2).path("props");
+        ObjectNode titulo = (ObjectNode) elemento(d, "titulo").path("props");
         titulo.put("cor", "red;background:url(https://x)");
         assertThatThrownBy(() -> ValidadorDesign.validar(d)).isInstanceOf(NegocioException.class)
                 .hasMessageContaining("Cor inválida");
@@ -179,6 +187,11 @@ class RenderDesignCertificadoTest {
         Map<String, String> v = Map.of("a", "Ana", "b", "");
         assertThat(RenderDesignCertificado.texto("Olá {{a}}\n{{#b}}tem b{{/b}}{{^b}}sem b{{/b}}", v))
                 .isEqualTo("Olá Ana\nsem b");
+        // valor escapado; so b/i/u/br passam, sem atributos
+        assertThat(RenderDesignCertificado.texto(
+                "<b onclick=\"x()\">{{c}}</b> <script>alert(1)</script><i>ok</i><img src=x>",
+                Map.of("c", "<img src=x onerror=1>&")))
+                .isEqualTo("<b>&lt;img src=x onerror=1&gt;&amp;</b> <i>ok</i>");
         assertThat(RenderDesignCertificado.qrSvg("https://x/validar/1", "#1f2a44"))
                 .startsWith("data:image/svg+xml;base64,");
     }
@@ -189,6 +202,81 @@ class RenderDesignCertificadoTest {
             assertThat(FontesCertificado.conteudo(a)).as(a).isNotEmpty();
         }
         assertThat(FontesCertificado.conteudo("../application.properties")).isNull();
+    }
+
+    @Test
+    void regrasExibirSoSe() {
+        Map<String, String> v = Map.of("certificado.tipo", "Palestrante", "participante.oab", "");
+        assertThat(RenderDesignCertificado.visivel(regra("certificado.tipo", "igual", "palestrante"), v)).isTrue();
+        assertThat(RenderDesignCertificado.visivel(regra("certificado.tipo", "diferente", "Palestrante"), v)).isFalse();
+        assertThat(RenderDesignCertificado.visivel(regra("certificado.tipo", "contem", "lest"), v)).isTrue();
+        assertThat(RenderDesignCertificado.visivel(regra("participante.oab", "preenchido", null), v)).isFalse();
+        assertThat(RenderDesignCertificado.visivel(regra("participante.oab", "vazio", null), v)).isTrue();
+    }
+
+    @Test
+    void resolverPreencheAssinaturasProgramacaoFontesETiraOQueNaoExiste() throws Exception {
+        ObjectNode d = (ObjectNode) exemplo();
+        ObjectNode logo = ((tools.jackson.databind.node.ArrayNode) d.path("paginas").get(0).path("elementos"))
+                .addObject();
+        logo.put("id", "logo").put("tipo", "logotipo").put("x", 10).put("y", 10).put("largura", 40).put("altura", 15);
+        logo.putObject("props").put("chave", "unidade.logo");
+        ObjectNode ass3 = ((tools.jackson.databind.node.ArrayNode) d.path("paginas").get(0).path("elementos"))
+                .addObject();
+        ass3.put("id", "ass3").put("tipo", "assinatura").put("x", 10).put("y", 10).put("largura", 40).put("altura",
+                15);
+        ass3.putObject("props").put("indice", 3).put("fonte", "Minha Fonte").put("tamanho", 9);
+        DadosDesign semFonte = dados(valores("Ana", ""));
+        assertThatThrownBy(() -> render.resolver(d, semFonte)).hasMessageContaining("Fonte não disponível");
+        DadosDesign comFonte = new DadosDesign(valores("Ana", ""), ASSINATURAS, null,
+                List.<String[]>of(new String[] { "07/12", "Abertura", "2 horas" }),
+                List.of(new DadosDesign.Fonte(7L, "Minha Fonte", 400, "normal", () -> null)), id -> null);
+        ObjectNode r = render.resolver(d, comFonte);
+        assertThat(elemento(r, "logo")).as("sem logotipos: sai").isNull();
+        assertThat(elemento(r, "ass3")).as("evento so tem 2 assinaturas").isNull();
+        assertThat(elemento(r, "assinaturas").path("props").path("itens")).hasSize(2);
+        assertThat(elemento(r, "programacao").path("props").path("linhas").get(0).get(1).asString()).isEqualTo("Abertura");
+        assertThat(r.path("fontes")).as("so fontes usadas no design").isEmpty();
+        assertThat(elemento(r, "moldura").path("props").path("chave").asString()).isEqualTo("classica");
+        assertThat(RenderDesignCertificado.recurso("moldura:classica:paisagem:#123456", comFonte).contentType())
+                .isEqualTo("image/svg+xml");
+        assertThat(new String(RenderDesignCertificado.recurso("moldura:classica:paisagem:#123456", comFonte)
+                .conteudo(), java.nio.charset.StandardCharsets.UTF_8)).contains("#123456").doesNotContain("currentColor");
+        assertThat(RenderDesignCertificado.recurso("moldura:classica:paisagem:red;x", comFonte)).isNull();
+        assertThat(RenderDesignCertificado.recurso("https://exemplo.com/x.png", comFonte)).isNull();
+    }
+
+    @Test
+    void validadorConfereElementosNovos() throws Exception {
+        ObjectNode d = (ObjectNode) exemplo();
+        ((ObjectNode) elemento(d, "moldura").path("props")).put("chave", "nao-existe");
+        assertThatThrownBy(() -> ValidadorDesign.validar(d)).hasMessageContaining("Moldura");
+        ((ObjectNode) elemento(d, "moldura").path("props")).put("chave", "florais");
+        ObjectNode ass = (ObjectNode) elemento(d, "assinaturas");
+        ass.putObject("regra").put("variavel", "certificado.tipo").put("operador", "igual").put("valor", "Palestrante");
+        ValidadorDesign.validar(d);
+        ((ObjectNode) ass.path("regra")).put("operador", "javascript");
+        assertThatThrownBy(() -> ValidadorDesign.validar(d)).hasMessageContaining("operador");
+    }
+
+    static ObjectNode regra(String var, String op, String valor) {
+        ObjectNode e = JSON.createObjectNode();
+        ObjectNode r = e.putObject("regra").put("variavel", var).put("operador", op);
+        if (valor != null) {
+            r.put("valor", valor);
+        }
+        return e;
+    }
+
+    static JsonNode elemento(JsonNode design, String id) {
+        for (JsonNode p : design.path("paginas")) {
+            for (JsonNode e : p.path("elementos")) {
+                if (id.equals(e.path("id").asString())) {
+                    return e;
+                }
+            }
+        }
+        return null;
     }
 
     record Medida(float tamanho, int linhas, float largura) {
