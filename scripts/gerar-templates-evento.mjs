@@ -185,7 +185,7 @@ function cabecalho(l, rotulo, titulo) {
   ].join('\n');
 }
 
-function rodape(l) {
+function rodape(l, divulgacao = false) {
   const L = LINHAS[l];
   const fecho =
     l === 'moderno'
@@ -196,13 +196,17 @@ function rodape(l) {
       <mj-column>
         <mj-text align="center" font-family="${FONTE}" font-size="12px" line-height="1.6" color="${SUAVE}">
           <strong style="color:${NAVY};">{{unidade.nome}}</strong><br>
-          Você recebeu este e-mail por causa da sua inscrição em um evento da {{unidade.nome}}.
+          ${
+            divulgacao
+              ? `Você recebeu este comunicado porque participa de um evento da {{unidade.nome}}.<br><a href="{{link.descadastro}}" style="color:${SUAVE};text-decoration:underline;">Não quero mais receber comunicados</a>`
+              : 'Você recebeu este e-mail por causa da sua inscrição em um evento da {{unidade.nome}}.'
+          }
         </mj-text>
       </mj-column>
     </mj-section>`;
 }
 
-function documento(l, rotulo, titulo, corpo) {
+function documento(l, rotulo, titulo, corpo, divulgacao = false) {
   const L = LINHAS[l];
   return `<mjml>
   <mj-head>
@@ -212,7 +216,7 @@ function documento(l, rotulo, titulo, corpo) {
   <mj-body width="600px" background-color="${L.fundo}">
 ${cabecalho(l, rotulo, titulo)}
 ${corpo.filter(Boolean).join('\n')}
-${rodape(l)}
+${rodape(l, divulgacao)}
   </mj-body>
 </mjml>
 `;
@@ -399,6 +403,53 @@ const FINALIDADES = [
   },
 ];
 
+// Divulgacao: base das campanhas do evento (com descadastro no rodape, como todo comunicado)
+const DIVULGACAO = [
+  {
+    slug: 'novidades',
+    rotulo: 'Novidades',
+    titulo: 'Novidades sobre {{evento.titulo}}',
+    assunto: 'Novidades: {{evento.titulo}}',
+    preHeader: 'Veja o que há de novo no evento',
+    descricao: 'Aviso de novidades do evento, com banner, cartão do evento e agenda.',
+    corpo: (l) => [
+      B.banner(l),
+      B.texto(l, `${OLA}<br><br>Temos novidades sobre <strong>{{evento.titulo}}</strong>. Conte aqui o que mudou ou o que foi confirmado: novos palestrantes, local, horário ou materiais.`),
+      B.cartao(l),
+      B.botoes(l, PAGINA, AGENDA),
+    ],
+  },
+  {
+    slug: 'programacao',
+    rotulo: 'Programação',
+    titulo: 'A programação está no ar',
+    assunto: 'Programação de {{evento.titulo}}',
+    preHeader: 'Confira os horários e organize o seu dia',
+    descricao: 'Divulgação da programação, com link da página, transmissão e agenda.',
+    corpo: (l) => [
+      B.texto(l, `${OLA}<br><br>A programação de <strong>{{evento.titulo}}</strong> está pronta. Destaque aqui os temas e os horários principais e convide a pessoa a conferir tudo na página do evento.`),
+      B.cartao(l),
+      B.botoes(l, ['Ver a programação', '{{evento.link}}'], AO_VIVO, AGENDA),
+    ],
+  },
+  {
+    slug: 'agradecimento',
+    rotulo: 'Obrigado',
+    titulo: 'Obrigado pela participação',
+    assunto: 'Obrigado por participar de {{evento.titulo}}',
+    preHeader: 'Materiais, certificado e os próximos passos',
+    descricao: 'Depois do evento: agradecimento, materiais e certificado (quando houver).',
+    corpo: (l) => [
+      B.texto(l, `${OLA}<br><br>Obrigado por participar de <strong>{{evento.titulo}}</strong>. Compartilhe aqui os materiais, as gravações e o que vem por aí.`),
+      secao(l, col(t(`Seu certificado já está disponível. Código de validação: <strong style="color:${NAVY};">{{certificado.codigo}}</strong>`, ` container-background-color="${LINHAS[l].destaque}" padding="12px 20px"`)), {
+        padding: '8px 41px 0',
+        cond: 'certificado.codigo',
+      }),
+      B.botoes(l, ['Validar certificado', '{{certificado.urlValidacao}}', { cond: 'certificado.codigo' }], PAGINA),
+    ],
+  },
+];
+
 const kebab = (s) => s.toLowerCase().replace(/_/g, '-');
 const definicoes = [];
 for (const l of Object.keys(LINHAS)) {
@@ -414,6 +465,22 @@ for (const l of Object.keys(LINHAS)) {
       assunto: f.assunto,
       preHeader: f.preHeader,
       padrao: l === 'institucional',
+      escopo: 'EVENTO_TRANSACIONAL',
+    });
+  }
+  for (const d of DIVULGACAO) {
+    const chave = `evento-${l}-divulgacao-${d.slug}`;
+    writeFileSync(join(dir, `${chave}.mjml`), documento(l, d.rotulo, d.titulo, d.corpo(l), true));
+    definicoes.push({
+      chave,
+      nome: `${d.rotulo} · ${LINHAS[l].nome}`,
+      descricao: d.descricao,
+      finalidade: 'COMUNICADO_PARTICIPANTES',
+      linha: l,
+      assunto: d.assunto,
+      preHeader: d.preHeader,
+      padrao: false,
+      escopo: 'EVENTO_DIVULGACAO',
     });
   }
 }

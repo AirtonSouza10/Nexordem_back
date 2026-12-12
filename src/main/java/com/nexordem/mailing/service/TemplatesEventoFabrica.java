@@ -59,7 +59,12 @@ public class TemplatesEventoFabrica {
             "18156eaf07042386297022d97a5a3b376a5f3bed00bd263673f9ea8b8592d863");
 
     public record Definicao(String chave, String nome, String descricao, FinalidadeEmailEvento finalidade,
-            String linha, String assunto, String preHeader, boolean padrao) {
+            String linha, String assunto, String preHeader, boolean padrao, EscopoTemplate escopo) {
+
+        /** Transacional (e-mail automatico) ou de divulgacao (base das campanhas do evento). */
+        public EscopoTemplate escopoOuPadrao() {
+            return escopo == null ? EscopoTemplate.EVENTO_TRANSACIONAL : escopo;
+        }
     }
 
     private final TemplateMailingRepository repository;
@@ -87,7 +92,7 @@ public class TemplatesEventoFabrica {
                 t = new TemplateMailing();
                 t.setChave(d.chave());
                 t.setSistema(true);
-                t.setEscopo(EscopoTemplate.EVENTO_TRANSACIONAL);
+                t.setEscopo(d.escopoOuPadrao());
                 t.setFinalidade(d.finalidade());
             } else {
                 TemplateMailingVersao v = new TemplateMailingVersao();
@@ -101,7 +106,8 @@ public class TemplatesEventoFabrica {
             }
             t.setNome(d.nome());
             t.setDescricao(d.descricao());
-            t.setCategoria(CategoriaTemplate.INSTITUCIONAL);
+            t.setCategoria(d.escopoOuPadrao() == EscopoTemplate.EVENTO_DIVULGACAO ? CategoriaTemplate.COMUNICADO
+                    : CategoriaTemplate.INSTITUCIONAL);
             t.setModoEdicao(ModoEdicao.LIVRE);
             t.setAssunto(d.assunto());
             t.setPreHeader(d.preHeader());
@@ -111,7 +117,8 @@ public class TemplatesEventoFabrica {
             t.setThumbnailUrl(TemplatesFabrica.CAMINHO_PUBLICO + "miniaturas/" + d.chave() + ".jpg");
             t.setAtivo(true);
             t.setHashOrigem(hash);
-            if (novo && d.padrao() && podeVirarPadrao(d.finalidade())) {
+            if (novo && d.padrao() && d.escopoOuPadrao() == EscopoTemplate.EVENTO_TRANSACIONAL
+                    && podeVirarPadrao(d.finalidade())) {
                 t.setPadrao(true);
                 log.info("E-mail {}: o template de fabrica {} passa a ser o padrao do sistema", d.finalidade(),
                         d.chave());

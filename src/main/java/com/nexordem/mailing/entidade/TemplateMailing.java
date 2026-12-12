@@ -98,6 +98,10 @@ public class TemplateMailing extends EntidadeBase {
     @Column(nullable = false)
     private boolean padrao;
 
+    /** Modelo antigo (ModeloEmail) de onde este template veio na migracao. */
+    @Column(name = "legado_modelo_id")
+    private Long legadoModeloId;
+
     @Column(name = "criado_por")
     private Long criadoPor;
 

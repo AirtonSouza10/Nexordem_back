@@ -1,5 +1,16 @@
 package com.nexordem.service;
 
+import com.nexordem.dto.ConteudoModeloCampanhaDTO;
+import com.nexordem.dto.ModeloEmailEventoDTO;
+import com.nexordem.mailing.service.EditorEmailService;
+import com.nexordem.mailing.email.SanitizadorHtmlEmail;
+import com.nexordem.mailing.entidade.TemplateMailing;
+import com.nexordem.mailing.repository.TemplateMailingRepository;
+import com.nexordem.variaveis.Condicoes;
+import com.nexordem.variaveis.MotorVariaveis;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -107,6 +118,13 @@ public class CampanhaEmailService {
     private final TransactionTemplate tx;
     private final com.nexordem.variaveis.VariavelRegistry variaveis;
 
+    /** Templates da galeria do editor visual (divulgacao e comunicado). */
+    @org.springframework.beans.factory.annotation.Autowired
+    private TemplateMailingRepository templatesMailing;
+
+    @org.springframework.beans.factory.annotation.Value("${api.publica.url:http://localhost:8080}")
+    private String apiUrl;
+
     public CampanhaEmailService(EnvioEmailRepository repository, EmailMensagemRepository mensagens,
             InscricaoEventoRepository inscricoes, EquipeEventoRepository equipes,
             CertificadoRepository certificadosRepo, ModeloEmailRepository modelos, ArquivoRepository arquivosRepo,
@@ -168,7 +186,8 @@ public class CampanhaEmailService {
     public PreviaEmailDTO previsualizar(Long eventoId, CampanhaEmailRequestDTO dto) {
         Evento e = eventoService.carregar(eventoId);
         acesso.exigirOrganizacao(e);
-        validarTexto(dto.assunto(), dto.corpoHtml());
+        validarTexto(dto.assunto(), dto.corpoHtml(), dto.preHeader());
+        Conteudo conteudo = Conteudo.de(dto);
         List<Alvo> recebem = resolver(e, dto.filtro(), Boolean.TRUE.equals(dto.anexarCertificado())).stream()
                 .filter(a -> a.motivo() == null).toList();
         if (recebem.isEmpty()) {
@@ -176,7 +195,7 @@ public class CampanhaEmailService {
         }
         int i = dto.indice() == null ? 0 : Math.floorMod(dto.indice(), recebem.size());
         Alvo a = recebem.get(i);
-        Renderizado r = renderizar(e, a, dto.assunto(), dto.corpoHtml(), false);
+        Renderizado r = renderizar(e, a, conteudo, false);
         return new PreviaEmailDTO(r.assunto(), r.corpo().replace(TemplateEmail.LINK_DESCADASTRO, "#"),
                 a.pessoa().getNomeCompleto() + " (" + (i + 1) + " de " + recebem.size() + ")");
     }
@@ -194,7 +213,7 @@ public class CampanhaEmailService {
     public EnvioEmailDTO criar(Long eventoId, CampanhaEmailRequestDTO dto) {
         Evento e = eventoService.carregar(eventoId);
         acesso.exigirOrganizacao(e);
-        validarTexto(dto.assunto(), dto.corpoHtml());
+        validarTexto(dto.assunto(), dto.corpoHtml(), dto.preHeader());
         LocalDateTime agora = LocalDateTime.now();
         if (dto.agendadoPara() != null) {
             if (dto.agendadoPara().isBefore(agora.plusMinutes(1))) {
@@ -227,7 +246,13 @@ public class CampanhaEmailService {
         env.setEventoId(e.getId());
         env.setModeloId(modeloId);
         env.setAssunto(dto.assunto().trim());
-        env.setCorpoHtml(dto.corpoHtml());
+        boolean visual = Boolean.TRUE.equals(dto.visual());
+        env.setVisual(visual);
+        env.setCorpoHtml(visual ? SanitizadorHtmlEmail.limpar(dto.corpoHtml()) : dto.corpoHtml());
+        env.setEditorJson(visual && dto.editorJson() != null && !dto.editorJson().isNull()
+                ? json.writeValueAsString(dto.editorJson()) : null);
+        env.setPreHeader(visual && dto.preHeader() != null && !dto.preHeader().isBlank() ? dto.preHeader().trim() : null);
+        env.setTemplateId(visual ? modeloDeCampanha(e, dto.templateId()) : null);
         env.setFiltro(json.writeValueAsString(dto.filtro()));
         env.setAnexarCertificado(anexar);
         env.setAnexosExtras(anexos.isEmpty() ? null : json.writeValueAsString(anexos));
@@ -367,7 +392,7 @@ public class CampanhaEmailService {
                 ignorados.add(new EnvioEmailDTO.Ignorado(a.pessoa().getNomeCompleto(), a.motivo()));
                 continue;
             }
-            Renderizado r = renderizar(e, a, env.getAssunto(), env.getCorpoHtml(), true);
+            Renderizado r = renderizar(e, a, Conteudo.de(env), true);
             EmailMensagem m = new EmailMensagem();
             m.setEventoId(e.getId());
             m.setEnvioId(env.getId());
@@ -522,28 +547,127 @@ public class CampanhaEmailService {
         return null;
     }
 
-    private record Renderizado(String assunto, String corpo) {
+    record Renderizado(String assunto, String corpo) {
     }
 
-    private Renderizado renderizar(Evento e, Alvo a, String assunto, String corpo, boolean paraEnvio) {
+    /** O que a campanha envia: texto simples (com o layout padrao) ou documento do editor visual. */
+    record Conteudo(String assunto, String corpo, boolean visual, String preHeader) {
+
+        static Conteudo de(CampanhaEmailRequestDTO d) {
+            return new Conteudo(d.assunto(), d.corpoHtml(), Boolean.TRUE.equals(d.visual()), d.preHeader());
+        }
+
+        static Conteudo de(EnvioEmail env) {
+            return new Conteudo(env.getAssunto(), env.getCorpoHtml(), env.isVisual(), env.getPreHeader());
+        }
+    }
+
+    private Renderizado renderizar(Evento e, Alvo a, Conteudo c, boolean paraEnvio) {
         ContextoEmail.Contexto ctx = a.inscricao() != null ? contexto.daInscricao(a.inscricao(), paraEnvio)
                 : contexto.daPessoa(a.pessoa(), e);
         String codigo = "";
         String url = "";
         if (a.certificadoId() != null) {
-            Certificado c = certificadosRepo.findById(a.certificadoId()).orElse(null);
-            if (c != null) {
-                codigo = c.getCodigoValidacao();
+            Certificado cert = certificadosRepo.findById(a.certificadoId()).orElse(null);
+            if (cert != null) {
+                codigo = cert.getCodigoValidacao();
                 url = contextoCertificado.urlValidacao(codigo);
             }
         }
         ctx.valores().put("certificado.codigo", codigo);
         ctx.valores().put("certificado.urlValidacao", url);
-        return new Renderizado(template.assunto(assunto, ctx.valores()),
-                template.corpoComunicado(corpo, ctx.valores(), ctx.brutos(), ctx.marca()));
+        if (c.visual()) {
+            return renderizarVisual(c, ctx.valores(), ctx.brutos());
+        }
+        return new Renderizado(template.assunto(c.assunto(), ctx.valores()),
+                template.corpoComunicado(c.corpo(), ctx.valores(), ctx.brutos(), ctx.marca()));
     }
 
-    private void validarTexto(String assunto, String corpo) {
+    /**
+     * Campanha feita no editor visual: o documento ja vem completo. Os links de descadastro e preferencias do
+     * rodape viram o descadastro da campanha; se o documento nao tiver um, o rodape ganha o link.
+     */
+    static Renderizado renderizarVisual(Conteudo c, Map<String, String> valoresOriginais, Map<String, String> brutos) {
+        Map<String, String> v = new HashMap<>(valoresOriginais);
+        v.put("link.descadastro", TemplateEmail.LINK_DESCADASTRO);
+        v.put("link.preferencias", TemplateEmail.LINK_DESCADASTRO);
+        v.put("link.verNoNavegador", "");
+        String limpo = SanitizadorHtmlEmail.limpar(c.corpo());
+        String corpo = MotorVariaveis.html(Condicoes.aplicar(limpo, v, brutos), v, brutos);
+        String pre = c.preHeader() == null ? "" : MotorVariaveis.texto(Condicoes.secoes(c.preHeader(), v, brutos), v);
+        corpo = garantirDescadastro(EditorEmailService.inserirPreHeader(corpo, pre));
+        String assunto = MotorVariaveis.texto(Condicoes.secoes(c.assunto(), v, brutos), v).replaceAll("\\s+", " ").trim();
+        return new Renderizado(assunto.length() > 250 ? assunto.substring(0, 250) : assunto, corpo);
+    }
+
+    /** Comunicado sempre leva o descadastro: no rodape do template ou, sem rodape, no fim do e-mail. */
+    static String garantirDescadastro(String html) {
+        if (html.contains(TemplateEmail.LINK_DESCADASTRO)) {
+            return html;
+        }
+        Document d = Jsoup.parse(html);
+        d.outputSettings().prettyPrint(false);
+        String link = "<a href=\"" + TemplateEmail.LINK_DESCADASTRO
+                + "\" style=\"color:#5b6475;text-decoration:underline;\">Não quero mais receber comunicados</a>";
+        Element rodape = d.selectFirst(".nx-rodape");
+        Element texto = rodape == null ? null : rodape.select("div").stream()
+                .filter(x -> !x.ownText().isBlank())
+                .reduce((a, b) -> b).orElse(null);
+        if (texto != null) {
+            texto.append("<br>" + link);
+        } else {
+            d.body().append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\">"
+                    + "<tr><td align=\"center\" style=\"padding:12px 16px 24px;font-family:-apple-system,'Segoe UI',Roboto,"
+                    + "Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#5b6475;\">" + link
+                    + "</td></tr></table>");
+        }
+        return d.outerHtml();
+    }
+
+    /** Template da galeria escolhido como ponto de partida (precisa ser visivel para a unidade do evento). */
+    private Long modeloDeCampanha(Evento e, Long templateId) {
+        if (templateId == null) {
+            return null;
+        }
+        return templatesMailing.modelosDeCampanha(e.getUnidade().getId()).stream()
+                .filter(t -> t.getId().equals(templateId)).findFirst().map(TemplateMailing::getId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Template", templateId));
+    }
+
+    // ------------------------------------------------------------------ galeria do editor visual
+
+    /** Modelos para comecar a campanha no editor: de divulgacao e de comunicado (de fabrica e da unidade). */
+    @Transactional(readOnly = true)
+    public List<ModeloEmailEventoDTO> modelos(Long eventoId) {
+        Evento e = eventoService.carregar(eventoId);
+        acesso.exigirOrganizacao(e);
+        return templatesMailing.modelosDeCampanha(e.getUnidade().getId()).stream()
+                .map(t -> new ModeloEmailEventoDTO(t.getId(), t.getNome(), t.getDescricao(), absoluta(t.getThumbnailUrl()),
+                        t.isSistema(), false, t.getAssunto()))
+                .toList();
+    }
+
+    /** Conteudo do modelo escolhido, para abrir no editor. */
+    @Transactional(readOnly = true)
+    public ConteudoModeloCampanhaDTO conteudoModelo(Long eventoId, Long templateId) {
+        Evento e = eventoService.carregar(eventoId);
+        acesso.exigirOrganizacao(e);
+        TemplateMailing t = templatesMailing.modelosDeCampanha(e.getUnidade().getId()).stream()
+                .filter(x -> x.getId().equals(templateId)).findFirst()
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Template", templateId));
+        return new ConteudoModeloCampanhaDTO(t.getId(), t.getNome(), t.getAssunto(), t.getPreHeader(),
+                t.getConteudoJson() == null ? null : json.readTree(t.getConteudoJson()), t.getMjml(),
+                t.getHtmlCompilado());
+    }
+
+    private String absoluta(String url) {
+        if (url == null || url.isBlank() || url.startsWith("http")) {
+            return url;
+        }
+        return apiUrl + url;
+    }
+
+    private void validarTexto(String assunto, String corpo, String preHeader) {
         if (assunto == null || assunto.isBlank()) {
             throw new NegocioException("ASSUNTO_OBRIGATORIO", "Informe o assunto.");
         }
@@ -552,7 +676,7 @@ public class CampanhaEmailService {
         }
         template.validar(assunto);
         template.validar(corpo);
-        variaveis.validar(com.nexordem.variaveis.ContextoVariaveis.EVENTO_INSCRICAO, null, assunto, corpo);
+        variaveis.validar(com.nexordem.variaveis.ContextoVariaveis.EVENTO_INSCRICAO, null, assunto, corpo, preHeader);
     }
 
     private EnvioEmail carregar(Long eventoId, Long id) {
@@ -589,7 +713,7 @@ public class CampanhaEmailService {
                 env.isAnexarCertificado(), anexos, env.getTotalDestinatarios(),
                 c.get(StatusEmail.PENDENTE) + c.get(StatusEmail.ENVIANDO), c.get(StatusEmail.ENVIADO),
                 c.get(StatusEmail.FALHA), c.get(StatusEmail.CANCELADO), ignorados, autor, env.getCriadoEm(),
-                env.getIniciadoEm(), env.getConcluidoEm());
+                env.getIniciadoEm(), env.getConcluidoEm(), env.isVisual(), env.getPreHeader());
     }
 
     private static AnexoCampanhaDTO toDTO(Arquivo a) {

@@ -14,6 +14,7 @@ import org.springframework.core.io.ClassPathResource;
 
 import com.nexordem.entidade.ModeloEmail;
 import com.nexordem.enumerator.FinalidadeEmailEvento;
+import com.nexordem.mailing.enumerator.EscopoTemplate;
 import com.nexordem.mailing.service.TemplatesEventoFabrica;
 import com.nexordem.mailing.service.TemplatesFabrica;
 import com.nexordem.variaveis.ContextoVariaveis;
@@ -36,13 +37,18 @@ class TemplatesEventoFabricaTest {
         List<TemplatesEventoFabrica.Definicao> defs = definicoes();
         Set<String> linhas = defs.stream().map(TemplatesEventoFabrica.Definicao::linha).collect(Collectors.toSet());
         assertThat(linhas).containsExactlyInAnyOrder("institucional", "moderno");
+        List<TemplatesEventoFabrica.Definicao> transacionais = defs.stream()
+                .filter(d -> d.escopoOuPadrao() == EscopoTemplate.EVENTO_TRANSACIONAL).toList();
         for (String l : linhas) {
-            assertThat(defs.stream().filter(d -> d.linha().equals(l)).map(TemplatesEventoFabrica.Definicao::finalidade)
+            assertThat(defs.stream().filter(d -> d.linha().equals(l) && d.escopoOuPadrao() == EscopoTemplate.EVENTO_DIVULGACAO))
+                    .as("3 de divulgação em %s", l).hasSize(3)
+                    .allSatisfy(d -> assertThat(d.padrao()).isFalse());
+            assertThat(transacionais.stream().filter(d -> d.linha().equals(l)).map(TemplatesEventoFabrica.Definicao::finalidade)
                     .collect(Collectors.toCollection(() -> EnumSet.noneOf(FinalidadeEmailEvento.class))))
                     .as(l).isEqualTo(EnumSet.allOf(FinalidadeEmailEvento.class));
         }
         for (FinalidadeEmailEvento f : FinalidadeEmailEvento.values()) {
-            assertThat(defs.stream().filter(d -> d.finalidade() == f && d.padrao())).as(f.name()).hasSize(1);
+            assertThat(transacionais.stream().filter(d -> d.finalidade() == f && d.padrao())).as(f.name()).hasSize(1);
         }
         assertThat(defs).allSatisfy(d -> {
             assertThat(d.assunto()).isNotBlank();
@@ -70,8 +76,13 @@ class TemplatesEventoFabricaTest {
             Document doc = Jsoup.parse(html);
             String nome = d.chave();
             assertThat(html.length()).as("%s abaixo de 100 KB", nome).isLessThan(100 * 1024);
-            assertThat(html).as(nome).contains("max-width:600px").doesNotContain("<script")
-                    .doesNotContain("link.descadastro").contains("por causa da sua inscrição");
+            assertThat(html).as(nome).contains("max-width:600px").doesNotContain("<script");
+            if (d.escopoOuPadrao() == EscopoTemplate.EVENTO_DIVULGACAO) {
+                // comunicado: sempre com o descadastro
+                assertThat(html).as(nome).contains("{{link.descadastro}}");
+            } else {
+                assertThat(html).as(nome).doesNotContain("link.descadastro").contains("por causa da sua inscrição");
+            }
             assertThat(doc.select(".nx-rodape")).as(nome).isNotEmpty();
             assertThat(doc.select("img")).allSatisfy(img -> assertThat(img.attr("alt")).as(nome).isNotBlank());
             assertThat(registro.problemas(ContextoVariaveis.EVENTO_INSCRICAO, null, d.assunto(), d.preHeader(), html))

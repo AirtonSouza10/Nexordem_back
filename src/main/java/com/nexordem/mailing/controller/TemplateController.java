@@ -86,6 +86,12 @@ public class TemplateController {
         return service.arquivar(id, false);
     }
 
+    @Operation(summary = "Define (ou tira) o template de evento como padrão da finalidade na unidade ou no sistema")
+    @PutMapping("/{id}/padrao")
+    public TemplateResumoDTO padrao(@PathVariable Long id, @RequestParam(defaultValue = "true") boolean padrao) {
+        return service.padrao(id, padrao);
+    }
+
     @Operation(summary = "Exclui (os de fábrica não podem ser excluídos)")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

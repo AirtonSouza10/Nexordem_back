@@ -39,6 +39,21 @@ public class EnvioEmail extends EntidadeBase {
     @Column(name = "corpo_html", nullable = false, columnDefinition = "text")
     private String corpoHtml;
 
+    /** Feita no editor visual: corpoHtml e o documento completo (sem o layout padrao). */
+    @Column(nullable = false)
+    private boolean visual;
+
+    /** Estado do editor visual, para reabrir. */
+    @Column(name = "editor_json", columnDefinition = "text")
+    private String editorJson;
+
+    @Column(name = "pre_header", length = 250)
+    private String preHeader;
+
+    /** Template da galeria usado como ponto de partida. */
+    @Column(name = "template_id")
+    private Long templateId;
+
     /** JSON do {@code FiltroDestinatariosDTO}. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")

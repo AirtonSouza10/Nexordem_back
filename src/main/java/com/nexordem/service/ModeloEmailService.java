@@ -86,6 +86,7 @@ public class ModeloEmailService {
     @Transactional
     public ModeloEmailDTO atualizar(Long id, ModeloEmailRequestDTO dto) {
         ModeloEmail m = carregar(id);
+        exigirNaoMigrado(m);
         exigirEdicao(m.getUnidade());
         ModeloEmailDTO antes = toDTO(m);
         if (!m.isPadrao()) {
@@ -126,6 +127,7 @@ public class ModeloEmailService {
     @Transactional
     public ModeloEmailDTO salvarVisual(Long id, ModeloVisualDTO dto) {
         ModeloEmail m = carregar(id);
+        exigirNaoMigrado(m);
         exigirEdicao(m.getUnidade());
         ModeloEmailDTO antes = toDTO(m);
         String html = SanitizadorHtmlEmail.limpar(dto.html());
@@ -147,6 +149,7 @@ public class ModeloEmailService {
     @Transactional
     public ModeloEmailDTO desfazerVisual(Long id) {
         ModeloEmail m = carregar(id);
+        exigirNaoMigrado(m);
         exigirEdicao(m.getUnidade());
         if (!m.isVisual()) {
             return toDTO(m);
@@ -232,6 +235,14 @@ public class ModeloEmailService {
         }
     }
 
+    /** Modelo migrado: continua guardado so para consulta; a edicao passa a ser no template. */
+    private static void exigirNaoMigrado(ModeloEmail m) {
+        if (m.isMigrado()) {
+            throw new NegocioException("MODELO_MIGRADO",
+                    "Este modelo já foi migrado para os templates. Edite o template que o substituiu.");
+        }
+    }
+
     private void exigirEdicao(Unidade unidade) {
         exigirGestorOuAdmin();
         if (unidade == null && !escopo.isSuperAdmin()) {
@@ -256,6 +267,7 @@ public class ModeloEmailService {
     static ModeloEmailDTO toDTO(ModeloEmail m) {
         return new ModeloEmailDTO(m.getId(), m.getUnidade() == null ? null : m.getUnidade().getId(),
                 m.getUnidade() == null ? null : m.getUnidade().getNome(), m.getNome(), m.getFinalidade(),
-                m.getAssunto(), m.getCorpoHtml(), m.isAtivo(), m.isPadrao(), m.isVisual(), m.getAtualizadoEm());
+                m.getAssunto(), m.getCorpoHtml(), m.isAtivo(), m.isPadrao(), m.isVisual(), m.getAtualizadoEm(),
+                m.getMigradoEm(), m.getTemplateId());
     }
 }

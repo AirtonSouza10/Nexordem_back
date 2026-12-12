@@ -24,7 +24,14 @@ public interface ModeloEmailRepository extends JpaRepository<ModeloEmail, Long> 
     /** Modelos ativos da finalidade para a unidade: os da unidade vem antes dos do sistema todo. */
     @Query("""
             select m from ModeloEmail m
-            where m.ativo = true and m.finalidade = :finalidade and (m.unidade is null or m.unidade.id = :unidadeId)
+            where m.ativo = true and m.migradoEm is null and m.finalidade = :finalidade and (m.unidade is null or m.unidade.id = :unidadeId)
             order by case when m.unidade is null then 1 else 0 end, m.atualizadoEm desc""")
     List<ModeloEmail> ativosPara(@Param("finalidade") FinalidadeEmail finalidade, @Param("unidadeId") Long unidadeId);
+
+    /** Todos os modelos, na ordem em que os envios os escolhem (os da unidade e os mais recentes primeiro). */
+    @Query("""
+            select m from ModeloEmail m left join fetch m.unidade
+            order by case when m.unidade is null then 1 else 0 end, m.unidade.id, m.finalidade,
+                     m.ativo desc, m.atualizadoEm desc""")
+    List<ModeloEmail> paraMigrar();
 }

@@ -71,4 +71,18 @@ public interface TemplateMailingRepository extends JpaRepository<TemplateMailing
             """)
     List<TemplateMailing> padroesNoNivel(@Param("unidadeId") Long unidadeId,
             @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
+
+    /** Templates criados na migracao a partir de um modelo antigo. */
+    List<TemplateMailing> findByLegadoModeloId(Long legadoModeloId);
+
+    /** Pontos de partida das campanhas do evento: divulgacao e comunicado, de fabrica e da unidade. */
+    @Query("""
+            select t from TemplateMailing t
+            where t.ativo and t.eventoId is null and (t.unidadeId is null or t.unidadeId = :unidadeId)
+              and (t.escopo = com.nexordem.mailing.enumerator.EscopoTemplate.EVENTO_DIVULGACAO
+                   or (t.escopo = com.nexordem.mailing.enumerator.EscopoTemplate.EVENTO_TRANSACIONAL
+                       and t.finalidade = com.nexordem.enumerator.FinalidadeEmailEvento.COMUNICADO_PARTICIPANTES))
+            order by t.sistema desc, case when t.escopo = com.nexordem.mailing.enumerator.EscopoTemplate.EVENTO_DIVULGACAO then 0 else 1 end, t.nome
+            """)
+    List<TemplateMailing> modelosDeCampanha(@Param("unidadeId") Long unidadeId);
 }

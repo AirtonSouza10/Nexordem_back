@@ -10,7 +10,7 @@ public record EnvioEmailDTO(Long id, String assunto, String corpoHtml, FiltroDes
         StatusEnvioEmail status, LocalDateTime agendadoPara, boolean anexarCertificado, List<AnexoCampanhaDTO> anexos,
         int totalDestinatarios, long pendentes, long enviados, long falhas, long cancelados,
         List<Ignorado> ignorados, String criadoPor, LocalDateTime criadoEm, LocalDateTime iniciadoEm,
-        LocalDateTime concluidoEm) {
+        LocalDateTime concluidoEm, boolean visual, String preHeader) {
 
     public record Ignorado(String nome, String motivo) {
     }

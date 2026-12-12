@@ -166,6 +166,25 @@ public class TemplateService {
         return resumo(t);
     }
 
+    /**
+     * Marca (ou desmarca) o template de evento como o padrao da finalidade no nivel dele. Vale tambem para os de
+     * fabrica (do sistema), que nao podem ser editados mas podem ser escolhidos pelo SUPER_ADMIN.
+     */
+    @Transactional
+    public TemplateResumoDTO padrao(Long id, boolean padrao) {
+        TemplateMailing t = visivel(id);
+        exigirEscrita(t.getUnidadeId());
+        if (t.getEventoId() != null || t.getEscopo() != EscopoTemplate.EVENTO_TRANSACIONAL) {
+            throw new NegocioException("TEMPLATE_SEM_PADRAO",
+                    "Só os templates dos e-mails automáticos dos eventos podem ser o padrão.");
+        }
+        definirPadrao(t, padrao);
+        t.setAtualizadoPor(acesso.usuarioId());
+        repository.saveAndFlush(t);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EDICAO, null, Map.of("padrao", t.isPadrao()));
+        return resumo(t);
+    }
+
     @Transactional
     public void excluir(Long id) {
         TemplateMailing t = editavel(id);

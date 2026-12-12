@@ -43,6 +43,19 @@ public class EventoCampanhaEmailController {
 
     private final CampanhaEmailService service;
 
+    @Operation(summary = "Modelos para começar a campanha no editor visual (divulgação e comunicado)")
+    @GetMapping("/modelos")
+    public java.util.List<com.nexordem.dto.ModeloEmailEventoDTO> modelos(@PathVariable Long eventoId) {
+        return service.modelos(eventoId);
+    }
+
+    @Operation(summary = "Conteúdo de um modelo da galeria, para abrir no editor visual")
+    @GetMapping("/modelos/{templateId}")
+    public com.nexordem.dto.ConteudoModeloCampanhaDTO modelo(@PathVariable Long eventoId,
+            @PathVariable Long templateId) {
+        return service.conteudoModelo(eventoId, templateId);
+    }
+
     @Operation(summary = "Quem recebe (e quem fica de fora) com o filtro")
     @PostMapping("/destinatarios")
     public DestinatariosCampanhaDTO destinatarios(@PathVariable Long eventoId,

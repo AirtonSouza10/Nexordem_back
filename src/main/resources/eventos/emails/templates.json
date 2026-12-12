@@ -7,7 +7,8 @@
     "linha": "institucional",
     "assunto": "Recebemos sua inscrição: {{evento.titulo}}",
     "preHeader": "Falta pouco: veja o próximo passo para garantir sua vaga",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-pendente-pagamento",
@@ -17,7 +18,8 @@
     "linha": "institucional",
     "assunto": "Conclua o pagamento: {{evento.titulo}}",
     "preHeader": "Valor de {{inscricao.valor}}: veja como pagar e confirmar sua vaga",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-confirmacao-inscricao",
@@ -27,7 +29,8 @@
     "linha": "institucional",
     "assunto": "Inscrição confirmada: {{evento.titulo}}",
     "preHeader": "Guarde o QR code: ele é a sua entrada no dia {{evento.dataInicio | data:\"dd/MM\"}}",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-pagamento-confirmado",
@@ -37,7 +40,8 @@
     "linha": "institucional",
     "assunto": "Pagamento confirmado: {{evento.titulo}}",
     "preHeader": "Sua vaga está garantida. Guarde o QR code para a entrada",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-lembrete",
@@ -47,7 +51,8 @@
     "linha": "institucional",
     "assunto": "Lembrete: {{evento.titulo}} em {{evento.dataInicio | data:\"dd/MM\"}}",
     "preHeader": "Começa às {{evento.horaInicio}}. Leve o QR code da sua inscrição",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-lista-espera",
@@ -57,7 +62,8 @@
     "linha": "institucional",
     "assunto": "Lista de espera: {{evento.titulo}}",
     "preHeader": "Avisaremos por e-mail se uma vaga abrir",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-vaga-liberada",
@@ -67,7 +73,8 @@
     "linha": "institucional",
     "assunto": "Abriu uma vaga para você: {{evento.titulo}}",
     "preHeader": "Sua inscrição saiu da lista de espera. Veja o próximo passo",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-cancelamento-inscricao",
@@ -77,7 +84,8 @@
     "linha": "institucional",
     "assunto": "Inscrição cancelada: {{evento.titulo}}",
     "preHeader": "Inscrição {{inscricao.codigo}} cancelada",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-cancelamento-evento",
@@ -87,7 +95,8 @@
     "linha": "institucional",
     "assunto": "Evento cancelado: {{evento.titulo}}",
     "preHeader": "Lamentamos o transtorno. Veja o que acontece com sua inscrição",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-certificado-disponivel",
@@ -97,7 +106,8 @@
     "linha": "institucional",
     "assunto": "Seu certificado: {{evento.titulo}}",
     "preHeader": "O PDF está em anexo, com código de validação",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-comunicado-participantes",
@@ -107,7 +117,8 @@
     "linha": "institucional",
     "assunto": "Comunicado: {{evento.titulo}}",
     "preHeader": "Informações importantes sobre o evento",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-institucional-convite-palestrante",
@@ -117,7 +128,41 @@
     "linha": "institucional",
     "assunto": "Convite para participar de {{evento.titulo}}",
     "preHeader": "A {{unidade.nome}} gostaria de contar com você",
-    "padrao": true
+    "padrao": true,
+    "escopo": "EVENTO_TRANSACIONAL"
+  },
+  {
+    "chave": "evento-institucional-divulgacao-novidades",
+    "nome": "Novidades · Institucional",
+    "descricao": "Aviso de novidades do evento, com banner, cartão do evento e agenda.",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "institucional",
+    "assunto": "Novidades: {{evento.titulo}}",
+    "preHeader": "Veja o que há de novo no evento",
+    "padrao": false,
+    "escopo": "EVENTO_DIVULGACAO"
+  },
+  {
+    "chave": "evento-institucional-divulgacao-programacao",
+    "nome": "Programação · Institucional",
+    "descricao": "Divulgação da programação, com link da página, transmissão e agenda.",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "institucional",
+    "assunto": "Programação de {{evento.titulo}}",
+    "preHeader": "Confira os horários e organize o seu dia",
+    "padrao": false,
+    "escopo": "EVENTO_DIVULGACAO"
+  },
+  {
+    "chave": "evento-institucional-divulgacao-agradecimento",
+    "nome": "Obrigado · Institucional",
+    "descricao": "Depois do evento: agradecimento, materiais e certificado (quando houver).",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "institucional",
+    "assunto": "Obrigado por participar de {{evento.titulo}}",
+    "preHeader": "Materiais, certificado e os próximos passos",
+    "padrao": false,
+    "escopo": "EVENTO_DIVULGACAO"
   },
   {
     "chave": "evento-moderno-inscricao-recebida",
@@ -127,7 +172,8 @@
     "linha": "moderno",
     "assunto": "Recebemos sua inscrição: {{evento.titulo}}",
     "preHeader": "Falta pouco: veja o próximo passo para garantir sua vaga",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-pendente-pagamento",
@@ -137,7 +183,8 @@
     "linha": "moderno",
     "assunto": "Conclua o pagamento: {{evento.titulo}}",
     "preHeader": "Valor de {{inscricao.valor}}: veja como pagar e confirmar sua vaga",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-confirmacao-inscricao",
@@ -147,7 +194,8 @@
     "linha": "moderno",
     "assunto": "Inscrição confirmada: {{evento.titulo}}",
     "preHeader": "Guarde o QR code: ele é a sua entrada no dia {{evento.dataInicio | data:\"dd/MM\"}}",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-pagamento-confirmado",
@@ -157,7 +205,8 @@
     "linha": "moderno",
     "assunto": "Pagamento confirmado: {{evento.titulo}}",
     "preHeader": "Sua vaga está garantida. Guarde o QR code para a entrada",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-lembrete",
@@ -167,7 +216,8 @@
     "linha": "moderno",
     "assunto": "Lembrete: {{evento.titulo}} em {{evento.dataInicio | data:\"dd/MM\"}}",
     "preHeader": "Começa às {{evento.horaInicio}}. Leve o QR code da sua inscrição",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-lista-espera",
@@ -177,7 +227,8 @@
     "linha": "moderno",
     "assunto": "Lista de espera: {{evento.titulo}}",
     "preHeader": "Avisaremos por e-mail se uma vaga abrir",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-vaga-liberada",
@@ -187,7 +238,8 @@
     "linha": "moderno",
     "assunto": "Abriu uma vaga para você: {{evento.titulo}}",
     "preHeader": "Sua inscrição saiu da lista de espera. Veja o próximo passo",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-cancelamento-inscricao",
@@ -197,7 +249,8 @@
     "linha": "moderno",
     "assunto": "Inscrição cancelada: {{evento.titulo}}",
     "preHeader": "Inscrição {{inscricao.codigo}} cancelada",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-cancelamento-evento",
@@ -207,7 +260,8 @@
     "linha": "moderno",
     "assunto": "Evento cancelado: {{evento.titulo}}",
     "preHeader": "Lamentamos o transtorno. Veja o que acontece com sua inscrição",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-certificado-disponivel",
@@ -217,7 +271,8 @@
     "linha": "moderno",
     "assunto": "Seu certificado: {{evento.titulo}}",
     "preHeader": "O PDF está em anexo, com código de validação",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-comunicado-participantes",
@@ -227,7 +282,8 @@
     "linha": "moderno",
     "assunto": "Comunicado: {{evento.titulo}}",
     "preHeader": "Informações importantes sobre o evento",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
   },
   {
     "chave": "evento-moderno-convite-palestrante",
@@ -237,6 +293,40 @@
     "linha": "moderno",
     "assunto": "Convite para participar de {{evento.titulo}}",
     "preHeader": "A {{unidade.nome}} gostaria de contar com você",
-    "padrao": false
+    "padrao": false,
+    "escopo": "EVENTO_TRANSACIONAL"
+  },
+  {
+    "chave": "evento-moderno-divulgacao-novidades",
+    "nome": "Novidades · Moderno",
+    "descricao": "Aviso de novidades do evento, com banner, cartão do evento e agenda.",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "moderno",
+    "assunto": "Novidades: {{evento.titulo}}",
+    "preHeader": "Veja o que há de novo no evento",
+    "padrao": false,
+    "escopo": "EVENTO_DIVULGACAO"
+  },
+  {
+    "chave": "evento-moderno-divulgacao-programacao",
+    "nome": "Programação · Moderno",
+    "descricao": "Divulgação da programação, com link da página, transmissão e agenda.",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "moderno",
+    "assunto": "Programação de {{evento.titulo}}",
+    "preHeader": "Confira os horários e organize o seu dia",
+    "padrao": false,
+    "escopo": "EVENTO_DIVULGACAO"
+  },
+  {
+    "chave": "evento-moderno-divulgacao-agradecimento",
+    "nome": "Obrigado · Moderno",
+    "descricao": "Depois do evento: agradecimento, materiais e certificado (quando houver).",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "moderno",
+    "assunto": "Obrigado por participar de {{evento.titulo}}",
+    "preHeader": "Materiais, certificado e os próximos passos",
+    "padrao": false,
+    "escopo": "EVENTO_DIVULGACAO"
   }
 ]

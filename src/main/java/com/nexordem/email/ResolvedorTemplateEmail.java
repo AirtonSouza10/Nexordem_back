@@ -90,7 +90,7 @@ public class ResolvedorTemplateEmail {
      * Finalidades novas sem modelo antigo equivalente: o envio manual de comunicados e convites tem fluxo proprio,
      * entao nao herdam o modelo de comunicado.
      */
-    static boolean temLegado(FinalidadeEmailEvento f) {
+    public static boolean temLegado(FinalidadeEmailEvento f) {
         return f != FinalidadeEmailEvento.COMUNICADO_PARTICIPANTES && f != FinalidadeEmailEvento.CONVITE_PALESTRANTE;
     }
 

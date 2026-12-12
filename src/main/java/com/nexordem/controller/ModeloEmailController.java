@@ -35,6 +35,19 @@ import lombok.RequiredArgsConstructor;
 public class ModeloEmailController {
 
     private final ModeloEmailService service;
+    private final com.nexordem.service.MigracaoModelosEmailService migracao;
+
+    @Operation(summary = "Simula a migração dos modelos antigos para os templates (relatório, sem gravar)")
+    @GetMapping("/migracao")
+    public com.nexordem.dto.RelatorioMigracaoEmailDTO simularMigracao() {
+        return migracao.simular();
+    }
+
+    @Operation(summary = "Migra os modelos antigos para os templates (idempotente) e devolve o relatório")
+    @PostMapping("/migracao")
+    public com.nexordem.dto.RelatorioMigracaoEmailDTO migrar() {
+        return migracao.executar();
+    }
 
     @Operation(summary = "Modelos visíveis ao usuário (do sistema e das unidades dele)")
     @GetMapping
