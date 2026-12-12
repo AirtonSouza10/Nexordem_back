@@ -77,6 +77,15 @@ public class ChromiumCertificados {
         return usar(t -> t.pdf(designJson, larguraMm, alturaMm, recursos));
     }
 
+    /**
+     * Imagem da primeira pagina como aparece na tela (o mesmo desenho do editor), em PNG. Serve para conferir
+     * que o PDF sai igual ao que se ve no editor.
+     */
+    public byte[] png(String designJson, double larguraMm, double alturaMm,
+            Function<String, Recurso> recursos) {
+        return usar(t -> t.png(designJson, larguraMm, alturaMm, recursos));
+    }
+
     /** Ha um Chromium utilizavel nesta maquina? (testes pulam quando nao ha). */
     public boolean disponivel() {
         try {
@@ -283,6 +292,21 @@ public class ChromiumCertificados {
             return pagina.pdf(new Page.PdfOptions().setWidth(mm(largura)).setHeight(mm(altura))
                     .setPrintBackground(true).setMargin(new Margin().setTop("0").setRight("0").setBottom("0")
                             .setLeft("0")));
+        }
+
+        byte[] png(String json, double largura, double altura, Function<String, Recurso> rec) {
+            int w = (int) Math.round(largura * 96 / 25.4);
+            int h = (int) Math.round(altura * 96 / 25.4);
+            pagina.setViewportSize(w, h);
+            try {
+                desenhar(json, rec);
+                pagina.evaluate("() => document.fonts.ready");
+                return pagina.locator(".nx-cert-pagina").first().screenshot(new com.microsoft.playwright.Locator
+                        .ScreenshotOptions().setScale(com.microsoft.playwright.options.ScreenshotScale.DEVICE)
+                        .setAnimations(com.microsoft.playwright.options.ScreenshotAnimations.DISABLED));
+            } finally {
+                pagina.setViewportSize(1280, 720);
+            }
         }
 
         private static String mm(double v) {

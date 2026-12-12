@@ -68,6 +68,7 @@ Para gerar o jar: `./mvnw clean package` e depois `java -jar target/nexordem-bac
 | `EMAIL_LIMITE_POR_MINUTO`, `EMAIL_MAX_TENTATIVAS` | ritmo da fila de e-mails e tentativas antes de marcar falha | 30, 3 |
 | `CHROMIUM_PATH` | executável do Chromium (headless shell) que gera os certificados do editor visual; vazio = procura em `PLAYWRIGHT_BROWSERS_PATH` (padrão `/opt/pw-browsers`) | vazio |
 | `CHROMIUM_PAGINAS` | quantos navegadores geram certificados do editor visual em paralelo (cada um usa ~150 MB) | 2 |
+| `CERTIFICADO_EMISSAO_PARALELO` | quantos certificados a emissão em lote gera ao mesmo tempo | 3 |
 
 **Certificados do editor visual (Chromium).** O PDF sai de um Chromium headless controlado pelo Playwright Java,
 com a mesma função de render do editor do front (`resources/certificados/render/render-certificado.js`, gerado por
@@ -186,11 +187,14 @@ As rotas do módulo de eventos estão todas no Swagger, agrupadas pelas tags "Ev
 | `/api/v1/eventos/{id}/presencas`, `/checkin` | check-in por QR code e presença por sessão |
 | `/api/v1/categorias-participante`, `/api/v1/regras-desconto`, `/api/v1/modelos-email`, `/api/v1/modelos-certificado` | cadastros compartilhados: categorias, descontos padrão e modelos |
 | `/api/v1/eventos/{id}/emails`, `/emails-automaticos`, `/envios-email` | e-mails automáticos, fila e campanhas |
-| `/api/v1/eventos/{id}/certificados` | configuração, emissão, PDF, ZIP, revogação e envio por e-mail |
+| `/api/v1/eventos/{id}/certificados` | configuração, modelo por tipo, personalização para o evento (`/personalizacao/{tipo}`), emissão, PDF, ZIP, revogação e envio por e-mail |
+| `/api/v1/certificados/templates`, `/api/v1/certificados/fontes` | templates do editor visual (galeria, versões, duplicar, miniatura, conversão dos antigos) e fontes da unidade |
+| `/api/v1/variaveis` | variáveis disponíveis por contexto (e-mail do evento, Mailing, certificado) |
 | `/api/v1/eventos/{id}/relatorios` | painel do evento e exportação .xlsx (`/exportar`) |
 | `/api/v1/publico/eventos`, `/publico/inscricoes-evento`, `/publico/certificados/validar/{codigo}`, `/publico/descadastro/{token}` | agenda, inscrição, consulta, validação de certificado e descadastro, sem login |
 
-Detalhes do motor de descontos, das variáveis dos modelos e do fluxo de certificados em [docs/eventos.md](docs/eventos.md).
+Detalhes do motor de descontos, das variáveis dos modelos e do fluxo de certificados em [docs/eventos.md](docs/eventos.md);
+templates de e-mail e de certificado (editor, renderização, conversão dos antigos) em [docs/templates.md](docs/templates.md).
 
 Erros seguem o formato `{codigo, mensagem, campos[]}`.
 

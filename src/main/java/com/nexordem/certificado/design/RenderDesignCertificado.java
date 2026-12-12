@@ -213,6 +213,13 @@ public class RenderDesignCertificado {
         return fundosPdf.stream().allMatch(b -> b == null) ? pdf : comFundos(pdf, fundosPdf);
     }
 
+    /** Primeira pagina como aparece no editor (PNG a 96 dpi), para conferir a fidelidade com o PDF. */
+    public byte[] png(JsonNode design, DadosDesign dados) {
+        ObjectNode d = resolver(design, dados);
+        return chromium.png(json.writeValueAsString(d), d.path("pagina").path("largura").asDouble(),
+                d.path("pagina").path("altura").asDouble(), ref -> recurso(ref, dados));
+    }
+
     /**
      * Arquivo de uma referencia do design: "arquivo:uuid", "logotipo:chave", "moldura:chave:orientacao:cor",
      * "assinatura:n" ou "fonte:id". Nulo se nao existir (a imagem so fica de fora).
