@@ -101,6 +101,21 @@ public class DesignCertificadoService {
         return render.pdf(dto.design(), dados(dto));
     }
 
+    /** Miniatura da primeira pagina (JPEG, 640 px de largura) com os dados de exemplo da unidade. */
+    @Transactional(readOnly = true)
+    public byte[] miniatura(JsonNode design, Long unidadeId) {
+        byte[] pdf = render.pdf(design, dados(new DesignCertificadoRequestDTO(design, null, unidadeId, null, null, false)));
+        try (PDDocument d = Loader.loadPDF(pdf); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            float larguraPol = d.getPage(0).getMediaBox().getWidth() / 72f;
+            BufferedImage img = new PDFRenderer(d).renderImageWithDPI(0, 640f / larguraPol,
+                    org.apache.pdfbox.rendering.ImageType.RGB);
+            ImageIO.write(img, "jpg", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Dados de exemplo (ou reais, com evento + inscricao) para o design. */
     @Transactional(readOnly = true)
     public DadosDesign dados(DesignCertificadoRequestDTO dto) {

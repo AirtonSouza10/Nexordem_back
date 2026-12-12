@@ -1,0 +1,253 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 210,
+  "altura": 297,
+  "orientacao": "RETRATO"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "nome": "Frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#ffffff"
+   },
+   "elementos": [
+    {
+     "id": "faixa",
+     "nome": "Faixa do topo",
+     "tipo": "forma",
+     "x": 0,
+     "y": 0,
+     "largura": 210,
+     "altura": 70,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#0f1f3d"
+     },
+     "travado": true
+    },
+    {
+     "id": "acento",
+     "nome": "Filete",
+     "tipo": "forma",
+     "x": 0,
+     "y": 70,
+     "largura": 210,
+     "altura": 2,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#14b8a6"
+     },
+     "travado": true
+    },
+    {
+     "id": "logo",
+     "nome": "Logotipo para fundo escuro",
+     "tipo": "logotipo",
+     "x": 20,
+     "y": 16,
+     "largura": 70,
+     "altura": 22,
+     "props": {
+      "chave": "unidade.logoFundoEscuro",
+      "ajuste": "conter"
+     }
+    },
+    {
+     "id": "titulo",
+     "nome": "Título",
+     "tipo": "texto",
+     "x": 20,
+     "y": 43,
+     "largura": 170,
+     "altura": 12,
+     "props": {
+      "texto": "CERTIFICADO",
+      "fonte": "Montserrat",
+      "tamanho": 22,
+      "peso": 700,
+      "cor": "#ffffff",
+      "espacamento": 0.2,
+      "vertical": "meio",
+      "quebrar": false
+     },
+     "editavel": true
+    },
+    {
+     "id": "subtitulo",
+     "nome": "Subtítulo",
+     "tipo": "texto",
+     "x": 20,
+     "y": 56,
+     "largura": 170,
+     "altura": 7,
+     "props": {
+      "texto": "de palestrante",
+      "fonte": "Montserrat",
+      "tamanho": 10,
+      "peso": 500,
+      "cor": "#5eead4",
+      "maiusculas": true,
+      "espacamento": 0.3,
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "intro",
+     "nome": "Certificamos que",
+     "tipo": "texto",
+     "x": 20,
+     "y": 92,
+     "largura": 170,
+     "altura": 8,
+     "props": {
+      "texto": "Certificamos que",
+      "fonte": "EB Garamond",
+      "tamanho": 14,
+      "italico": true,
+      "cor": "#4b5563",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "nome",
+     "nome": "Nome do participante",
+     "tipo": "texto",
+     "x": 20,
+     "y": 102,
+     "largura": 170,
+     "altura": 22,
+     "props": {
+      "texto": "{{participante.nome}}",
+      "fonte": "Playfair Display",
+      "tamanho": 30,
+      "cor": "#0f1f3d",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 10,
+      "quebrar": false,
+      "peso": 700
+     }
+    },
+    {
+     "id": "corpo",
+     "nome": "Texto do certificado",
+     "tipo": "texto",
+     "x": 25,
+     "y": 130,
+     "largura": 160,
+     "altura": 50,
+     "props": {
+      "texto": "{{certificado.texto}}",
+      "fonte": "Inter",
+      "tamanho": 12,
+      "cor": "#1f2937",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "entrelinha": 1.55,
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 9
+     }
+    },
+    {
+     "id": "data",
+     "nome": "Local e data",
+     "tipo": "texto",
+     "x": 20,
+     "y": 186,
+     "largura": 170,
+     "altura": 7,
+     "props": {
+      "texto": "{{unidade.cidade}}, {{certificado.dataEmissao}}.",
+      "fonte": "Inter",
+      "tamanho": 10,
+      "cor": "#6b7280",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "assinaturas",
+     "nome": "Assinaturas do evento",
+     "tipo": "assinaturas",
+     "x": 20,
+     "y": 204,
+     "largura": 170,
+     "altura": 36,
+     "props": {
+      "fonte": "Inter",
+      "tamanho": 9.5,
+      "cor": "#111827",
+      "alinhamento": "centro",
+      "mostrarImagem": true,
+      "mostrarCargo": true,
+      "corLinha": "#0f1f3d"
+     }
+    },
+    {
+     "id": "separador",
+     "nome": "Linha",
+     "tipo": "forma",
+     "x": 20,
+     "y": 255,
+     "largura": 170,
+     "altura": 0,
+     "props": {
+      "forma": "linha",
+      "borda": "#e5e7eb",
+      "espessura": 0.3
+     }
+    },
+    {
+     "id": "qr",
+     "nome": "QR code de validação",
+     "tipo": "qrcode",
+     "x": 20,
+     "y": 262,
+     "largura": 22,
+     "altura": 22,
+     "props": {
+      "conteudo": "{{certificado.urlValidacao}}",
+      "cor": "#0f1f3d"
+     }
+    },
+    {
+     "id": "validacao",
+     "nome": "Texto de validação",
+     "tipo": "texto",
+     "x": 47,
+     "y": 265,
+     "largura": 90,
+     "altura": 14,
+     "props": {
+      "texto": "Confira em {{certificado.urlValidacao}}\nCódigo {{certificado.codigo}}",
+      "fonte": "Inter",
+      "tamanho": 7.5,
+      "cor": "#6b7280",
+      "vertical": "meio",
+      "entrelinha": 1.4
+     }
+    },
+    {
+     "id": "parceiros",
+     "nome": "Parceiros do evento",
+     "tipo": "logotipo",
+     "x": 140,
+     "y": 264,
+     "largura": 50,
+     "altura": 16,
+     "props": {
+      "chave": "evento.parceiros",
+      "ajuste": "conter"
+     }
+    }
+   ]
+  }
+ ]
+}

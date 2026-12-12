@@ -23,6 +23,7 @@ import com.nexordem.certificado.design.ChromiumCertificados;
 import com.nexordem.certificado.design.FontesCertificado;
 import com.nexordem.certificado.design.Molduras;
 import com.nexordem.dto.CertificadoTemplateDTO;
+import com.nexordem.dto.CertificadoTemplateDuplicarDTO;
 import com.nexordem.dto.CertificadoTemplateRequestDTO;
 import com.nexordem.dto.CertificadoTemplateVersaoDTO;
 import com.nexordem.dto.DesignCertificadoRequestDTO;
@@ -84,6 +85,50 @@ public class DesignCertificadoController {
     @GetMapping(TEMPLATES + "/{id}/versoes")
     public List<CertificadoTemplateVersaoDTO> versoes(@PathVariable Long id) {
         return templates.versoes(id);
+    }
+
+    @Operation(summary = "Design de uma versão (para a prévia no histórico)")
+    @GetMapping(TEMPLATES + "/{id}/versoes/{versao}")
+    public JsonNode versao(@PathVariable Long id, @PathVariable int versao) {
+        return templates.versao(id, versao);
+    }
+
+    @Operation(summary = "Restaura uma versão (vira a versão mais nova)")
+    @PostMapping(TEMPLATES + "/{id}/versoes/{versao}/restaurar")
+    public CertificadoTemplateDTO restaurar(@PathVariable Long id, @PathVariable int versao) {
+        return templates.restaurar(id, versao);
+    }
+
+    @Operation(summary = "Duplica o template para uma unidade")
+    @PostMapping(TEMPLATES + "/{id}/duplicar")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CertificadoTemplateDTO duplicar(@PathVariable Long id,
+            @RequestBody @Valid CertificadoTemplateDuplicarDTO dto) {
+        return templates.duplicar(id, dto);
+    }
+
+    @PostMapping(TEMPLATES + "/{id}/ativar")
+    public CertificadoTemplateDTO ativar(@PathVariable Long id) {
+        return templates.ativar(id, true);
+    }
+
+    @PostMapping(TEMPLATES + "/{id}/desativar")
+    public CertificadoTemplateDTO desativar(@PathVariable Long id) {
+        return templates.ativar(id, false);
+    }
+
+    @Operation(summary = "Exclui (arquiva) o template; os do sistema só desativam")
+    @DeleteMapping(TEMPLATES + "/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@PathVariable Long id) {
+        templates.excluir(id);
+    }
+
+    @Operation(summary = "Miniatura (JPEG) da primeira página")
+    @GetMapping(TEMPLATES + "/{id}/miniatura")
+    public ResponseEntity<byte[]> miniatura(@PathVariable Long id) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
+                .header("Cache-Control", "private, max-age=86400").body(templates.miniatura(id));
     }
 
     // ---------------------------------------------------------------- design

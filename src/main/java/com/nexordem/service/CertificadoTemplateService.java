@@ -9,7 +9,11 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nexordem.certificado.design.ConteudoDesign;
 import com.nexordem.certificado.design.ValidadorDesign;
+import com.nexordem.dto.CertificadoTemplateDuplicarDTO;
+import com.nexordem.enumerator.TipoUpload;
+import com.nexordem.exceptions.NegocioException;
 import com.nexordem.dto.CertificadoTemplateDTO;
 import com.nexordem.dto.CertificadoTemplateRequestDTO;
 import com.nexordem.dto.CertificadoTemplateVersaoDTO;
@@ -32,8 +36,9 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Templates de certificado do editor visual: criar, abrir e salvar (cada salvamento e uma versao imutavel).
- * Galeria, duplicar, restaurar versao e templates de fabrica chegam na fase 7.
+ * Templates de certificado do editor visual: galeria, criar, abrir e salvar (cada salvamento e uma versao
+ * imutavel), restaurar versao, duplicar, ativar/desativar, excluir e miniatura. Os de fabrica nao mudam pela tela:
+ * duplica-se para alterar.
  */
 @Service
 @RequiredArgsConstructor
@@ -47,6 +52,8 @@ public class CertificadoTemplateService {
     private final ModeloCertificadoService modelos;
     private final EscopoUnidadeService escopo;
     private final AuditoriaService auditoria;
+    private final ArquivoService arquivos;
+    private final DesignCertificadoService designs;
     private final ObjectMapper json;
 
     @Transactional(readOnly = true)
@@ -54,7 +61,7 @@ public class CertificadoTemplateService {
         modelos.exigirEditorCertificados();
         List<CertificadoTemplate> lista = escopo.unidadesPermitidas().map(repository::visiveis)
                 .orElseGet(repository::todosSemEvento);
-        return lista.stream().map(t -> toDTO(t, false)).toList();
+        return lista.stream().filter(t -> t.getArquivadoEm() == null).map(t -> toDTO(t, false)).toList();
     }
 
     @Transactional(readOnly = true)
@@ -82,9 +89,12 @@ public class CertificadoTemplateService {
     @Transactional
     public CertificadoTemplateDTO salvar(Long id, CertificadoTemplateRequestDTO dto) {
         CertificadoTemplate t = carregar(id);
-        modelos.exigirEdicaoDe(t.getUnidade());
+        exigirAlteravel(t);
         Map<String, Object> antes = resumo(t);
         String design = validar(dto.design(), t.getUnidade());
+        if (layoutTravado(t)) {
+            ConteudoDesign.exigirSoTextosEditaveis(json.readTree(t.getDesignJson()), json.readTree(design));
+        }
         preencher(t, dto, design);
         t.setVersaoAtual(t.getVersaoAtual() + 1);
         t.setAtualizadoPor(usuarioId());
@@ -92,6 +102,112 @@ public class CertificadoTemplateService {
         novaVersao(t, design);
         auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EDICAO, antes, resumo(t));
         return toDTO(t, true);
+    }
+
+    /** Design de uma versao (para a previa no historico). */
+    @Transactional(readOnly = true)
+    public JsonNode versao(Long id, int numero) {
+        carregar(id);
+        return json.readTree(versoes.findByTemplateIdAndVersao(id, numero)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Versão", numero)).getDesignJson());
+    }
+
+    /** Volta o design de uma versao antiga como versao nova (o historico nao se perde). */
+    @Transactional
+    public CertificadoTemplateDTO restaurar(Long id, int numero) {
+        CertificadoTemplate t = carregar(id);
+        exigirAlteravel(t);
+        CertificadoTemplateVersao v = versoes.findByTemplateIdAndVersao(id, numero)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Versão", numero));
+        JsonNode design = json.readTree(v.getDesignJson());
+        String validado = validar(design, t.getUnidade());
+        t.setDesignJson(validado);
+        t.setOrientacao(orientacao(design));
+        t.setVersaoAtual(t.getVersaoAtual() + 1);
+        t.setAtualizadoPor(usuarioId());
+        repository.saveAndFlush(t);
+        novaVersao(t, validado);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EDICAO, null,
+                Map.of("restauradaVersao", numero, "novaVersao", t.getVersaoAtual()));
+        return toDTO(t, true);
+    }
+
+    /** Copia o template (de fabrica, de outra unidade que o usuario ve ou da propria) para uma unidade. */
+    @Transactional
+    public CertificadoTemplateDTO duplicar(Long id, CertificadoTemplateDuplicarDTO dto) {
+        CertificadoTemplate origem = carregar(id);
+        Unidade u = modelos.unidadeEditavel(dto.unidadeId());
+        String design = validar(json.readTree(origem.getDesignJson()), u);
+        CertificadoTemplate t = new CertificadoTemplate();
+        t.setUnidade(u);
+        t.setNome(dto.nome() == null || dto.nome().isBlank() ? origem.getNome() + " (cópia)" : dto.nome().trim());
+        t.setDescricao(origem.getDescricao());
+        t.setCategoria(origem.getCategoria());
+        t.setOrientacao(origem.getOrientacao());
+        t.setModoEdicao(origem.getModoEdicao());
+        t.setDesignJson(design);
+        t.setOrigemId(origem.getId());
+        t.setCriadoPor(usuarioId());
+        t.setAtualizadoPor(usuarioId());
+        repository.saveAndFlush(t);
+        novaVersao(t, design);
+        Map<String, Object> depois = resumo(t);
+        depois.put("duplicadoDe", origem.getId());
+        auditoria.registrar(ENTIDADE, t.getId(), AcaoAuditoria.CRIACAO, null, depois);
+        return toDTO(t, true);
+    }
+
+    /** Desativado some da escolha nos eventos, mas continua na galeria (os de fabrica tambem desativam). */
+    @Transactional
+    public CertificadoTemplateDTO ativar(Long id, boolean ativo) {
+        CertificadoTemplate t = carregar(id);
+        modelos.exigirEdicaoDe(t.getUnidade());
+        if (t.isAtivo() != ativo) {
+            t.setAtivo(ativo);
+            t.setAtualizadoPor(usuarioId());
+            repository.save(t);
+            auditoria.registrar(ENTIDADE, id, ativo ? AcaoAuditoria.EDICAO : AcaoAuditoria.INATIVACAO,
+                    Map.of("ativo", !ativo), Map.of("ativo", ativo));
+        }
+        return toDTO(t, false);
+    }
+
+    /** Arquiva (some da galeria; versoes e certificados ja emitidos ficam). Os de fabrica so desativam. */
+    @Transactional
+    public void excluir(Long id) {
+        CertificadoTemplate t = carregar(id);
+        modelos.exigirEdicaoDe(t.getUnidade());
+        if (t.isFabrica()) {
+            throw new NegocioException("TEMPLATE_FABRICA", "Modelos do sistema não são excluídos; desative-o.");
+        }
+        t.setArquivadoEm(java.time.LocalDateTime.now());
+        t.setAtivo(false);
+        t.setAtualizadoPor(usuarioId());
+        repository.save(t);
+        auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EXCLUSAO, resumo(t), null);
+    }
+
+    /**
+     * Miniatura (JPEG) da primeira pagina, com os dados de exemplo. Gerada na primeira consulta de cada versao e
+     * guardada como arquivo.
+     */
+    @Transactional
+    public byte[] miniatura(Long id) {
+        CertificadoTemplate t = carregar(id);
+        if (t.getMiniaturaArquivoId() != null && Integer.valueOf(t.getVersaoAtual()).equals(t.getMiniaturaVersao())) {
+            try {
+                return arquivos.conteudo(arquivos.buscar(t.getMiniaturaArquivoId()));
+            } catch (RuntimeException e) {
+                // arquivo sumiu: gera de novo
+            }
+        }
+        byte[] jpg = designs.miniatura(json.readTree(t.getDesignJson()),
+                t.getUnidade() == null ? null : t.getUnidade().getId());
+        var a = arquivos.gravar(jpg, "miniatura-certificado-" + t.getId() + ".jpg", TipoUpload.IMAGEM, false);
+        t.setMiniaturaArquivoId(a.getId());
+        t.setMiniaturaVersao(t.getVersaoAtual());
+        repository.save(t);
+        return jpg;
     }
 
     @Transactional(readOnly = true)
@@ -114,10 +230,37 @@ public class CertificadoTemplateService {
         } else if (t.getModoEdicao() == null) {
             t.setModoEdicao(ModoEdicao.LIVRE);
         }
-        t.setOrientacao("RETRATO".equals(dto.design().path("pagina").path("orientacao").asString())
-                ? OrientacaoCertificado.RETRATO
-                : OrientacaoCertificado.PAISAGEM);
+        t.setOrientacao(orientacao(dto.design()));
         t.setDesignJson(design);
+    }
+
+    private static OrientacaoCertificado orientacao(JsonNode design) {
+        return "RETRATO".equals(design.path("pagina").path("orientacao").asString())
+                ? OrientacaoCertificado.RETRATO
+                : OrientacaoCertificado.PAISAGEM;
+    }
+
+    /** Os de fabrica so mudam pelo arquivo do sistema (duplica-se para alterar). */
+    private void exigirAlteravel(CertificadoTemplate t) {
+        if (t.isFabrica()) {
+            throw new NegocioException("TEMPLATE_FABRICA", "Modelos do sistema não mudam: duplique para alterar.");
+        }
+        if (t.getArquivadoEm() != null) {
+            throw new NegocioException("TEMPLATE_ARQUIVADO", "Este modelo foi excluído.");
+        }
+        modelos.exigirEdicaoDe(t.getUnidade());
+    }
+
+    /**
+     * Layout travado: copia de um evento feita de um modelo no modo "so conteudo" (o dono do modelo continua
+     * podendo mudar tudo no proprio modelo).
+     */
+    private boolean layoutTravado(CertificadoTemplate t) {
+        if (t.getEventoId() == null || t.getOrigemId() == null) {
+            return false;
+        }
+        return repository.findById(t.getOrigemId()).map(o -> o.getModoEdicao() == ModoEdicao.CONTEUDO_APENAS)
+                .orElse(false);
     }
 
     /** Valida (fontes do catalogo e as enviadas pela unidade) e guarda sem o que o backend preenche ao desenhar. */
@@ -163,6 +306,9 @@ public class CertificadoTemplateService {
     }
 
     private boolean podeEditar(CertificadoTemplate t) {
+        if (t.isFabrica() || t.getArquivadoEm() != null) {
+            return false;
+        }
         try {
             modelos.exigirEdicaoDe(t.getUnidade());
             return true;
@@ -176,7 +322,8 @@ public class CertificadoTemplateService {
                 t.getUnidade() == null ? null : t.getUnidade().getId(),
                 t.getUnidade() == null ? null : t.getUnidade().getNome(), t.getEventoId(), t.getCategoria(),
                 t.getOrientacao(), t.getModoEdicao(), t.isFabrica(), t.isAtivo(), t.getVersaoAtual(),
-                t.getAtualizadoEm(), podeEditar(t), comDesign ? json.readTree(t.getDesignJson()) : null);
+                t.getAtualizadoEm(), podeEditar(t), layoutTravado(t), t.getOrigemId(),
+                comDesign ? json.readTree(t.getDesignJson()) : null);
     }
 
     private Long usuarioId() {

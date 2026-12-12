@@ -74,6 +74,12 @@ public class CertificadoTemplate extends EntidadeBase {
     @Column(name = "miniatura_arquivo_id")
     private UUID miniaturaArquivoId;
 
+    /** Versao do design que a miniatura mostra (nula: ainda nao gerada). */
+    @Column(name = "miniatura_versao")
+    private Integer miniaturaVersao;
+    /** Modelos de fabrica: hash do arquivo de origem (atualiza na subida quando muda). */
+    @Column(name = "hash_origem", length = 64)
+    private String hashOrigem;
     @Column(name = "origem_id")
     private Long origemId;
 

@@ -1,0 +1,171 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 297,
+  "altura": 210,
+  "orientacao": "PAISAGEM"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "nome": "Frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#ffffff"
+   },
+   "elementos": [
+    {
+     "id": "titulo",
+     "nome": "Título",
+     "tipo": "texto",
+     "x": 30,
+     "y": 32,
+     "largura": 160,
+     "altura": 8,
+     "props": {
+      "texto": "Certificado de participação",
+      "fonte": "Inter",
+      "tamanho": 11,
+      "peso": 600,
+      "cor": "#0d9488",
+      "maiusculas": true,
+      "espacamento": 0.28,
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "logo",
+     "nome": "Logotipo da unidade",
+     "tipo": "logotipo",
+     "x": 207,
+     "y": 26,
+     "largura": 60,
+     "altura": 18,
+     "props": {
+      "chave": "unidade.logo",
+      "ajuste": "conter"
+     }
+    },
+    {
+     "id": "nome",
+     "nome": "Nome do participante",
+     "tipo": "texto",
+     "x": 30,
+     "y": 50,
+     "largura": 237,
+     "altura": 24,
+     "props": {
+      "texto": "{{participante.nome}}",
+      "fonte": "Playfair Display",
+      "tamanho": 36,
+      "cor": "#0f172a",
+      "alinhamento": "esquerda",
+      "vertical": "meio",
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 18,
+      "quebrar": false
+     }
+    },
+    {
+     "id": "linha-nome",
+     "nome": "Linha",
+     "tipo": "forma",
+     "x": 30,
+     "y": 80,
+     "largura": 40,
+     "altura": 0,
+     "props": {
+      "forma": "linha",
+      "borda": "#0d9488",
+      "espessura": 0.6
+     }
+    },
+    {
+     "id": "corpo",
+     "nome": "Texto do certificado",
+     "tipo": "texto",
+     "x": 30,
+     "y": 88,
+     "largura": 205,
+     "altura": 36,
+     "props": {
+      "texto": "{{certificado.texto}}",
+      "fonte": "Inter",
+      "tamanho": 12,
+      "cor": "#374151",
+      "alinhamento": "esquerda",
+      "vertical": "meio",
+      "entrelinha": 1.6,
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 9
+     }
+    },
+    {
+     "id": "data",
+     "nome": "Local e data",
+     "tipo": "texto",
+     "x": 30,
+     "y": 130,
+     "largura": 160,
+     "altura": 6,
+     "props": {
+      "texto": "{{unidade.cidade}}, {{certificado.dataEmissao}}",
+      "fonte": "Inter",
+      "tamanho": 9.5,
+      "cor": "#6b7280",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "assinaturas",
+     "nome": "Assinaturas do evento",
+     "tipo": "assinaturas",
+     "x": 30,
+     "y": 148,
+     "largura": 180,
+     "altura": 30,
+     "props": {
+      "fonte": "Inter",
+      "tamanho": 9,
+      "cor": "#111827",
+      "alinhamento": "esquerda",
+      "mostrarImagem": true,
+      "mostrarCargo": true,
+      "corLinha": "#d1d5db"
+     }
+    },
+    {
+     "id": "qr",
+     "nome": "QR code de validação",
+     "tipo": "qrcode",
+     "x": 245,
+     "y": 156,
+     "largura": 22,
+     "altura": 22,
+     "props": {
+      "conteudo": "{{certificado.urlValidacao}}",
+      "cor": "#0f172a"
+     }
+    },
+    {
+     "id": "codigo",
+     "nome": "Código de validação",
+     "tipo": "texto",
+     "x": 190,
+     "y": 180,
+     "largura": 77,
+     "altura": 5,
+     "props": {
+      "texto": "{{certificado.codigo}}",
+      "fonte": "Inter",
+      "tamanho": 7,
+      "cor": "#9ca3af",
+      "alinhamento": "direita",
+      "espacamento": 0.08
+     }
+    }
+   ]
+  }
+ ]
+}

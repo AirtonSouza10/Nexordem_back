@@ -1,0 +1,215 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 297,
+  "altura": 210,
+  "orientacao": "PAISAGEM"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "nome": "Frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#fffdf7"
+   },
+   "elementos": [
+    {
+     "id": "moldura",
+     "nome": "Moldura",
+     "tipo": "moldura",
+     "x": 0,
+     "y": 0,
+     "largura": 297,
+     "altura": 210,
+     "travado": true,
+     "props": {
+      "chave": "art-deco",
+      "cor": "#b08d57"
+     }
+    },
+    {
+     "id": "logo",
+     "nome": "Logotipo da unidade",
+     "tipo": "logotipo",
+     "x": 123.5,
+     "y": 24,
+     "largura": 50,
+     "altura": 15,
+     "props": {
+      "chave": "unidade.logo",
+      "ajuste": "conter"
+     }
+    },
+    {
+     "id": "titulo",
+     "nome": "Título",
+     "tipo": "texto",
+     "x": 40,
+     "y": 43,
+     "largura": 217,
+     "altura": 18,
+     "props": {
+      "texto": "Certificado",
+      "fonte": "Playfair Display",
+      "tamanho": 38,
+      "peso": 700,
+      "cor": "#8a6a35",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "quebrar": false
+     },
+     "editavel": true
+    },
+    {
+     "id": "subtitulo",
+     "nome": "Subtítulo",
+     "tipo": "texto",
+     "x": 40,
+     "y": 62,
+     "largura": 217,
+     "altura": 7,
+     "props": {
+      "texto": "de participação",
+      "fonte": "Montserrat",
+      "tamanho": 9,
+      "peso": 600,
+      "cor": "#b08d57",
+      "maiusculas": true,
+      "espacamento": 0.4,
+      "alinhamento": "centro",
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "conferido",
+     "nome": "Conferido a",
+     "tipo": "texto",
+     "x": 40,
+     "y": 75,
+     "largura": 217,
+     "altura": 8,
+     "props": {
+      "texto": "Conferido a",
+      "fonte": "EB Garamond",
+      "tamanho": 14,
+      "italico": true,
+      "cor": "#4b5563",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "nome",
+     "nome": "Nome do participante",
+     "tipo": "texto",
+     "x": 45,
+     "y": 84,
+     "largura": 207,
+     "altura": 24,
+     "props": {
+      "texto": "{{participante.nome}}",
+      "fonte": "Great Vibes",
+      "tamanho": 48,
+      "cor": "#3f2d14",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 22,
+      "quebrar": false,
+      "espacoPalavras": 0.12,
+      "entrelinha": 1.1
+     }
+    },
+    {
+     "id": "corpo",
+     "nome": "Texto do certificado",
+     "tipo": "texto",
+     "x": 50,
+     "y": 112,
+     "largura": 197,
+     "altura": 25,
+     "props": {
+      "texto": "{{certificado.texto}}",
+      "fonte": "EB Garamond",
+      "tamanho": 13,
+      "cor": "#374151",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "entrelinha": 1.45,
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 9
+     }
+    },
+    {
+     "id": "data",
+     "nome": "Local e data",
+     "tipo": "texto",
+     "x": 50,
+     "y": 139,
+     "largura": 197,
+     "altura": 6,
+     "props": {
+      "texto": "{{unidade.cidade}}, {{certificado.dataEmissao}}",
+      "fonte": "EB Garamond",
+      "tamanho": 11,
+      "italico": true,
+      "cor": "#6b7280",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "assinaturas",
+     "nome": "Assinaturas do evento",
+     "tipo": "assinaturas",
+     "x": 52,
+     "y": 149,
+     "largura": 193,
+     "altura": 30,
+     "props": {
+      "fonte": "EB Garamond",
+      "tamanho": 10.5,
+      "cor": "#3f2d14",
+      "alinhamento": "centro",
+      "mostrarImagem": true,
+      "mostrarCargo": true,
+      "corLinha": "#b08d57"
+     }
+    },
+    {
+     "id": "qr",
+     "nome": "QR code de validação",
+     "tipo": "qrcode",
+     "x": 252,
+     "y": 162,
+     "largura": 18,
+     "altura": 18,
+     "props": {
+      "conteudo": "{{certificado.urlValidacao}}",
+      "cor": "#3f2d14"
+     }
+    },
+    {
+     "id": "codigo",
+     "nome": "Código de validação",
+     "tipo": "texto",
+     "x": 40,
+     "y": 184,
+     "largura": 217,
+     "altura": 5,
+     "props": {
+      "texto": "Código {{certificado.codigo}} · {{certificado.urlValidacao}}",
+      "fonte": "Montserrat",
+      "tamanho": 6.5,
+      "cor": "#8a6a35",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     }
+    }
+   ]
+  }
+ ]
+}
