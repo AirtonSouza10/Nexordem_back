@@ -102,7 +102,7 @@ public class VariavelRegistry {
                     }
                 }
             }
-            for (String secao : Secoes.nomes(texto)) {
+            for (String secao : Condicoes.nomes(texto)) {
                 if (!conhecidas.contains(secao)) {
                     desconhecidas.add("{{#" + secao + "}}");
                 }

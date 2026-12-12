@@ -91,6 +91,12 @@ public class InscricaoPublicaEventoService {
         }).toList();
     }
 
+    /** Evento no formato iCalendar (botao "Adicionar a agenda"). */
+    @Transactional(readOnly = true)
+    public String agenda(String slug, String linkPagina) {
+        return com.nexordem.email.AgendaIcs.gerar(porSlug(slug), linkPagina);
+    }
+
     @Transactional(readOnly = true)
     public EventoPublicoDTO pagina(String slug) {
         Evento e = porSlug(slug);

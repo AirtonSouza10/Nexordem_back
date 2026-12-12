@@ -21,7 +21,8 @@ public final class ModeloVisualEvento {
     }
 
     public static String renderizar(String html, Map<String, String> valores, Map<String, String> brutos) {
-        return MotorVariaveis.html(adaptarRodape(SanitizadorHtmlEmail.limpar(html)), valores, brutos);
+        String limpo = adaptarRodape(SanitizadorHtmlEmail.limpar(html));
+        return MotorVariaveis.html(com.nexordem.variaveis.Condicoes.aplicar(limpo, valores, brutos), valores, brutos);
     }
 
     /** Troca o texto do rodape do mailing (links de descadastro e preferencias) pelo aviso transacional. */

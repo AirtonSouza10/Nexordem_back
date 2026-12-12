@@ -1,0 +1,242 @@
+[
+  {
+    "chave": "evento-institucional-inscricao-recebida",
+    "nome": "Inscrição recebida · Institucional",
+    "descricao": "Inscrição em análise, com o próximo passo e os dados da inscrição.",
+    "finalidade": "INSCRICAO_RECEBIDA",
+    "linha": "institucional",
+    "assunto": "Recebemos sua inscrição: {{evento.titulo}}",
+    "preHeader": "Falta pouco: veja o próximo passo para garantir sua vaga",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-pendente-pagamento",
+    "nome": "Falta o pagamento · Institucional",
+    "descricao": "Valor, instruções de pagamento e link para enviar o comprovante.",
+    "finalidade": "PENDENTE_PAGAMENTO",
+    "linha": "institucional",
+    "assunto": "Conclua o pagamento: {{evento.titulo}}",
+    "preHeader": "Valor de {{inscricao.valor}}: veja como pagar e confirmar sua vaga",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-confirmacao-inscricao",
+    "nome": "Inscrição confirmada · Institucional",
+    "descricao": "Confirmação com o cartão do evento, o QR code e o botão de agenda.",
+    "finalidade": "CONFIRMACAO_INSCRICAO",
+    "linha": "institucional",
+    "assunto": "Inscrição confirmada: {{evento.titulo}}",
+    "preHeader": "Guarde o QR code: ele é a sua entrada no dia {{evento.dataInicio | data:\"dd/MM\"}}",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-pagamento-confirmado",
+    "nome": "Pagamento confirmado · Institucional",
+    "descricao": "Pagamento recebido, vaga garantida, com o QR code de entrada.",
+    "finalidade": "PAGAMENTO_CONFIRMADO",
+    "linha": "institucional",
+    "assunto": "Pagamento confirmado: {{evento.titulo}}",
+    "preHeader": "Sua vaga está garantida. Guarde o QR code para a entrada",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-lembrete",
+    "nome": "Lembrete · Institucional",
+    "descricao": "Alguns dias antes: data, local, transmissão e QR code.",
+    "finalidade": "LEMBRETE",
+    "linha": "institucional",
+    "assunto": "Lembrete: {{evento.titulo}} em {{evento.dataInicio | data:\"dd/MM\"}}",
+    "preHeader": "Começa às {{evento.horaInicio}}. Leve o QR code da sua inscrição",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-lista-espera",
+    "nome": "Lista de espera · Institucional",
+    "descricao": "Posição na lista de espera e aviso de que a vaga pode abrir.",
+    "finalidade": "LISTA_ESPERA",
+    "linha": "institucional",
+    "assunto": "Lista de espera: {{evento.titulo}}",
+    "preHeader": "Avisaremos por e-mail se uma vaga abrir",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-vaga-liberada",
+    "nome": "Vaga liberada · Institucional",
+    "descricao": "Saída da lista de espera, com o próximo passo.",
+    "finalidade": "VAGA_LIBERADA",
+    "linha": "institucional",
+    "assunto": "Abriu uma vaga para você: {{evento.titulo}}",
+    "preHeader": "Sua inscrição saiu da lista de espera. Veja o próximo passo",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-cancelamento-inscricao",
+    "nome": "Inscrição cancelada · Institucional",
+    "descricao": "Cancelamento ou recusa, com o motivo quando houver.",
+    "finalidade": "CANCELAMENTO_INSCRICAO",
+    "linha": "institucional",
+    "assunto": "Inscrição cancelada: {{evento.titulo}}",
+    "preHeader": "Inscrição {{inscricao.codigo}} cancelada",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-cancelamento-evento",
+    "nome": "Evento cancelado · Institucional",
+    "descricao": "Aviso aos inscritos quando o evento é cancelado.",
+    "finalidade": "CANCELAMENTO_EVENTO",
+    "linha": "institucional",
+    "assunto": "Evento cancelado: {{evento.titulo}}",
+    "preHeader": "Lamentamos o transtorno. Veja o que acontece com sua inscrição",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-certificado-disponivel",
+    "nome": "Certificado · Institucional",
+    "descricao": "Envio do certificado em PDF, com código e link de validação.",
+    "finalidade": "CERTIFICADO_DISPONIVEL",
+    "linha": "institucional",
+    "assunto": "Seu certificado: {{evento.titulo}}",
+    "preHeader": "O PDF está em anexo, com código de validação",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-comunicado-participantes",
+    "nome": "Comunicado · Institucional",
+    "descricao": "Base para comunicados da equipe aos inscritos.",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "institucional",
+    "assunto": "Comunicado: {{evento.titulo}}",
+    "preHeader": "Informações importantes sobre o evento",
+    "padrao": true
+  },
+  {
+    "chave": "evento-institucional-convite-palestrante",
+    "nome": "Convite · Institucional",
+    "descricao": "Base para o convite à equipe do evento (palestrantes e convidados).",
+    "finalidade": "CONVITE_PALESTRANTE",
+    "linha": "institucional",
+    "assunto": "Convite para participar de {{evento.titulo}}",
+    "preHeader": "A {{unidade.nome}} gostaria de contar com você",
+    "padrao": true
+  },
+  {
+    "chave": "evento-moderno-inscricao-recebida",
+    "nome": "Inscrição recebida · Moderno",
+    "descricao": "Inscrição em análise, com o próximo passo e os dados da inscrição.",
+    "finalidade": "INSCRICAO_RECEBIDA",
+    "linha": "moderno",
+    "assunto": "Recebemos sua inscrição: {{evento.titulo}}",
+    "preHeader": "Falta pouco: veja o próximo passo para garantir sua vaga",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-pendente-pagamento",
+    "nome": "Falta o pagamento · Moderno",
+    "descricao": "Valor, instruções de pagamento e link para enviar o comprovante.",
+    "finalidade": "PENDENTE_PAGAMENTO",
+    "linha": "moderno",
+    "assunto": "Conclua o pagamento: {{evento.titulo}}",
+    "preHeader": "Valor de {{inscricao.valor}}: veja como pagar e confirmar sua vaga",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-confirmacao-inscricao",
+    "nome": "Inscrição confirmada · Moderno",
+    "descricao": "Confirmação com o cartão do evento, o QR code e o botão de agenda.",
+    "finalidade": "CONFIRMACAO_INSCRICAO",
+    "linha": "moderno",
+    "assunto": "Inscrição confirmada: {{evento.titulo}}",
+    "preHeader": "Guarde o QR code: ele é a sua entrada no dia {{evento.dataInicio | data:\"dd/MM\"}}",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-pagamento-confirmado",
+    "nome": "Pagamento confirmado · Moderno",
+    "descricao": "Pagamento recebido, vaga garantida, com o QR code de entrada.",
+    "finalidade": "PAGAMENTO_CONFIRMADO",
+    "linha": "moderno",
+    "assunto": "Pagamento confirmado: {{evento.titulo}}",
+    "preHeader": "Sua vaga está garantida. Guarde o QR code para a entrada",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-lembrete",
+    "nome": "Lembrete · Moderno",
+    "descricao": "Alguns dias antes: data, local, transmissão e QR code.",
+    "finalidade": "LEMBRETE",
+    "linha": "moderno",
+    "assunto": "Lembrete: {{evento.titulo}} em {{evento.dataInicio | data:\"dd/MM\"}}",
+    "preHeader": "Começa às {{evento.horaInicio}}. Leve o QR code da sua inscrição",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-lista-espera",
+    "nome": "Lista de espera · Moderno",
+    "descricao": "Posição na lista de espera e aviso de que a vaga pode abrir.",
+    "finalidade": "LISTA_ESPERA",
+    "linha": "moderno",
+    "assunto": "Lista de espera: {{evento.titulo}}",
+    "preHeader": "Avisaremos por e-mail se uma vaga abrir",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-vaga-liberada",
+    "nome": "Vaga liberada · Moderno",
+    "descricao": "Saída da lista de espera, com o próximo passo.",
+    "finalidade": "VAGA_LIBERADA",
+    "linha": "moderno",
+    "assunto": "Abriu uma vaga para você: {{evento.titulo}}",
+    "preHeader": "Sua inscrição saiu da lista de espera. Veja o próximo passo",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-cancelamento-inscricao",
+    "nome": "Inscrição cancelada · Moderno",
+    "descricao": "Cancelamento ou recusa, com o motivo quando houver.",
+    "finalidade": "CANCELAMENTO_INSCRICAO",
+    "linha": "moderno",
+    "assunto": "Inscrição cancelada: {{evento.titulo}}",
+    "preHeader": "Inscrição {{inscricao.codigo}} cancelada",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-cancelamento-evento",
+    "nome": "Evento cancelado · Moderno",
+    "descricao": "Aviso aos inscritos quando o evento é cancelado.",
+    "finalidade": "CANCELAMENTO_EVENTO",
+    "linha": "moderno",
+    "assunto": "Evento cancelado: {{evento.titulo}}",
+    "preHeader": "Lamentamos o transtorno. Veja o que acontece com sua inscrição",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-certificado-disponivel",
+    "nome": "Certificado · Moderno",
+    "descricao": "Envio do certificado em PDF, com código e link de validação.",
+    "finalidade": "CERTIFICADO_DISPONIVEL",
+    "linha": "moderno",
+    "assunto": "Seu certificado: {{evento.titulo}}",
+    "preHeader": "O PDF está em anexo, com código de validação",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-comunicado-participantes",
+    "nome": "Comunicado · Moderno",
+    "descricao": "Base para comunicados da equipe aos inscritos.",
+    "finalidade": "COMUNICADO_PARTICIPANTES",
+    "linha": "moderno",
+    "assunto": "Comunicado: {{evento.titulo}}",
+    "preHeader": "Informações importantes sobre o evento",
+    "padrao": false
+  },
+  {
+    "chave": "evento-moderno-convite-palestrante",
+    "nome": "Convite · Moderno",
+    "descricao": "Base para o convite à equipe do evento (palestrantes e convidados).",
+    "finalidade": "CONVITE_PALESTRANTE",
+    "linha": "moderno",
+    "assunto": "Convite para participar de {{evento.titulo}}",
+    "preHeader": "A {{unidade.nome}} gostaria de contar com você",
+    "padrao": false
+  }
+]

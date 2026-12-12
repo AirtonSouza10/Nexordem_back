@@ -76,6 +76,20 @@ class ResolvedorTemplateEmailTest {
     }
 
     @Test
+    void modeloAntigoDaUnidadeValeMaisQueOPadraoDoSistema() {
+        ModeloEmail daUnidade = new ModeloEmail();
+        daUnidade.setId(8L);
+        daUnidade.setUnidade(new com.nexordem.entidade.Unidade());
+        when(modelos.ativosPara(FinalidadeEmail.CONFIRMACAO_INSCRICAO, 2L)).thenReturn(List.of(daUnidade));
+        when(templates.padraoDoSistema(F)).thenReturn(Optional.of(template(3L)));
+        assertThat(resolvedor.resolver(10L, 2L, F).orElseThrow().modelo()).isSameAs(daUnidade);
+        // o modelo antigo do sistema perde para o padrao novo do sistema
+        ModeloEmail doSistema = new ModeloEmail();
+        when(modelos.ativosPara(FinalidadeEmail.CONFIRMACAO_INSCRICAO, 5L)).thenReturn(List.of(doSistema));
+        assertThat(resolvedor.resolver(11L, 5L, F).orElseThrow().origem()).isEqualTo(OrigemTemplateEmail.SISTEMA);
+    }
+
+    @Test
     void finalidadesManuaisNaoHerdamOModeloDeComunicado() {
         assertThat(resolvedor.resolver(10L, 2L, FinalidadeEmailEvento.COMUNICADO_PARTICIPANTES)).isEmpty();
         verify(modelos, never()).ativosPara(any(), any());

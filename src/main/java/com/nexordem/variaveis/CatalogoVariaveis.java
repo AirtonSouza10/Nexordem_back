@@ -63,6 +63,11 @@ public final class CatalogoVariaveis {
     static final DefinicaoVariavel EVENTO_TRANSMISSAO = texto("evento.linkTransmissao", "Link da transmissão (online)",
             LINKS, "").tipo(TipoVariavel.URL, null);
 
+    static final DefinicaoVariavel EVENTO_BANNER = texto("evento.bannerUrl", "Endereço do banner do evento", EVENTO,
+            "").descrita("Endereço da imagem do banner (vazio se o evento não tiver)").tipo(TipoVariavel.URL, null);
+    static final DefinicaoVariavel EVENTO_AGENDA = texto("evento.linkAgenda", "Adicionar à agenda (.ics)", LINKS,
+            "https://exemplo/api/v1/publico/eventos/seminario/agenda.ics").tipo(TipoVariavel.URL, null);
+
     // ------------------------------ inscricao ------------------------------
     static final DefinicaoVariavel INSCRICAO_CODIGO = texto("inscricao.codigo", "Código da inscrição", INSCRICAO,
             "EVT-7K3P9Q");
@@ -125,7 +130,8 @@ public final class CatalogoVariaveis {
             PARTICIPANTE_CPF_MASCARADO, PARTICIPANTE_OAB, PARTICIPANTE_EMAIL);
 
     private static final List<DefinicaoVariavel> DADOS_EVENTO = List.of(EVENTO_TITULO, EVENTO_DATA_INICIO,
-            EVENTO_HORA_INICIO, EVENTO_DATA_FIM, EVENTO_HORA_FIM, EVENTO_LOCAL, EVENTO_ENDERECO, EVENTO_CARGA);
+            EVENTO_HORA_INICIO, EVENTO_DATA_FIM, EVENTO_HORA_FIM, EVENTO_LOCAL, EVENTO_ENDERECO, EVENTO_CARGA, EVENTO_BANNER,
+            EVENTO_AGENDA);
 
     private static final List<DefinicaoVariavel> INSCRICAO_COMPLETA = List.of(INSCRICAO_CODIGO, INSCRICAO_SITUACAO,
             INSCRICAO_CATEGORIA, INSCRICAO_MOTIVO, INSCRICAO_ORIENTACAO, INSCRICAO_QRCODE, INSCRICAO_VALOR,

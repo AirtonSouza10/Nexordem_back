@@ -34,6 +34,9 @@ public class PublicoEventoController {
     private final InscricaoPublicaEventoService service;
     private final CaptchaService captcha;
 
+    @org.springframework.beans.factory.annotation.Value("${api.front.url:http://localhost:4200}")
+    private String frontUrl;
+
     @Operation(summary = "Configuração dos formulários públicos (chave do captcha, se ativo)")
     @GetMapping("/configuracao")
     public Map<String, Object> configuracao() {
@@ -51,6 +54,16 @@ public class PublicoEventoController {
     @GetMapping("/eventos/{slug}")
     public EventoPublicoDTO pagina(@PathVariable String slug) {
         return service.pagina(slug);
+    }
+
+    @Operation(summary = "Evento em formato de agenda (.ics)")
+    @GetMapping(path = "/eventos/{slug}/agenda.ics", produces = "text/calendar;charset=UTF-8")
+    public org.springframework.http.ResponseEntity<String> agenda(@PathVariable String slug) {
+        String ics = service.agenda(slug, frontUrl + "/agenda/" + slug);
+        return org.springframework.http.ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + slug + ".ics\"")
+                .contentType(MediaType.parseMediaType("text/calendar;charset=UTF-8")).body(ics);
     }
 
     @Operation(summary = "Calcula o preço antes de se inscrever")

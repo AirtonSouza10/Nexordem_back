@@ -52,6 +52,17 @@ public interface TemplateMailingRepository extends JpaRepository<TemplateMailing
     Optional<TemplateMailing> padraoDoSistema(
             @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
 
+    /** Modelos de uma finalidade para escolher no evento: os do sistema (de fabrica primeiro) e os da unidade. */
+    @Query("""
+            select t from TemplateMailing t
+            where t.escopo = com.nexordem.mailing.enumerator.EscopoTemplate.EVENTO_TRANSACIONAL
+              and t.finalidade = :finalidade and t.ativo and t.eventoId is null
+              and (t.unidadeId is null or t.unidadeId = :unidadeId)
+            order by t.padrao desc, t.sistema desc, t.nome
+            """)
+    List<TemplateMailing> modelosDaFinalidade(@Param("unidadeId") Long unidadeId,
+            @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
+
     /** Padroes ativos da finalidade no nivel (unidade ou sistema), para trocar o padrao. */
     @Query("""
             select t from TemplateMailing t

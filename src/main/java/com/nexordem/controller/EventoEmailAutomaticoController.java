@@ -69,6 +69,20 @@ public class EventoEmailAutomaticoController {
         return service.personalizar(eventoId, finalidade);
     }
 
+    @Operation(summary = "Modelos da finalidade (sistema e unidade) para servir de base")
+    @GetMapping("/{finalidade}/modelos")
+    public java.util.List<com.nexordem.dto.ModeloEmailEventoDTO> modelos(@PathVariable Long eventoId,
+            @PathVariable FinalidadeEmailEvento finalidade) {
+        return service.modelos(eventoId, finalidade);
+    }
+
+    @Operation(summary = "Personaliza a partir de um modelo da galeria (troca o conteúdo do personalizado)")
+    @PostMapping("/{finalidade}/template/modelo/{modeloId}")
+    public EmailEventoTemplateDTO usarModelo(@PathVariable Long eventoId,
+            @PathVariable FinalidadeEmailEvento finalidade, @PathVariable Long modeloId) {
+        return service.usarModelo(eventoId, finalidade, modeloId);
+    }
+
     @PutMapping("/{finalidade}/template")
     public EmailEventoTemplateDTO salvar(@PathVariable Long eventoId, @PathVariable FinalidadeEmailEvento finalidade,
             @RequestBody @Valid EmailEventoTemplateRequestDTO dto) {

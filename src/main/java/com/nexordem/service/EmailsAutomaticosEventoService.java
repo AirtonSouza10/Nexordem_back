@@ -77,6 +77,9 @@ public class EmailsAutomaticosEventoService {
     private final AuditoriaService auditoria;
     private final ObjectMapper json;
 
+    @org.springframework.beans.factory.annotation.Value("${api.publica.url:http://localhost:8080}")
+    private String apiUrl;
+
     @Transactional(readOnly = true)
     public EmailsAutomaticosEventoDTO listar(Long eventoId) {
         Evento ev = eventoService.carregar(eventoId);
@@ -175,6 +178,46 @@ public class EmailsAutomaticosEventoService {
         auditoria.registrar(ENTIDADE, eventoId, AcaoAuditoria.CRIACAO, null,
                 Map.of("finalidade", f, "personalizado", t.getId(), "base",
                         base.map(b -> b.origem().name()).orElse("VAZIO")));
+        return toDTO(t);
+    }
+
+    /** Modelos da finalidade que podem ser a base do e-mail do evento (sistema e unidade). */
+    @Transactional(readOnly = true)
+    public List<com.nexordem.dto.ModeloEmailEventoDTO> modelos(Long eventoId, FinalidadeEmailEvento f) {
+        Evento ev = eventoService.carregar(eventoId);
+        acesso.exigirOrganizacao(ev);
+        return templates.modelosDaFinalidade(ev.getUnidade().getId(), f).stream()
+                .map(t -> new com.nexordem.dto.ModeloEmailEventoDTO(t.getId(), t.getNome(), t.getDescricao(),
+                        absoluta(t.getThumbnailUrl()), t.isSistema(), t.isPadrao(), t.getAssunto()))
+                .toList();
+    }
+
+    /**
+     * Personaliza a partir de um modelo escolhido na galeria. Se o evento ja tem o personalizado, o conteudo dele
+     * vira uma versao e e trocado pelo do modelo.
+     */
+    @Transactional
+    public EmailEventoTemplateDTO usarModelo(Long eventoId, FinalidadeEmailEvento f, Long modeloId) {
+        Evento ev = eventoService.carregar(eventoId);
+        acesso.exigirGestao(ev);
+        TemplateMailing base = templates.findById(modeloId)
+                .filter(m -> m.getEscopo() == EscopoTemplate.EVENTO_TRANSACIONAL && m.getFinalidade() == f
+                        && m.getEventoId() == null && m.isAtivo()
+                        && (m.getUnidadeId() == null || m.getUnidadeId().equals(ev.getUnidade().getId())))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Modelo de e-mail", modeloId));
+        EmailEventoTemplateDTO atual = personalizar(eventoId, f);
+        TemplateMailing t = templates.findById(atual.id()).orElseThrow();
+        templateService.guardarVersao(t);
+        t.setAssunto(base.getAssunto());
+        t.setPreHeader(base.getPreHeader());
+        t.setConteudoJson(base.getConteudoJson());
+        t.setMjml(base.getMjml());
+        t.setHtmlCompilado(base.getHtmlCompilado());
+        t.setThumbnailUrl(base.getThumbnailUrl());
+        t.setAtualizadoPor(UsuarioLogadoUtil.getUsuarioLogado().getId());
+        templates.saveAndFlush(t);
+        auditoria.registrar(ENTIDADE, eventoId, AcaoAuditoria.EDICAO, null,
+                Map.of("finalidade", f, "personalizado", t.getId(), "modeloBase", modeloId));
         return toDTO(t);
     }
 
@@ -340,6 +383,13 @@ public class EmailsAutomaticosEventoService {
             t.setMjml(d.mjml());
             t.setHtmlCompilado(m.isVisual() ? m.getCorpoHtml() : d.html());
         }
+    }
+
+    private String absoluta(String url) {
+        if (url == null || !url.startsWith("/")) {
+            return url;
+        }
+        return (apiUrl.endsWith("/") ? apiUrl.substring(0, apiUrl.length() - 1) : apiUrl) + url;
     }
 
     private static String nome(FinalidadeEmailEvento f, Evento ev) {

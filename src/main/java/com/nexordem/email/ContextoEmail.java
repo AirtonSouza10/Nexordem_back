@@ -53,6 +53,13 @@ public class ContextoEmail {
     @Value("${api.front.url:http://localhost:4200}")
     private String frontUrl;
 
+    @Value("${api.publica.url:http://localhost:8080}")
+    private String apiUrl;
+
+    private String absoluta(String caminho) {
+        return (apiUrl.endsWith("/") ? apiUrl.substring(0, apiUrl.length() - 1) : apiUrl) + caminho;
+    }
+
     /**
      * @param paraEnvio true: QR code como imagem embutida (cid); false (previa na tela): imagem em base64.
      */
@@ -177,6 +184,9 @@ public class ContextoEmail {
         v.put("evento.linkTransmissao", e.getLinkTransmissao() == null ? "" : e.getLinkTransmissao());
         v.put("evento.cargaHoraria", cargaHoraria(e.getCargaHorariaTotal()));
         v.put("evento.link", frontUrl + "/agenda/" + e.getSlug());
+        String banner = com.nexordem.service.ArquivoService.urlPublica(e.getBanner());
+        v.put("evento.bannerUrl", banner == null ? "" : absoluta(banner));
+        v.put("evento.linkAgenda", absoluta("/api/v1/publico/eventos/" + e.getSlug() + "/agenda.ics"));
         v.put("evento.instrucoesPagamento", e.getInstrucoesPagamento() == null ? "" : e.getInstrucoesPagamento());
         v.put("unidade.nome", e.getUnidade().getNome());
         v.put("comissao.nome", e.getComissao() == null ? "" : e.getComissao().getNome());

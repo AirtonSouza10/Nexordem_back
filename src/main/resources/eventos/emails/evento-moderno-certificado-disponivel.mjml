@@ -1,0 +1,22 @@
+<mjml>
+  <mj-head>
+    <mj-attributes><mj-all font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"></mj-all></mj-attributes>
+    <mj-style>a { color: #0e7c70; }</mj-style>
+  </mj-head>
+  <mj-body width="600px" background-color="#eaf4f3">
+    <mj-section padding="28px 0 12px"><mj-column><mj-image css-class="nx-logo" src="{{unidade.logoUrl}}" alt="{{unidade.nome}}" width="140px" align="center" padding="0 25px"></mj-image></mj-column></mj-section>
+    <mj-section background-color="#ffffff" border-radius="16px 16px 0 0" padding="28px 16px 8px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" line-height="1.6" color="#111827" align="center" font-weight="700" letter-spacing="0.5px" padding="0 25px 12px"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#ccfbf1;color:#0e7c70;">Certificado</span></mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="26px" line-height="1.25" color="#0b1b3f" align="center" font-weight="700" padding="0 25px">Seu certificado está pronto</mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="0 16px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" padding="8px 25px">Olá, {{participante.primeiroNome}}!<br><br>Obrigado por participar de <strong>{{evento.titulo}}</strong>. O seu certificado está em anexo, em PDF.</mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="8px 41px 0"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" container-background-color="#f0fdfa" padding="12px 20px">Código de validação: <strong style="color:#0b1b3f;">{{certificado.codigo}}</strong><br>Qualquer pessoa pode conferir a autenticidade no link abaixo.</mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="4px 16px 0"><mj-column><mj-button css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" background-color="#0e7c70" color="#ffffff" border="none" border-radius="999px" font-size="15px" font-weight="600" inner-padding="12px 24px" href="{{certificado.urlValidacao}}" align="center" padding="6px 25px">Validar certificado</mj-button></mj-column></mj-section>
+    <mj-section background-color="#ffffff" border-radius="0 0 16px 16px" padding="0 0 20px"><mj-column><mj-spacer height="4px"></mj-spacer></mj-column></mj-section>
+    <mj-section css-class="nx-rodape" background-color="#eaf4f3" padding="16px 0 28px">
+      <mj-column>
+        <mj-text align="center" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" line-height="1.6" color="#5b6475">
+          <strong style="color:#0b1b3f;">{{unidade.nome}}</strong><br>
+          Você recebeu este e-mail por causa da sua inscrição em um evento da {{unidade.nome}}.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

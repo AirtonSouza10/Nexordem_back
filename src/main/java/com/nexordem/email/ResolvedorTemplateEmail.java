@@ -14,13 +14,15 @@ import com.nexordem.mailing.entidade.TemplateMailing;
 import com.nexordem.mailing.repository.TemplateMailingRepository;
 import com.nexordem.mailing.service.EditorEmailService;
 import com.nexordem.repository.ModeloEmailRepository;
+import com.nexordem.variaveis.Condicoes;
 import com.nexordem.variaveis.MotorVariaveis;
 
 import lombok.RequiredArgsConstructor;
 
 /**
- * Escolhe o template de um e-mail do evento: o personalizado do evento, senao o padrao da unidade organizadora,
- * senao o padrao do sistema e, enquanto nao houver template, o modelo antigo (ModeloEmail) da finalidade. Tambem
+ * Escolhe o template de um e-mail do evento, nesta ordem: o personalizado do evento; o padrao da unidade
+ * organizadora; o modelo antigo (ModeloEmail) que a propria unidade criou; o padrao do sistema; o modelo antigo
+ * do sistema. Tambem
  * renderiza o escolhido com os dados de uma inscricao.
  */
 @Component
@@ -70,14 +72,16 @@ public class ResolvedorTemplateEmail {
                 return Optional.of(new Resolucao(OrigemTemplateEmail.UNIDADE, daUnidade.get(), null));
             }
         }
+        // modelo antigo alterado pela unidade vale mais que o padrao do sistema (nao perde o que a unidade fez)
+        List<ModeloEmail> antigos = temLegado(finalidade) ? modelos.ativosPara(finalidade.legado(), unidadeId)
+                : List.of();
+        if (!antigos.isEmpty() && antigos.get(0).getUnidade() != null) {
+            return Optional.of(new Resolucao(OrigemTemplateEmail.LEGADO, null, antigos.get(0)));
+        }
         Optional<TemplateMailing> doSistema = templates.padraoDoSistema(finalidade);
         if (doSistema.isPresent()) {
             return Optional.of(new Resolucao(OrigemTemplateEmail.SISTEMA, doSistema.get(), null));
         }
-        if (!temLegado(finalidade)) {
-            return Optional.empty();
-        }
-        List<ModeloEmail> antigos = modelos.ativosPara(finalidade.legado(), unidadeId);
         return antigos.isEmpty() ? Optional.empty()
                 : Optional.of(new Resolucao(OrigemTemplateEmail.LEGADO, null, antigos.get(0)));
     }
@@ -105,9 +109,10 @@ public class ResolvedorTemplateEmail {
     public static Renderizado renderizarTemplate(String assunto, String preHeader, String html,
             FinalidadeEmailEvento finalidade, ContextoEmail.Contexto ctx) {
         String corpo = ModeloVisualEvento.renderizar(html, ctx.valores(), ctx.brutos());
-        corpo = EditorEmailService.inserirPreHeader(corpo, MotorVariaveis.texto(preHeader, ctx.valores()));
+        corpo = EditorEmailService.inserirPreHeader(corpo,
+                MotorVariaveis.texto(Condicoes.secoes(preHeader, ctx.valores(), ctx.brutos()), ctx.valores()));
         String a = assunto == null || assunto.isBlank() ? assuntoPadrao(finalidade) : assunto;
-        String pronto = MotorVariaveis.texto(a, ctx.valores());
+        String pronto = MotorVariaveis.texto(Condicoes.secoes(a, ctx.valores(), ctx.brutos()), ctx.valores());
         return new Renderizado(pronto.length() > 250 ? pronto.substring(0, 250) : pronto, corpo);
     }
 
