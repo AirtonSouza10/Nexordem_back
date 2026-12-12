@@ -1,0 +1,5 @@
+Fontes do editor visual de certificados (SIL Open Font License 1.1; licenca de cada familia no *-OFL.txt).
+Playfair Display, EB Garamond, Great Vibes e Montserrat: arquivos estaticos, subconjunto "latin", dos pacotes
+Fontsource 5.3.1 (@fontsource/*), sem alteracao. Inter: as mesmas fontes de resources/fontes, em woff2.
+Fontes estaticas (nao variaveis) para o Chromium embutir TrueType no PDF (fonte variavel vira Type 3).
+A lista tem de bater com FONTES_CERTIFICADO (front, design-certificado.ts) e FontesCertificado.java.

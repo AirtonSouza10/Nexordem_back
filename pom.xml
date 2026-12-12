@@ -103,6 +103,12 @@
 			<version>3.5.3</version>
 		</dependency>
 		<!-- PDF a partir de HTML/CSS (lista de presenca e certificados) -->
+		<!-- Certificados do editor visual: o mesmo HTML do editor vira PDF no Chromium (headless) -->
+		<dependency>
+			<groupId>com.microsoft.playwright</groupId>
+			<artifactId>playwright</artifactId>
+			<version>1.63.0</version>
+		</dependency>
 		<dependency>
 			<groupId>io.github.openhtmltopdf</groupId>
 			<artifactId>openhtmltopdf-pdfbox</artifactId>

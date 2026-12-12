@@ -66,6 +66,15 @@ Para gerar o jar: `./mvnw clean package` e depois `java -jar target/nexordem-bac
 | `MAIL_FROM` | remetente dos e-mails | `Nexordem <nao-responda@nexordem.local>` |
 | `EMAIL_ENVIO_HABILITADO` | `false` deixa os e-mails na fila sem enviar (útil em homologação) | `true` |
 | `EMAIL_LIMITE_POR_MINUTO`, `EMAIL_MAX_TENTATIVAS` | ritmo da fila de e-mails e tentativas antes de marcar falha | 30, 3 |
+| `CHROMIUM_PATH` | executável do Chromium (headless shell) que gera os certificados do editor visual; vazio = procura em `PLAYWRIGHT_BROWSERS_PATH` (padrão `/opt/pw-browsers`) | vazio |
+| `CHROMIUM_PAGINAS` | quantos navegadores geram certificados do editor visual em paralelo (cada um usa ~150 MB) | 2 |
+
+**Certificados do editor visual (Chromium).** O PDF sai de um Chromium headless controlado pelo Playwright Java,
+com a mesma função de render do editor do front (`resources/certificados/render/render-certificado.js`, gerado por
+`npm run certificado:render` no front; não edite à mão). No servidor, instale o navegador uma vez:
+`npx playwright@1.63.0 install --with-deps chromium-headless-shell` (ou use uma imagem com `/opt/pw-browsers`) e,
+se ficar em outro lugar, aponte `CHROMIUM_PATH`. A página do Chromium não acessa a rede: só as fontes embutidas e os
+arquivos do próprio sistema, servidos pelo backend. Os navegadores fecham depois de 5 minutos parados.
 
 `JWT_SECRET` também assina os links de descadastro dos e-mails de campanha: trocar o segredo invalida os links
 já enviados.

@@ -199,6 +199,18 @@ public class ModeloCertificadoService {
         }
     }
 
+    /** So administradores e gestores usam o editor de certificados. */
+    public void exigirEditorCertificados() {
+        exigirGestorOuAdmin();
+    }
+
+    /** Arquivo enviado como fundo/imagem que o usuario pode usar no design do certificado (senao, 404). */
+    @Transactional(readOnly = true)
+    public Arquivo arquivoParaDesign(UUID id) {
+        exigirGestorOuAdmin();
+        return fundoAcessivel(id);
+    }
+
     /** O fundo enviado pelo proprio usuario ou usado por um modelo que ele ve; senao, 404. */
     private Arquivo fundoAcessivel(UUID id) {
         Arquivo a = arquivoRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Fundo", id));
