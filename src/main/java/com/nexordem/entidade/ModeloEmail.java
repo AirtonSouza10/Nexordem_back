@@ -57,4 +57,16 @@ public class ModeloEmail extends EntidadeBase {
     /** Texto do modelo simples guardado ao passar para o editor visual (volta se o visual for desfeito). */
     @Column(name = "corpo_simples", columnDefinition = "text")
     private String corpoSimples;
+
+    /** Migrado para os templates: continua guardado, mas nao e mais escolhido nos envios. */
+    @Column(name = "migrado_em")
+    private java.time.LocalDateTime migradoEm;
+
+    /** Template principal criado na migracao (nulo quando o template de fabrica o substituiu). */
+    @Column(name = "template_id")
+    private Long templateId;
+
+    public boolean isMigrado() {
+        return migradoEm != null;
+    }
 }

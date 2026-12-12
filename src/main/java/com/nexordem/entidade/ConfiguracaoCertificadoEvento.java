@@ -46,6 +46,19 @@ public class ConfiguracaoCertificadoEvento {
     @JoinColumn(name = "modelo_organizador_id")
     private ModeloCertificado modeloOrganizador;
 
+    /** Template do editor visual (tem precedencia sobre o modelo antigo do mesmo tipo). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_participante_id")
+    private CertificadoTemplate templateParticipante;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_palestrante_id")
+    private CertificadoTemplate templatePalestrante;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_organizador_id")
+    private CertificadoTemplate templateOrganizador;
+
     @Column(name = "texto_participante", columnDefinition = "text")
     private String textoParticipante;
 

@@ -1,0 +1,341 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 297,
+  "altura": 210,
+  "orientacao": "PAISAGEM"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "nome": "Frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#ffffff"
+   },
+   "elementos": [
+    {
+     "id": "faixa",
+     "nome": "Faixa lateral",
+     "tipo": "forma",
+     "x": 0,
+     "y": 0,
+     "largura": 80,
+     "altura": 210,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#0b1b3f"
+     },
+     "travado": true
+    },
+    {
+     "id": "filete",
+     "nome": "Filete",
+     "tipo": "forma",
+     "x": 80,
+     "y": 0,
+     "largura": 2,
+     "altura": 210,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#12a594"
+     },
+     "travado": true
+    },
+    {
+     "id": "logo",
+     "nome": "Logotipo para fundo escuro",
+     "tipo": "logotipo",
+     "x": 12,
+     "y": 16,
+     "largura": 56,
+     "altura": 20,
+     "props": {
+      "chave": "unidade.logoFundoEscuro",
+      "ajuste": "conter"
+     }
+    },
+    {
+     "id": "unidade",
+     "nome": "Unidade",
+     "tipo": "texto",
+     "x": 12,
+     "y": 44,
+     "largura": 62,
+     "altura": 12,
+     "props": {
+      "texto": "{{unidade.descricao}}",
+      "fonte": "Montserrat",
+      "tamanho": 8.5,
+      "peso": 600,
+      "cor": "#3dd6c3",
+      "maiusculas": true,
+      "espacamento": 0.15,
+      "entrelinha": 1.3
+     }
+    },
+    {
+     "id": "titulo",
+     "nome": "Título",
+     "tipo": "texto",
+     "x": 12,
+     "y": 58,
+     "largura": 64,
+     "altura": 26,
+     "props": {
+      "texto": "Certificado",
+      "fonte": "Inter",
+      "tamanho": 26,
+      "peso": 700,
+      "cor": "#ffffff",
+      "entrelinha": 1.05
+     },
+     "editavel": true
+    },
+    {
+     "id": "fundo-qr",
+     "nome": "Fundo do QR code",
+     "tipo": "forma",
+     "x": 10.5,
+     "y": 155.5,
+     "largura": 27,
+     "altura": 27,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#ffffff",
+      "raio": 1
+     },
+     "travado": true
+    },
+    {
+     "id": "qr",
+     "nome": "QR code de validação",
+     "tipo": "qrcode",
+     "x": 12,
+     "y": 157,
+     "largura": 24,
+     "altura": 24,
+     "props": {
+      "conteudo": "{{certificado.urlValidacao}}",
+      "cor": "#0b1b3f"
+     }
+    },
+    {
+     "id": "codigo",
+     "nome": "Código de validação",
+     "tipo": "texto",
+     "x": 12,
+     "y": 185,
+     "largura": 62,
+     "altura": 5,
+     "props": {
+      "texto": "Código {{certificado.codigo}}",
+      "fonte": "Inter",
+      "tamanho": 7,
+      "cor": "#c9d2e3"
+     }
+    },
+    {
+     "id": "intro",
+     "nome": "Certificamos que",
+     "tipo": "texto",
+     "x": 96,
+     "y": 34,
+     "largura": 183,
+     "altura": 7,
+     "props": {
+      "texto": "Certificamos que",
+      "fonte": "Inter",
+      "tamanho": 11,
+      "peso": 600,
+      "cor": "#0e7c70",
+      "maiusculas": true,
+      "espacamento": 0.18,
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "nome",
+     "nome": "Nome do participante",
+     "tipo": "texto",
+     "x": 96,
+     "y": 43,
+     "largura": 183,
+     "altura": 16,
+     "props": {
+      "texto": "{{participante.nome}}",
+      "fonte": "Inter",
+      "tamanho": 28,
+      "cor": "#0b1b3f",
+      "alinhamento": "esquerda",
+      "vertical": "meio",
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 10,
+      "quebrar": false,
+      "peso": 700
+     }
+    },
+    {
+     "id": "corpo",
+     "nome": "Texto do certificado",
+     "tipo": "texto",
+     "x": 96,
+     "y": 63,
+     "largura": 183,
+     "altura": 40,
+     "props": {
+      "texto": "{{certificado.texto}}",
+      "fonte": "Inter",
+      "tamanho": 12.5,
+      "cor": "#111827",
+      "alinhamento": "esquerda",
+      "vertical": "meio",
+      "entrelinha": 1.55,
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 9
+     }
+    },
+    {
+     "id": "data",
+     "nome": "Local e data",
+     "tipo": "texto",
+     "x": 96,
+     "y": 107,
+     "largura": 183,
+     "altura": 7,
+     "props": {
+      "texto": "{{unidade.cidade}}, {{certificado.dataEmissao}}.",
+      "fonte": "Inter",
+      "tamanho": 10.5,
+      "cor": "#5b6475",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "assinaturas",
+     "nome": "Assinaturas do evento",
+     "tipo": "assinaturas",
+     "x": 96,
+     "y": 124,
+     "largura": 183,
+     "altura": 32,
+     "props": {
+      "fonte": "Inter",
+      "tamanho": 10,
+      "cor": "#111827",
+      "alinhamento": "esquerda",
+      "mostrarImagem": true,
+      "mostrarCargo": true,
+      "corLinha": "#12a594"
+     }
+    },
+    {
+     "id": "url",
+     "nome": "Endereço de validação",
+     "tipo": "texto",
+     "x": 96,
+     "y": 162,
+     "largura": 183,
+     "altura": 5,
+     "props": {
+      "texto": "Autenticidade: {{certificado.urlValidacao}}",
+      "fonte": "Inter",
+      "tamanho": 7,
+      "cor": "#5b6475"
+     }
+    },
+    {
+     "id": "parceiros",
+     "nome": "Parceiros do evento",
+     "tipo": "logotipo",
+     "x": 96,
+     "y": 178,
+     "largura": 183,
+     "altura": 14,
+     "props": {
+      "chave": "evento.parceiros",
+      "ajuste": "conter"
+     }
+    }
+   ]
+  },
+  {
+   "id": "verso",
+   "nome": "Verso",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#ffffff"
+   },
+   "elementos": [
+    {
+     "id": "titulo-verso",
+     "nome": "Título do verso",
+     "tipo": "texto",
+     "x": 22,
+     "y": 18,
+     "largura": 253,
+     "altura": 10,
+     "props": {
+      "texto": "Programação",
+      "fonte": "Inter",
+      "tamanho": 18,
+      "peso": 700,
+      "cor": "#0b1b3f",
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "evento-verso",
+     "nome": "Nome do evento",
+     "tipo": "texto",
+     "x": 22,
+     "y": 29,
+     "largura": 253,
+     "altura": 7,
+     "props": {
+      "texto": "{{evento.titulo}} · {{evento.periodo}}",
+      "fonte": "Inter",
+      "tamanho": 10,
+      "cor": "#5b6475",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "programacao",
+     "nome": "Programação do evento",
+     "tipo": "programacao",
+     "x": 22,
+     "y": 42,
+     "largura": 253,
+     "altura": 140,
+     "props": {
+      "fonte": "Inter",
+      "tamanho": 9.5,
+      "cor": "#111827",
+      "corCabecalho": "#e7f6f4",
+      "corTextoCabecalho": "#0b1b3f",
+      "corLinhas": "#d6dce6"
+     }
+    },
+    {
+     "id": "codigo-verso",
+     "nome": "Código de validação",
+     "tipo": "texto",
+     "x": 22,
+     "y": 192,
+     "largura": 253,
+     "altura": 6,
+     "props": {
+      "texto": "Certificado {{certificado.codigo}} · confira em {{certificado.urlValidacao}}",
+      "fonte": "Inter",
+      "tamanho": 8,
+      "cor": "#5b6475",
+      "vertical": "meio"
+     }
+    }
+   ]
+  }
+ ]
+}

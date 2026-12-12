@@ -1,5 +1,9 @@
 package com.nexordem.certificado;
 
+import com.nexordem.variaveis.CatalogoVariaveis;
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.Formatadores;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -41,9 +45,6 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class ContextoCertificado {
 
-    public record Variavel(String nome, String descricao, String exemplo) {
-    }
-
     /** Assinatura configurada no evento. arquivoId = imagem da assinatura (opcional). */
     public record Assinatura(String nome, String cargo, UUID arquivoId) {
     }
@@ -67,40 +68,6 @@ public class ContextoCertificado {
     private static final DateTimeFormatter EXTENSO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", PT_BR);
     private static final DateTimeFormatter DIA_MES = DateTimeFormatter.ofPattern("d 'de' MMMM", PT_BR);
     private static final DateTimeFormatter DATA_CURTA = DateTimeFormatter.ofPattern("dd/MM/yyyy", PT_BR);
-
-    public static final List<Variavel> VARIAVEIS = List.of(
-            new Variavel("participante.nome", "Nome completo", "Maria Aparecida Souza"),
-            new Variavel("participante.cpf", "CPF completo", "123.456.789-09"),
-            new Variavel("participante.cpfMascarado", "CPF mascarado", "***.456.789-**"),
-            new Variavel("participante.oab", "Número da OAB", "12345/DF"),
-            new Variavel("evento.titulo", "Título do evento", "Seminário de Direito Digital"),
-            new Variavel("evento.tipo", "Tipo (palestra, curso...)", "seminário"),
-            new Variavel("evento.dataInicio", "Data de início por extenso", "7 de dezembro de 2026"),
-            new Variavel("evento.dataFim", "Data de término por extenso", "9 de dezembro de 2026"),
-            new Variavel("evento.periodo", "Período por extenso, com preposição", "de 7 a 9 de dezembro de 2026"),
-            new Variavel("evento.local", "Local", "Auditório da Subseção"),
-            new Variavel("evento.cargaHoraria", "Carga horária total do evento", "12 horas"),
-            new Variavel("certificado.tipo", "Tipo do certificado", "Participante"),
-            new Variavel("certificado.funcao", "Função (participante, palestrante, organizador(a)...)", "participante"),
-            new Variavel("certificado.atividade", "Atividade/sessão em que atuou (equipe)", ""),
-            new Variavel("certificado.cargaHoraria", "Carga horária certificada", "12 horas"),
-            new Variavel("certificado.codigo", "Código de validação", "8F2K-91QX-7TZ3"),
-            new Variavel("certificado.urlValidacao", "Link de validação", "https://exemplo/validar/8F2K-91QX-7TZ3"),
-            new Variavel("certificado.dataEmissao", "Data de emissão por extenso", "10 de dezembro de 2026"),
-            new Variavel("unidade.nome", "Nome da unidade", "Ceilândia"),
-            new Variavel("unidade.descricao", "Unidade com o tipo (Subseção de...)", "Subseção de Ceilândia"),
-            new Variavel("unidade.cidade", "Cidade da unidade", "Ceilândia"),
-            new Variavel("comissao.nome", "Comissão organizadora", "Comissão de Direito Digital"),
-            new Variavel("certificado.texto", "Texto do certificado (configurado no evento)", ""),
-            new Variavel("certificado.qrcode", "QR code que abre a validação", ""),
-            new Variavel("assinaturas", "Bloco com as assinaturas configuradas no evento", ""),
-            new Variavel("evento.programacao", "Tabela da programação (para o verso)", ""),
-            new Variavel("unidade.logo", "Logotipo da unidade (versão principal)", ""),
-            new Variavel("unidade.logoFundoEscuro", "Logotipo da unidade para fundo escuro", ""),
-            new Variavel("unidade.simbolo", "Símbolo da unidade", ""),
-            new Variavel("unidade.logoMonocromatico", "Logotipo monocromático da unidade", ""),
-            new Variavel("sistema.logo", "Logotipo do Nexordem", ""),
-            new Variavel("evento.parceiros", "Logotipos dos parceiros e apoiadores", ""));
 
     /** Textos padrao: vao depois de "Certificamos que NOME". */
     public static final String TEXTO_PARTICIPANTE = "participou do evento “{{evento.titulo}}”, promovido pela"
@@ -151,6 +118,12 @@ public class ContextoCertificado {
         v.put("certificado.codigo", d.codigo());
         v.put("certificado.urlValidacao", urlValidacao(d.codigo()));
         v.put("certificado.dataEmissao", d.emitidoEm().format(EXTENSO));
+        // valores de origem para as formatacoes ({{certificado.dataEmissao | data:"dd/MM/yyyy"}})
+        v.put("evento.dataInicio" + Formatadores.BRUTO, e.getDataInicio().toString());
+        v.put("evento.dataFim" + Formatadores.BRUTO, e.getDataFim().toString());
+        v.put("evento.cargaHoraria" + Formatadores.BRUTO, String.valueOf(e.getCargaHorariaTotal()));
+        v.put("certificado.cargaHoraria" + Formatadores.BRUTO, String.valueOf(d.cargaHoraria()));
+        v.put("certificado.dataEmissao" + Formatadores.BRUTO, d.emitidoEm().toString());
         unidade(v, e.getUnidade());
         v.put("comissao.nome", e.getComissao() == null ? "" : e.getComissao().getNome());
 
@@ -171,7 +144,7 @@ public class ContextoCertificado {
      */
     public Contexto ficticio(TemplateCertificado template, String textoTemplate, Long unidadeId) {
         Map<String, String> v = new LinkedHashMap<>();
-        VARIAVEIS.forEach(x -> v.put(x.nome(), x.exemplo()));
+        v.putAll(CatalogoVariaveis.exemplos(ContextoVariaveis.CERTIFICADO));
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("certificado.texto", template.texto(textoTemplate == null ? TEXTO_PARTICIPANTE : textoTemplate, v));
         brutos.put("certificado.qrcode", qrcode(v.get("certificado.urlValidacao")));

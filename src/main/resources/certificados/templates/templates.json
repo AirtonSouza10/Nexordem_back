@@ -1,0 +1,44 @@
+[
+ {
+  "chave": "classico",
+  "nome": "Clássico",
+  "categoria": "PARTICIPACAO",
+  "descricao": "Moldura clássica, nome manuscrito e programação no verso.",
+  "orientacao": "PAISAGEM"
+ },
+ {
+  "chave": "moderno",
+  "nome": "Moderno",
+  "categoria": "PARTICIPACAO",
+  "descricao": "Faixa lateral azul-marinho com o QR code e programação no verso.",
+  "orientacao": "PAISAGEM"
+ },
+ {
+  "chave": "institucional",
+  "nome": "Institucional",
+  "categoria": "PARTICIPACAO",
+  "descricao": "Logotipo no topo, texto centralizado e faixa de validação no rodapé.",
+  "orientacao": "PAISAGEM"
+ },
+ {
+  "chave": "minimalista",
+  "nome": "Minimalista",
+  "categoria": "PARTICIPACAO",
+  "descricao": "Muito espaço em branco, nome em destaque e um toque de cor.",
+  "orientacao": "PAISAGEM"
+ },
+ {
+  "chave": "moldura-dourada",
+  "nome": "Moldura dourada",
+  "categoria": "PARTICIPACAO",
+  "descricao": "Moldura art déco dourada, tipografia serifada e nome manuscrito.",
+  "orientacao": "PAISAGEM"
+ },
+ {
+  "chave": "retrato-palestrante",
+  "nome": "Retrato para palestrante",
+  "categoria": "PALESTRANTE",
+  "descricao": "Página em pé com faixa no topo, para palestrantes e convidados.",
+  "orientacao": "RETRATO"
+ }
+]

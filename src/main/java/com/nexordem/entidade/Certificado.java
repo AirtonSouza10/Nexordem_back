@@ -67,6 +67,10 @@ public class Certificado extends EntidadeBase {
     @Column(name = "hash_arquivo", length = 64, columnDefinition = "bpchar(64)")
     private String hashArquivo;
 
+    /** Versao do template do editor visual com que o PDF saiu (nula: modelo antigo ou emitido antes). */
+    @Column(name = "template_versao_id")
+    private Long templateVersaoId;
+
     @Column(nullable = false)
     private int versao = 1;
 

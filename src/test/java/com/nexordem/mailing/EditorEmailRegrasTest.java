@@ -20,7 +20,7 @@ import com.nexordem.exceptions.NegocioException;
 import com.nexordem.mailing.dto.ChecagemEmailDTO;
 import com.nexordem.mailing.dto.VerificacaoEmailDTO;
 import com.nexordem.mailing.email.ChecagensEmail;
-import com.nexordem.mailing.email.MotorVariaveis;
+import com.nexordem.variaveis.MotorVariaveis;
 import com.nexordem.mailing.email.SanitizadorHtmlEmail;
 import com.nexordem.mailing.email.TextoPlano;
 import com.nexordem.mailing.service.OtimizadorImagem;
@@ -128,7 +128,7 @@ class EditorEmailRegrasTest {
     }
 
     @Test
-    void assuntoVazioBloqueiaEAlertasNaoBloqueiam() {
+    void assuntoVazioEVariavelDesconhecidaBloqueiamEAlertasNao() {
         String html = """
                 <a href="{{link.descadastro}}">sair</a>
                 <img src="https://x.com/banner.png" width="600"><img src="https://x.com/fb.png" width="24">
@@ -144,8 +144,19 @@ class EditorEmailRegrasTest {
         assertThat(v.itens().get(2).exemplos()).containsExactly("vazio", "sem endereco");
         assertThat(v.itens().get(4).exemplos()).containsExactly("{{contato.inexistente}}");
 
-        VerificacaoEmailDTO alertas = ChecagensEmail.verificar("Novidades", html, CONHECIDAS);
+        // variavel desconhecida bloqueia o envio; sem ela, os alertas que sobram nao bloqueiam
+        assertThat(ChecagensEmail.verificar("Novidades", html, CONHECIDAS).podeEnviar()).isFalse();
+        VerificacaoEmailDTO alertas = ChecagensEmail.verificar("Novidades",
+                html.replace("{{contato.inexistente}}", ""), CONHECIDAS);
         assertThat(alertas.podeEnviar()).isTrue();
+    }
+
+    @Test
+    void variavelDesconhecidaNoAssuntoTambemBloqueia() {
+        VerificacaoEmailDTO v = ChecagensEmail.verificar("Oi {{contato.apelido}}",
+                "<a href=\"{{link.descadastro}}\">sair</a>", CONHECIDAS);
+        assertThat(v.podeEnviar()).isFalse();
+        assertThat(v.itens()).extracting(ChecagemEmailDTO::codigo).containsExactly("VARIAVEL_DESCONHECIDA");
     }
 
     @Test

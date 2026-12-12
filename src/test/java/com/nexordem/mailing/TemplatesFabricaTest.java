@@ -26,7 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
 /** Renderizacao dos templates de fabrica: HTML valido e atualizado, CSS inline, 600px e descadastro no rodape. */
 class TemplatesFabricaTest {
 
-    private static final Set<String> VARIAVEIS = ContextoMailing.PADRAO.stream().map(ContextoMailing.Variavel::nome)
+    private static final Set<String> VARIAVEIS = com.nexordem.variaveis.CatalogoVariaveis
+            .de(com.nexordem.variaveis.ContextoVariaveis.MAILING_CONTATO).stream()
+            .map(com.nexordem.variaveis.DefinicaoVariavel::chave)
             .collect(Collectors.toSet());
 
     private static List<TemplatesFabrica.Definicao> definicoes() {

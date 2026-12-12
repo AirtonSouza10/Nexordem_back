@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nexordem.controller.RequestMappingConstants;
+import com.nexordem.mailing.service.TemplatesEventoFabrica;
 import com.nexordem.mailing.service.TemplatesFabrica;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,7 +35,9 @@ public class PublicoMailingController {
     @Operation(summary = "Miniatura de um template de fábrica")
     @GetMapping("/miniaturas/{nome:[a-z0-9-]+\\.jpg}")
     public ResponseEntity<byte[]> miniatura(@PathVariable String nome) {
-        return arquivo("miniaturas/" + nome);
+        // os de evento ficam junto dos MJML dos e-mails dos eventos
+        return nome.startsWith("evento-") ? arquivo("../../" + TemplatesEventoFabrica.PASTA + "miniaturas/" + nome)
+                : arquivo("miniaturas/" + nome);
     }
 
     private static ResponseEntity<byte[]> arquivo(String caminho) {

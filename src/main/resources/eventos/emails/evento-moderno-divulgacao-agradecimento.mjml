@@ -1,0 +1,23 @@
+<mjml>
+  <mj-head>
+    <mj-attributes><mj-all font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"></mj-all></mj-attributes>
+    <mj-style>a { color: #0e7c70; }</mj-style>
+  </mj-head>
+  <mj-body width="600px" background-color="#eaf4f3">
+    <mj-section padding="28px 0 12px"><mj-column><mj-image css-class="nx-logo" src="{{unidade.logoUrl}}" alt="{{unidade.nome}}" width="140px" align="center" padding="0 25px"></mj-image></mj-column></mj-section>
+    <mj-section background-color="#ffffff" border-radius="16px 16px 0 0" padding="28px 16px 8px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" line-height="1.6" color="#111827" align="center" font-weight="700" letter-spacing="0.5px" padding="0 25px 12px"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#ccfbf1;color:#0e7c70;">Obrigado</span></mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="26px" line-height="1.25" color="#0b1b3f" align="center" font-weight="700" padding="0 25px">Obrigado pela participação</mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="0 16px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" padding="8px 25px">Olá, {{participante.primeiroNome}}!<br><br>Obrigado por participar de <strong>{{evento.titulo}}</strong>. Compartilhe aqui os materiais, as gravações e o que vem por aí.</mj-text></mj-column></mj-section>
+    <mj-section css-class="nx-se-certificado__codigo" background-color="#ffffff" padding="8px 41px 0"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" container-background-color="#f0fdfa" padding="12px 20px">Seu certificado já está disponível. Código de validação: <strong style="color:#0b1b3f;">{{certificado.codigo}}</strong></mj-text></mj-column></mj-section>
+    <mj-section css-class="nx-se-certificado__codigo" background-color="#ffffff" padding="4px 16px 0"><mj-column><mj-button css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" background-color="#0e7c70" color="#ffffff" border="none" border-radius="999px" font-size="15px" font-weight="600" inner-padding="12px 24px" href="{{certificado.urlValidacao}}" align="center" padding="6px 25px">Validar certificado</mj-button></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="4px 16px 0"><mj-column><mj-button css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" background-color="#ffffff" color="#0e7c70" border="1px solid #0e7c70" border-radius="999px" font-size="15px" font-weight="600" inner-padding="12px 24px" href="{{evento.link}}" align="center" padding="6px 25px">Página do evento</mj-button></mj-column></mj-section>
+    <mj-section background-color="#ffffff" border-radius="0 0 16px 16px" padding="0 0 20px"><mj-column><mj-spacer height="4px"></mj-spacer></mj-column></mj-section>
+    <mj-section css-class="nx-rodape" background-color="#eaf4f3" padding="16px 0 28px">
+      <mj-column>
+        <mj-text align="center" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" line-height="1.6" color="#5b6475">
+          <strong style="color:#0b1b3f;">{{unidade.nome}}</strong><br>
+          Você recebeu este comunicado porque participa de um evento da {{unidade.nome}}.<br><a href="{{link.descadastro}}" style="color:#5b6475;text-decoration:underline;">Não quero mais receber comunicados</a>
+        </mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

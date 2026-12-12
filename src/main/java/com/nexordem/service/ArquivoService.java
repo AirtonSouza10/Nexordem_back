@@ -58,6 +58,7 @@ public class ArquivoService {
                 case PDF -> "Envie um arquivo PDF.";
                 case IMAGEM_OU_PDF -> "Envie uma imagem (PNG, JPG ou WebP) ou um PDF.";
                 case LOGOTIPO -> "Envie um logotipo SVG, PNG, JPG ou WebP.";
+                case FONTE -> "Envie uma fonte TTF, OTF, WOFF ou WOFF2.";
             });
         }
         long maximo = TipoUpload.tamanhoMaximo(contentType);
@@ -136,6 +137,21 @@ public class ArquivoService {
         if (pareceSvg(b)) {
             return "image/svg+xml";
         }
+        if (b.length >= 4) {
+            int m = ((b[0] & 0xFF) << 24) | ((b[1] & 0xFF) << 16) | ((b[2] & 0xFF) << 8) | (b[3] & 0xFF);
+            if (m == 0x00010000 || m == 0x74727565) {
+                return "font/ttf";
+            }
+            if (m == 0x4F54544F) {
+                return "font/otf";
+            }
+            if (m == 0x774F4646) {
+                return "font/woff";
+            }
+            if (m == 0x774F4632) {
+                return "font/woff2";
+            }
+        }
         return null;
     }
 
@@ -154,6 +170,10 @@ public class ArquivoService {
             case "image/webp" -> ".webp";
             case "application/pdf" -> ".pdf";
             case "image/svg+xml" -> ".svg";
+            case "font/ttf" -> ".ttf";
+            case "font/otf" -> ".otf";
+            case "font/woff" -> ".woff";
+            case "font/woff2" -> ".woff2";
             default -> "";
         };
     }

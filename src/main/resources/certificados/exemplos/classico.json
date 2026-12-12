@@ -1,0 +1,324 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 297,
+  "altura": 210,
+  "orientacao": "PAISAGEM"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#fbf8f1"
+   },
+   "elementos": [
+    {
+     "id": "moldura",
+     "nome": "Moldura",
+     "tipo": "moldura",
+     "x": 0,
+     "y": 0,
+     "largura": 297,
+     "altura": 210,
+     "travado": true,
+     "props": {
+      "chave": "classica",
+      "cor": "#b08d57"
+     }
+    },
+    {
+     "id": "titulo",
+     "tipo": "texto",
+     "x": 30,
+     "y": 30,
+     "largura": 237,
+     "altura": 22,
+     "props": {
+      "texto": "CERTIFICADO",
+      "fonte": "Playfair Display",
+      "tamanho": 42,
+      "peso": 700,
+      "cor": "#1f2a44",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "espacamento": 0.16,
+      "quebrar": false
+     },
+     "nome": "Título"
+    },
+    {
+     "id": "subtitulo",
+     "tipo": "texto",
+     "x": 30,
+     "y": 53,
+     "largura": 237,
+     "altura": 8,
+     "props": {
+      "texto": "DE PARTICIPAÇÃO",
+      "fonte": "Montserrat",
+      "tamanho": 11,
+      "peso": 600,
+      "cor": "#b08d57",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "espacamento": 0.32
+     },
+     "nome": "Subtítulo"
+    },
+    {
+     "id": "certificamos",
+     "tipo": "texto",
+     "x": 30,
+     "y": 69,
+     "largura": 237,
+     "altura": 9,
+     "props": {
+      "texto": "Certificamos que",
+      "fonte": "EB Garamond",
+      "tamanho": 16,
+      "italico": true,
+      "cor": "#374151",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     },
+     "nome": "Certificamos que"
+    },
+    {
+     "id": "nome",
+     "tipo": "texto",
+     "x": 38,
+     "y": 79,
+     "largura": 221,
+     "altura": 26,
+     "props": {
+      "texto": "{{participante.nome}}",
+      "fonte": "Great Vibes",
+      "tamanho": 50,
+      "cor": "#1f2a44",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "entrelinha": 1.1,
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 22,
+      "quebrar": false,
+      "espacoPalavras": 0.12
+     },
+     "nome": "Nome do participante"
+    },
+    {
+     "id": "linha-nome",
+     "tipo": "forma",
+     "x": 73,
+     "y": 106,
+     "largura": 151,
+     "altura": 0,
+     "props": {
+      "forma": "linha",
+      "borda": "#b08d57",
+      "espessura": 0.3
+     },
+     "nome": "Linha do nome"
+    },
+    {
+     "id": "oab",
+     "tipo": "texto",
+     "x": 73,
+     "y": 107.5,
+     "largura": 151,
+     "altura": 5,
+     "condicao": "participante.oab",
+     "props": {
+      "texto": "OAB {{participante.oab}}",
+      "fonte": "Montserrat",
+      "tamanho": 8,
+      "peso": 500,
+      "cor": "#6b7280",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "espacamento": 0.08
+     },
+     "nome": "OAB"
+    },
+    {
+     "id": "corpo",
+     "tipo": "texto",
+     "x": 40,
+     "y": 115,
+     "largura": 217,
+     "altura": 26,
+     "props": {
+      "texto": "participou do evento <b>“{{evento.titulo}}”</b>, promovido pela {{unidade.descricao}}, realizado {{evento.periodo}}, com carga horária de {{certificado.cargaHoraria}}.",
+      "fonte": "EB Garamond",
+      "tamanho": 14.5,
+      "cor": "#1f2937",
+      "alinhamento": "centro",
+      "vertical": "topo",
+      "entrelinha": 1.4
+     },
+     "nome": "Texto do certificado"
+    },
+    {
+     "id": "data",
+     "tipo": "texto",
+     "x": 40,
+     "y": 143,
+     "largura": 217,
+     "altura": 6,
+     "props": {
+      "texto": "{{unidade.cidade}}, {{certificado.dataEmissao}}.",
+      "fonte": "Montserrat",
+      "tamanho": 9.5,
+      "cor": "#4b5563",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     },
+     "nome": "Local e data"
+    },
+    {
+     "id": "assinaturas",
+     "nome": "Assinaturas",
+     "tipo": "assinaturas",
+     "x": 40,
+     "y": 152,
+     "largura": 190,
+     "altura": 32,
+     "props": {
+      "fonte": "Montserrat",
+      "tamanho": 8.5,
+      "peso": 600,
+      "cor": "#1f2a44",
+      "corLinha": "#1f2a44",
+      "mostrarImagem": true,
+      "mostrarCargo": true
+     }
+    },
+    {
+     "id": "qr",
+     "tipo": "qrcode",
+     "x": 249,
+     "y": 158,
+     "largura": 24,
+     "altura": 24,
+     "props": {
+      "conteudo": "{{certificado.urlValidacao}}",
+      "cor": "#1f2a44"
+     },
+     "nome": "QR code"
+    },
+    {
+     "id": "codigo",
+     "tipo": "texto",
+     "x": 235,
+     "y": 183.5,
+     "largura": 52,
+     "altura": 8,
+     "props": {
+      "texto": "Valide em {{certificado.urlValidacao}}",
+      "fonte": "Inter",
+      "tamanho": 5.5,
+      "cor": "#6b7280",
+      "alinhamento": "centro",
+      "entrelinha": 1.3
+     },
+     "nome": "Link de validação"
+    }
+   ],
+   "nome": "Frente"
+  },
+  {
+   "id": "verso",
+   "nome": "Verso",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#fbf8f1"
+   },
+   "elementos": [
+    {
+     "id": "moldura-verso",
+     "nome": "Moldura",
+     "tipo": "moldura",
+     "x": 0,
+     "y": 0,
+     "largura": 297,
+     "altura": 210,
+     "travado": true,
+     "props": {
+      "chave": "filete",
+      "cor": "#b08d57"
+     }
+    },
+    {
+     "id": "titulo-verso",
+     "nome": "Título do verso",
+     "tipo": "texto",
+     "x": 30,
+     "y": 22,
+     "largura": 237,
+     "altura": 14,
+     "props": {
+      "texto": "Programação",
+      "fonte": "Playfair Display",
+      "tamanho": 24,
+      "peso": 700,
+      "cor": "#1f2a44",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "evento-verso",
+     "nome": "Nome do evento",
+     "tipo": "texto",
+     "x": 30,
+     "y": 37,
+     "largura": 237,
+     "altura": 8,
+     "props": {
+      "texto": "{{evento.titulo}}",
+      "fonte": "EB Garamond",
+      "tamanho": 13,
+      "italico": true,
+      "cor": "#4b5563",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "programacao",
+     "nome": "Programação do evento",
+     "tipo": "programacao",
+     "x": 30,
+     "y": 52,
+     "largura": 237,
+     "altura": 120,
+     "props": {
+      "fonte": "Inter",
+      "tamanho": 9.5,
+      "cor": "#1f2937",
+      "corCabecalho": "#1f2a44",
+      "corTextoCabecalho": "#ffffff",
+      "corLinhas": "#f3efe6"
+     }
+    },
+    {
+     "id": "codigo-verso",
+     "nome": "Código",
+     "tipo": "texto",
+     "x": 30,
+     "y": 180,
+     "largura": 237,
+     "altura": 6,
+     "props": {
+      "texto": "Código de validação: {{certificado.codigo}}",
+      "fonte": "Inter",
+      "tamanho": 7.5,
+      "cor": "#6b7280",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     }
+    }
+   ]
+  }
+ ]
+}

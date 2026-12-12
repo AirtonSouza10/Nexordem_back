@@ -1,5 +1,11 @@
 package com.nexordem.email;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import com.nexordem.variaveis.CatalogoVariaveis;
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.Formatadores;
+
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDateTime;
@@ -46,6 +52,13 @@ public class ContextoEmail {
 
     @Value("${api.front.url:http://localhost:4200}")
     private String frontUrl;
+
+    @Value("${api.publica.url:http://localhost:8080}")
+    private String apiUrl;
+
+    private String absoluta(String caminho) {
+        return (apiUrl.endsWith("/") ? apiUrl.substring(0, apiUrl.length() - 1) : apiUrl) + caminho;
+    }
 
     /**
      * @param paraEnvio true: QR code como imagem embutida (cid); false (previa na tela): imagem em base64.
@@ -116,6 +129,10 @@ public class ContextoEmail {
     private Contexto contexto(Map<String, String> v, Map<String, String> brutos, Evento e) {
         MarcaEmail.Marca marca = marcas.daUnidade(e.getUnidade().getId(), e.getUnidade().getNome());
         brutos.put("unidade.logo", marca.img());
+        v.put("unidade.logoUrl", marca.logoUrl() == null ? "" : marca.logoUrl());
+        LocalDate hoje = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
+        v.put("data.hoje", hoje.format(EXTENSO));
+        v.put("data.hoje" + Formatadores.BRUTO, hoje.toString());
         return new Contexto(v, brutos, marca);
     }
 
@@ -125,9 +142,7 @@ public class ContextoEmail {
      */
     public Contexto ficticio(Long unidadeId, String unidadeNome) {
         Map<String, String> v = new LinkedHashMap<>();
-        for (TemplateEmail.Variavel x : TemplateEmail.VARIAVEIS) {
-            v.put(x.nome(), x.exemplo());
-        }
+        v.putAll(CatalogoVariaveis.exemplos(ContextoVariaveis.EVENTO_INSCRICAO));
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("inscricao.qrcode", qrcode("EVT-7K3P9Q", false));
         brutos.put("inscricao.orientacao", "<p>Sua inscrição está confirmada. Guarde o QR code para a entrada.</p>");
@@ -135,12 +150,28 @@ public class ContextoEmail {
         v.put("unidade.nome", nome);
         MarcaEmail.Marca marca = marcas.daUnidade(unidadeId, nome);
         brutos.put("unidade.logo", marca.img());
+        v.put("unidade.logoUrl", marca.logoUrl() == null ? "" : marca.logoUrl());
         return new Contexto(v, brutos, marca);
+    }
+
+    /** Participante e inscricao de exemplo com os dados reais do evento (previa sem inscricao). */
+    public Contexto ficticioDoEvento(Evento e) {
+        Contexto base = ficticio(e.getUnidade().getId(), e.getUnidade().getNome());
+        Map<String, String> v = new LinkedHashMap<>(base.valores());
+        evento(v, e);
+        Map<String, String> brutos = new LinkedHashMap<>(base.brutos());
+        return contexto(v, brutos, e);
     }
 
     private void evento(Map<String, String> v, Evento e) {
         v.put("evento.titulo", e.getTitulo());
         v.put("evento.dataInicio", e.getDataInicio().format(EXTENSO));
+        // valores de origem para as formatacoes ({{evento.dataInicio | data:"dd/MM"}}, {{evento.cargaHoraria | horas}})
+        v.put("evento.dataInicio" + Formatadores.BRUTO, e.getDataInicio().toString());
+        v.put("evento.horaInicio" + Formatadores.BRUTO, e.getDataInicio().toString());
+        v.put("evento.dataFim" + Formatadores.BRUTO, e.getDataFim().toString());
+        v.put("evento.horaFim" + Formatadores.BRUTO, e.getDataFim().toString());
+        v.put("evento.cargaHoraria" + Formatadores.BRUTO, String.valueOf(e.getCargaHorariaTotal()));
         v.put("evento.horaInicio", e.getDataInicio().format(HORA));
         v.put("evento.dataFim", e.getDataFim().format(EXTENSO));
         v.put("evento.horaFim", e.getDataFim().format(HORA));
@@ -153,6 +184,9 @@ public class ContextoEmail {
         v.put("evento.linkTransmissao", e.getLinkTransmissao() == null ? "" : e.getLinkTransmissao());
         v.put("evento.cargaHoraria", cargaHoraria(e.getCargaHorariaTotal()));
         v.put("evento.link", frontUrl + "/agenda/" + e.getSlug());
+        String banner = com.nexordem.service.ArquivoService.urlPublica(e.getBanner());
+        v.put("evento.bannerUrl", banner == null ? "" : absoluta(banner));
+        v.put("evento.linkAgenda", absoluta("/api/v1/publico/eventos/" + e.getSlug() + "/agenda.ics"));
         v.put("evento.instrucoesPagamento", e.getInstrucoesPagamento() == null ? "" : e.getInstrucoesPagamento());
         v.put("unidade.nome", e.getUnidade().getNome());
         v.put("comissao.nome", e.getComissao() == null ? "" : e.getComissao().getNome());

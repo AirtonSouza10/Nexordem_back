@@ -25,7 +25,7 @@ import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.mailing.dto.DestinatariosRequestDTO;
 import com.nexordem.mailing.email.ContextoMailing;
-import com.nexordem.mailing.email.MotorVariaveis;
+import com.nexordem.variaveis.MotorVariaveis;
 import com.nexordem.mailing.email.SanitizadorHtmlEmail;
 import com.nexordem.mailing.email.TextoPlano;
 import com.nexordem.mailing.entidade.CampanhaEnvio;

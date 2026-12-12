@@ -74,6 +74,11 @@ Os modelos de e-mail e de certificado usam a sintaxe Mustache: `{{participante.n
 `{{#comissao.nome}}por meio da {{comissao.nome}}{{/comissao.nome}}` (só aparece se houver comissão).
 Os valores são escapados; o HTML dos modelos é limpo (jsoup) antes de salvar.
 
+A lista oficial vem de `GET /api/v1/variaveis?contexto=EMAIL_EVENTO|CERTIFICADO|MAILING`; os editores recusam
+variável desconhecida. Formatações: `{{evento.dataInicio | data:"dd/MM/yyyy"}}`, `{{participante.nome | maiusculas}}`,
+`{{certificado.cargaHoraria | horas}}` e valor padrão `{{participante.primeiroNome | "Prezado(a)"}}`. Detalhes dos
+templates, do editor e da renderização em [templates.md](templates.md).
+
 ### E-mails (automáticos e campanhas)
 
 | Variável | Conteúdo |
@@ -93,8 +98,11 @@ Os valores são escapados; o HTML dos modelos é limpo (jsoup) antes de salvar.
 | `unidade.nome`, `comissao.nome` | organização |
 | `certificado.codigo`, `certificado.urlValidacao` | certificado válido da pessoa, se houver |
 
-Os e-mails automáticos (inscrição recebida, confirmação, pagamento confirmado, vaga liberada, cancelamento e
-lembrete) são ligados por evento. Tudo passa por uma fila (`email_mensagem`) com limite por minuto e novas
+Os e-mails automáticos (inscrição recebida, pagamento pendente, confirmação, pagamento confirmado, lembrete, lista
+de espera, vaga liberada, cancelamento da inscrição, cancelamento do evento e certificado disponível) são ligados
+por evento na aba **E-mails automáticos**. Cada um usa o template do evento, senão o padrão da unidade, senão o do
+sistema; "Personalizar para este evento" cria uma cópia só daquele evento, editada no editor visual, com prévia
+usando uma inscrição real e envio de teste. Tudo passa por uma fila (`email_mensagem`) com limite por minuto e novas
 tentativas; com `EMAIL_ENVIO_HABILITADO=false` a fila só acumula.
 
 Campanhas (`/envios-email`) escolhem destinatários por grupo (confirmados, pendentes, lista de espera,
@@ -119,23 +127,32 @@ leva um link de descadastro assinado (HMAC com `JWT_SECRET`); quem se descadastr
 | `assinaturas` | bloco com as assinaturas configuradas no evento |
 | `evento.programacao` | tabela da programação (para o verso) |
 
-Há dois tipos de modelo: **HTML** (layout livre) e **visual** (imagem de fundo com campos posicionados no
-editor de arrastar e soltar; posições em percentual da página).
+Há três tipos de modelo:
+
+- **Editor visual** (recomendado): página em milímetros com textos, imagens, formas, QR code, assinaturas,
+  logotipos, molduras e programação, fontes embutidas (Inter, Montserrat, Playfair Display, EB Garamond, Great
+  Vibes) ou enviadas pela unidade, e verso opcional. O PDF sai do Chromium com o mesmo desenho do editor.
+- **HTML** (avançado): layout livre em HTML/CSS, como antes.
+- **Imagem de fundo** (antigo): campos em percentual sobre uma imagem. Cada um é convertido automaticamente para o
+  editor visual, sem mudar o original; o evento passa a usar a versão nova quando alguém escolhe "Usar".
 
 ## Fluxo dos certificados
 
-1. **Configuração do evento**: modelo por tipo (participante, palestrante, organização), texto de cada tipo,
+1. **Configuração do evento**: modelo por tipo (participante, palestrante, organização), com miniatura,
+   pré-visualização e "Personalizar para este evento" (cópia do modelo ligada ao evento, por exemplo com o banner
+   ou os parceiros daquele evento; "Voltar ao modelo da unidade" desfaz), texto de cada tipo,
    assinaturas (imagem, nome e cargo), verso com a programação, carga horária da equipe (`SESSAO_OU_EVENTO`
    ou `EVENTO`) e a opção "emitir ao finalizar".
 2. **Elegibilidade**: participantes com inscrição confirmada e frequência maior ou igual à mínima do evento
    (percentual de presença nas sessões). Equipe (menos check-in) é sempre elegível.
 3. **Emissão**: só depois do início do evento e com o evento publicado. Pode ser em lote (em segundo plano,
-   com acompanhamento) ou de uma pessoa. Cada certificado recebe um código de validação, o PDF é gerado e
+   vários em paralelo, com acompanhamento) ou de uma pessoa. Cada certificado recebe um código de validação, o PDF é gerado e
    guardado com o hash SHA-256, e ninguém recebe dois certificados válidos do mesmo tipo.
 4. **Emitir ao finalizar**: se ligado, ao finalizar o evento o lote dos elegíveis sem certificado começa
    sozinho e os certificados vão por e-mail.
 5. **Envio por e-mail**: todos os não enviados ou os escolhidos, pela fila de e-mails, com o PDF anexo.
-6. **Reemissão**: gera um certificado novo (novo código) e marca o anterior como substituído.
+6. **Reemissão**: gera um certificado novo (novo código) com o modelo escolhido no momento e marca o anterior
+   como substituído. Certificados já emitidos nunca mudam; cada um guarda a versão do modelo com que saiu.
 7. **Revogação**: exige motivo; a validação pública passa a mostrar "revogado" com o motivo e a data.
 8. **Validação pública**: `/validar/{codigo}` (QR code do certificado) mostra nome, evento, carga horária,
    situação e o hash do arquivo. O participante baixa os seus em "Minha inscrição" (código + CPF).
@@ -167,6 +184,11 @@ A listagem de eventos traz, para cada evento, as vagas ocupadas (`ocupadas`) e o
 | Criar, alterar, importar ou excluir regra de desconto | `RegraDesconto` | antes e depois |
 | Registrar, confirmar, recusar ou estornar pagamento | `Pagamento` | antes e depois |
 | Configurar, emitir, reemitir ou revogar certificado | `ConfiguracaoCertificadoEvento`, `Certificado` | antes e depois |
+| Criar, alterar, restaurar versão, duplicar, ativar, desativar ou arquivar template de certificado | `CertificadoTemplate` | antes e depois |
+| Personalizar para o evento ou voltar ao modelo da unidade (certificado) | `CertificadoTemplate`, `ConfiguracaoCertificadoEvento` | cópia criada e configuração |
+| Converter modelo antigo com imagem de fundo | `CertificadoTemplate` | modelo de origem e similaridade |
+| Criar, alterar, restaurar, personalizar ou voltar ao padrão de template de e-mail | `MailingTemplate`, `EmailAutomaticoEvento` | antes e depois |
+| Migrar modelos antigos de e-mail | `MigracaoModeloEmail`, `TemplateMailing` | relatório da migração |
 | Enviar certificados por e-mail | `EnvioCertificado` | quantos foram para a fila e quais |
 | Criar, cancelar ou reenviar falhas de campanha | `EnvioEmail` | resumo da campanha |
 | Reenviar e-mail do evento | `EmailMensagem` | destinatário ou quantidade |

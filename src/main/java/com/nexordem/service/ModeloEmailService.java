@@ -29,6 +29,8 @@ import com.nexordem.repository.ModeloEmailRepository;
 import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.security.EventoAcessoService;
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.VariavelRegistry;
 
 import lombok.RequiredArgsConstructor;
 import tools.jackson.databind.ObjectMapper;
@@ -52,6 +54,7 @@ public class ModeloEmailService {
     private final TemplateEmail template;
     private final ContextoEmail contexto;
     private final ObjectMapper json;
+    private final VariavelRegistry variaveis;
 
     @Transactional(readOnly = true)
     public List<ModeloEmailDTO> listar() {
@@ -66,8 +69,7 @@ public class ModeloEmailService {
     }
 
     public List<VariavelEmailDTO> variaveis() {
-        return TemplateEmail.VARIAVEIS.stream().map(v -> new VariavelEmailDTO(v.nome(), v.descricao(), v.exemplo()))
-                .toList();
+        return variaveis.legado(ContextoVariaveis.EVENTO_INSCRICAO, null);
     }
 
     @Transactional
@@ -84,6 +86,7 @@ public class ModeloEmailService {
     @Transactional
     public ModeloEmailDTO atualizar(Long id, ModeloEmailRequestDTO dto) {
         ModeloEmail m = carregar(id);
+        exigirNaoMigrado(m);
         exigirEdicao(m.getUnidade());
         ModeloEmailDTO antes = toDTO(m);
         if (!m.isPadrao()) {
@@ -124,9 +127,11 @@ public class ModeloEmailService {
     @Transactional
     public ModeloEmailDTO salvarVisual(Long id, ModeloVisualDTO dto) {
         ModeloEmail m = carregar(id);
+        exigirNaoMigrado(m);
         exigirEdicao(m.getUnidade());
         ModeloEmailDTO antes = toDTO(m);
         String html = SanitizadorHtmlEmail.limpar(dto.html());
+        variaveis.validar(ContextoVariaveis.EVENTO_INSCRICAO, null, html);
         if (!m.isVisual()) {
             m.setCorpoSimples(m.getCorpoHtml());
         }
@@ -144,6 +149,7 @@ public class ModeloEmailService {
     @Transactional
     public ModeloEmailDTO desfazerVisual(Long id) {
         ModeloEmail m = carregar(id);
+        exigirNaoMigrado(m);
         exigirEdicao(m.getUnidade());
         if (!m.isVisual()) {
             return toDTO(m);
@@ -199,6 +205,8 @@ public class ModeloEmailService {
             // no modelo visual o corpo so muda pelo editor (salvarVisual)
             template.validar(dto.corpoHtml());
         }
+        variaveis.validar(ContextoVariaveis.EVENTO_INSCRICAO, null, dto.assunto(),
+                m.isVisual() ? null : dto.corpoHtml());
         if (m.isPadrao() && m.getFinalidade() != dto.finalidade()) {
             throw new NegocioException("MODELO_PADRAO", "A finalidade de um modelo do sistema não muda.");
         }
@@ -227,6 +235,14 @@ public class ModeloEmailService {
         }
     }
 
+    /** Modelo migrado: continua guardado so para consulta; a edicao passa a ser no template. */
+    private static void exigirNaoMigrado(ModeloEmail m) {
+        if (m.isMigrado()) {
+            throw new NegocioException("MODELO_MIGRADO",
+                    "Este modelo já foi migrado para os templates. Edite o template que o substituiu.");
+        }
+    }
+
     private void exigirEdicao(Unidade unidade) {
         exigirGestorOuAdmin();
         if (unidade == null && !escopo.isSuperAdmin()) {
@@ -251,6 +267,7 @@ public class ModeloEmailService {
     static ModeloEmailDTO toDTO(ModeloEmail m) {
         return new ModeloEmailDTO(m.getId(), m.getUnidade() == null ? null : m.getUnidade().getId(),
                 m.getUnidade() == null ? null : m.getUnidade().getNome(), m.getNome(), m.getFinalidade(),
-                m.getAssunto(), m.getCorpoHtml(), m.isAtivo(), m.isPadrao(), m.isVisual(), m.getAtualizadoEm());
+                m.getAssunto(), m.getCorpoHtml(), m.isAtivo(), m.isPadrao(), m.isVisual(), m.getAtualizadoEm(),
+                m.getMigradoEm(), m.getTemplateId());
     }
 }

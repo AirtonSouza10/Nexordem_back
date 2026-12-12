@@ -23,7 +23,9 @@ import com.nexordem.mailing.dto.TemplateDTO;
 import com.nexordem.mailing.dto.TemplateRequestDTO;
 import com.nexordem.mailing.dto.TemplateResumoDTO;
 import com.nexordem.mailing.dto.TemplateVersaoDTO;
+import com.nexordem.enumerator.FinalidadeEmailEvento;
 import com.nexordem.mailing.enumerator.CategoriaTemplate;
+import com.nexordem.mailing.enumerator.EscopoTemplate;
 import com.nexordem.mailing.service.TemplateService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -43,8 +45,10 @@ public class TemplateController {
     @GetMapping
     public List<TemplateResumoDTO> listar(@RequestParam Long unidadeId,
             @RequestParam(required = false) CategoriaTemplate categoria,
-            @RequestParam(defaultValue = "false") boolean arquivados) {
-        return service.listar(unidadeId, categoria, arquivados);
+            @RequestParam(defaultValue = "false") boolean arquivados,
+            @RequestParam(required = false) EscopoTemplate escopo,
+            @RequestParam(required = false) FinalidadeEmailEvento finalidade) {
+        return service.listar(unidadeId, categoria, arquivados, escopo, finalidade);
     }
 
     @GetMapping("/{id}")
@@ -80,6 +84,12 @@ public class TemplateController {
     @PostMapping("/{id}/desarquivar")
     public TemplateResumoDTO desarquivar(@PathVariable Long id) {
         return service.arquivar(id, false);
+    }
+
+    @Operation(summary = "Define (ou tira) o template de evento como padrão da finalidade na unidade ou no sistema")
+    @PutMapping("/{id}/padrao")
+    public TemplateResumoDTO padrao(@PathVariable Long id, @RequestParam(defaultValue = "true") boolean padrao) {
+        return service.padrao(id, padrao);
     }
 
     @Operation(summary = "Exclui (os de fábrica não podem ser excluídos)")

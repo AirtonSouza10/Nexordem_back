@@ -1,0 +1,41 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 297,
+  "altura": 210,
+  "orientacao": "PAISAGEM"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "nome": "Frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#ffffff"
+   },
+   "elementos": [
+    {
+     "id": "nome",
+     "nome": "Nome do participante",
+     "tipo": "texto",
+     "x": 38,
+     "y": 88,
+     "largura": 221,
+     "altura": 24,
+     "props": {
+      "texto": "{{participante.nome}}",
+      "fonte": "Playfair Display",
+      "tamanho": 36,
+      "peso": 700,
+      "cor": "#1f2a44",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 18,
+      "quebrar": false
+     }
+    }
+   ]
+  }
+ ]
+}

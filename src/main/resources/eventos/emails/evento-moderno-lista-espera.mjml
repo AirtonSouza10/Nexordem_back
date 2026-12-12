@@ -1,0 +1,24 @@
+<mjml>
+  <mj-head>
+    <mj-attributes><mj-all font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"></mj-all></mj-attributes>
+    <mj-style>a { color: #0e7c70; }</mj-style>
+  </mj-head>
+  <mj-body width="600px" background-color="#eaf4f3">
+    <mj-section padding="28px 0 12px"><mj-column><mj-image css-class="nx-logo" src="{{unidade.logoUrl}}" alt="{{unidade.nome}}" width="140px" align="center" padding="0 25px"></mj-image></mj-column></mj-section>
+    <mj-section background-color="#ffffff" border-radius="16px 16px 0 0" padding="28px 16px 8px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" line-height="1.6" color="#111827" align="center" font-weight="700" letter-spacing="0.5px" padding="0 25px 12px"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#ccfbf1;color:#0e7c70;">Lista de espera</span></mj-text><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="26px" line-height="1.25" color="#0b1b3f" align="center" font-weight="700" padding="0 25px">Você está na lista de espera</mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="0 16px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" padding="8px 25px">Olá, {{participante.primeiroNome}}!<br><br>As vagas de <strong>{{evento.titulo}}</strong> estão ocupadas, mas sua inscrição entrou na lista de espera.</mj-text></mj-column></mj-section>
+    <mj-section css-class="nx-se-inscricao__orientacao" background-color="#ffffff" padding="8px 41px 0"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" container-background-color="#f0fdfa" padding="12px 20px">{{inscricao.orientacao}}</mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="8px 41px 0"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" container-background-color="#f0fdfa" padding="16px 20px"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#0e7c70;">Evento</span><strong style="color:#0b1b3f;font-size:16px;">{{evento.titulo}}</strong><br><br><span style="display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#0e7c70;">Quando</span>{{evento.dataInicio}}, das {{evento.horaInicio}} às {{evento.horaFim}}<br><br><span style="display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#0e7c70;">Onde</span>{{evento.local}}{{#evento.endereco}}<br>{{evento.endereco}}{{/evento.endereco}}</mj-text></mj-column></mj-section>
+    <mj-section css-class="nx-se-evento__linkTransmissao" background-color="#ffffff" padding="0 41px"><mj-column><mj-text css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="15px" line-height="1.6" color="#111827" container-background-color="#f0fdfa" padding="0 20px 16px"><span style="display:block;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#0e7c70;">Transmissão</span><a href="{{evento.linkTransmissao}}" style="color:#0e7c70;">Assistir on-line</a></mj-text></mj-column></mj-section>
+    <mj-section background-color="#ffffff" padding="4px 16px 0"><mj-column><mj-button css-class="nx-editavel" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" background-color="#0e7c70" color="#ffffff" border="none" border-radius="999px" font-size="15px" font-weight="600" inner-padding="12px 24px" href="{{inscricao.linkConsulta}}" align="center" padding="6px 25px">Ver minha inscrição</mj-button></mj-column></mj-section>
+    <mj-section background-color="#ffffff" border-radius="0 0 16px 16px" padding="0 0 20px"><mj-column><mj-spacer height="4px"></mj-spacer></mj-column></mj-section>
+    <mj-section css-class="nx-rodape" background-color="#eaf4f3" padding="16px 0 28px">
+      <mj-column>
+        <mj-text align="center" font-family="Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12px" line-height="1.6" color="#5b6475">
+          <strong style="color:#0b1b3f;">{{unidade.nome}}</strong><br>
+          Você recebeu este e-mail por causa da sua inscrição em um evento da {{unidade.nome}}.
+        </mj-text>
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>

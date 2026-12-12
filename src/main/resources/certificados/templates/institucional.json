@@ -1,0 +1,252 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 297,
+  "altura": 210,
+  "orientacao": "PAISAGEM"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "nome": "Frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#ffffff"
+   },
+   "elementos": [
+    {
+     "id": "linha-topo",
+     "nome": "Linha do topo",
+     "tipo": "forma",
+     "x": 0,
+     "y": 29,
+     "largura": 297,
+     "altura": 1.2,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#12a594"
+     },
+     "travado": true
+    },
+    {
+     "id": "logo",
+     "nome": "Logotipo da unidade",
+     "tipo": "logotipo",
+     "x": 16,
+     "y": 6,
+     "largura": 90,
+     "altura": 18,
+     "props": {
+      "chave": "unidade.logo",
+      "ajuste": "conter"
+     }
+    },
+    {
+     "id": "unidade",
+     "nome": "Unidade",
+     "tipo": "texto",
+     "x": 121,
+     "y": 9,
+     "largura": 160,
+     "altura": 12,
+     "props": {
+      "texto": "{{unidade.descricao}}",
+      "fonte": "Inter",
+      "tamanho": 9.5,
+      "peso": 600,
+      "cor": "#0b1b3f",
+      "maiusculas": true,
+      "espacamento": 0.2,
+      "alinhamento": "direita",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "titulo",
+     "nome": "Título",
+     "tipo": "texto",
+     "x": 28,
+     "y": 42,
+     "largura": 241,
+     "altura": 15,
+     "props": {
+      "texto": "CERTIFICADO",
+      "fonte": "Inter",
+      "tamanho": 32,
+      "peso": 700,
+      "cor": "#0b1b3f",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "espacamento": 0.18,
+      "quebrar": false
+     },
+     "editavel": true
+    },
+    {
+     "id": "intro",
+     "nome": "Certifica que",
+     "tipo": "texto",
+     "x": 28,
+     "y": 59,
+     "largura": 241,
+     "altura": 7,
+     "props": {
+      "texto": "A {{unidade.descricao}} certifica que",
+      "fonte": "Inter",
+      "tamanho": 12,
+      "cor": "#5b6475",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "nome",
+     "nome": "Nome do participante",
+     "tipo": "texto",
+     "x": 28,
+     "y": 68,
+     "largura": 241,
+     "altura": 15,
+     "props": {
+      "texto": "{{participante.nome}}",
+      "fonte": "Inter",
+      "tamanho": 26,
+      "cor": "#0b1b3f",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 14,
+      "quebrar": false,
+      "peso": 700
+     }
+    },
+    {
+     "id": "corpo",
+     "nome": "Texto do certificado",
+     "tipo": "texto",
+     "x": 38,
+     "y": 86,
+     "largura": 221,
+     "altura": 32,
+     "props": {
+      "texto": "{{certificado.texto}}",
+      "fonte": "Inter",
+      "tamanho": 12.5,
+      "cor": "#111827",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "entrelinha": 1.5,
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 9
+     }
+    },
+    {
+     "id": "data",
+     "nome": "Local e data",
+     "tipo": "texto",
+     "x": 28,
+     "y": 121,
+     "largura": 241,
+     "altura": 7,
+     "props": {
+      "texto": "{{unidade.cidade}}, {{certificado.dataEmissao}}.",
+      "fonte": "Inter",
+      "tamanho": 11,
+      "cor": "#5b6475",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "assinaturas",
+     "nome": "Assinaturas do evento",
+     "tipo": "assinaturas",
+     "x": 40,
+     "y": 136,
+     "largura": 217,
+     "altura": 32,
+     "props": {
+      "fonte": "Inter",
+      "tamanho": 10,
+      "cor": "#111827",
+      "alinhamento": "centro",
+      "mostrarImagem": true,
+      "mostrarCargo": true,
+      "corLinha": "#0b1b3f"
+     }
+    },
+    {
+     "id": "base",
+     "nome": "Faixa de baixo",
+     "tipo": "forma",
+     "x": 0,
+     "y": 184,
+     "largura": 297,
+     "altura": 26,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#f4f7fb"
+     },
+     "travado": true
+    },
+    {
+     "id": "linha-base",
+     "nome": "Linha de baixo",
+     "tipo": "forma",
+     "x": 0,
+     "y": 184,
+     "largura": 297,
+     "altura": 1.2,
+     "props": {
+      "forma": "retangulo",
+      "preenchimento": "#0b1b3f"
+     },
+     "travado": true
+    },
+    {
+     "id": "qr",
+     "nome": "QR code de validação",
+     "tipo": "qrcode",
+     "x": 14,
+     "y": 188,
+     "largura": 19,
+     "altura": 19,
+     "props": {
+      "conteudo": "{{certificado.urlValidacao}}",
+      "cor": "#0b1b3f"
+     }
+    },
+    {
+     "id": "validacao",
+     "nome": "Texto de validação",
+     "tipo": "texto",
+     "x": 40,
+     "y": 191,
+     "largura": 140,
+     "altura": 12,
+     "props": {
+      "texto": "Para conferir a autenticidade, acesse {{certificado.urlValidacao}} ou leia o QR code. Código {{certificado.codigo}}.",
+      "fonte": "Inter",
+      "tamanho": 7.5,
+      "cor": "#5b6475",
+      "vertical": "meio"
+     }
+    },
+    {
+     "id": "parceiros",
+     "nome": "Parceiros do evento",
+     "tipo": "logotipo",
+     "x": 188,
+     "y": 189,
+     "largura": 95,
+     "altura": 15,
+     "props": {
+      "chave": "evento.parceiros",
+      "ajuste": "conter"
+     }
+    }
+   ]
+  }
+ ]
+}

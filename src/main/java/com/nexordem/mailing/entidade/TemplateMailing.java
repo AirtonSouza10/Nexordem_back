@@ -1,5 +1,8 @@
 package com.nexordem.mailing.entidade;
 
+import com.nexordem.enumerator.FinalidadeEmailEvento;
+import com.nexordem.mailing.enumerator.EscopoTemplate;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -77,6 +80,27 @@ public class TemplateMailing extends EntidadeBase {
 
     @Column(name = "hash_origem", length = 64)
     private String hashOrigem;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private EscopoTemplate escopo = EscopoTemplate.MAILING;
+
+    /** Finalidade do e-mail do evento (obrigatoria nos transacionais). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 40)
+    private FinalidadeEmailEvento finalidade;
+
+    /** Template personalizado para um evento. */
+    @Column(name = "evento_id")
+    private Long eventoId;
+
+    /** Padrao da finalidade no seu nivel (unidade, ou sistema quando unidadeId e nulo). */
+    @Column(nullable = false)
+    private boolean padrao;
+
+    /** Modelo antigo (ModeloEmail) de onde este template veio na migracao. */
+    @Column(name = "legado_modelo_id")
+    private Long legadoModeloId;
 
     @Column(name = "criado_por")
     private Long criadoPor;

@@ -40,6 +40,8 @@ import com.nexordem.logotipo.LogotiposImpressao;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.repository.ModeloCertificadoRepository;
 import com.nexordem.repository.UnidadeRepository;
+import com.nexordem.variaveis.ContextoVariaveis;
+import com.nexordem.variaveis.VariavelRegistry;
 import com.nexordem.security.EscopoUnidadeService;
 
 import lombok.RequiredArgsConstructor;
@@ -63,6 +65,8 @@ public class ModeloCertificadoService {
     private final GeradorCertificado gerador;
     private final ArquivoService arquivos;
     private final ArquivoRepository arquivoRepository;
+    private final VariavelRegistry variaveis;
+    private final com.nexordem.mailing.repository.MidiaRepository midias;
 
     /** Nome com que o fundo e guardado: marca de que o arquivo foi enviado como fundo de certificado. */
     private static final String NOME_FUNDO = "fundo-certificado";
@@ -80,8 +84,7 @@ public class ModeloCertificadoService {
     }
 
     public List<VariavelEmailDTO> variaveis() {
-        return ContextoCertificado.VARIAVEIS.stream()
-                .map(v -> new VariavelEmailDTO(v.nome(), v.descricao(), v.exemplo())).toList();
+        return variaveis.legado(ContextoVariaveis.CERTIFICADO, null);
     }
 
     @Transactional
@@ -197,6 +200,36 @@ public class ModeloCertificadoService {
         }
     }
 
+    /** Unidade de um template (nula = do sistema, so o SUPER_ADMIN); confere a permissao de edicao. */
+    public Unidade unidadeEditavel(Long unidadeId) {
+        return unidadeDoModelo(unidadeId);
+    }
+
+    /** Confere se o usuario pode alterar algo desta unidade (nula = do sistema). */
+    public void exigirEdicaoDe(Unidade unidade) {
+        exigirEdicao(unidade);
+    }
+
+    /** So administradores e gestores usam o editor de certificados. */
+    public void exigirEditorCertificados() {
+        exigirGestorOuAdmin();
+    }
+
+    /**
+     * Arquivo que o usuario pode usar no design do certificado (senao, 404): enviado por ele como fundo/imagem,
+     * fundo de um modelo que ele ve, imagem da biblioteca de midias de uma unidade dele ou arquivo publico.
+     */
+    @Transactional(readOnly = true)
+    public Arquivo arquivoParaDesign(UUID id) {
+        exigirGestorOuAdmin();
+        Arquivo a = arquivoRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Arquivo", id));
+        if (a.isPublico() && (a.getContentType().startsWith("image/") && !a.getContentType().contains("svg"))) {
+            return a;
+        }
+        boolean daBiblioteca = midias.findByArquivoId(id).stream().anyMatch(m -> escopo.podeAcessar(m.getUnidadeId()));
+        return daBiblioteca ? a : fundoAcessivel(id);
+    }
+
     /** O fundo enviado pelo proprio usuario ou usado por um modelo que ele ve; senao, 404. */
     private Arquivo fundoAcessivel(UUID id) {
         Arquivo a = arquivoRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Fundo", id));
@@ -249,12 +282,22 @@ public class ModeloCertificadoService {
         }
     }
 
+    private static String nulo(String s) {
+        return s == null ? "" : s;
+    }
+
     private static boolean dentro(double v, double min, double max) {
         return !Double.isNaN(v) && v >= min && v <= max;
     }
 
     private void preencher(ModeloCertificado m, ModeloCertificadoRequestDTO dto) {
         validarConteudo(m.getTipo(), dto.htmlConteudo(), dto.versoHtml(), dto.imagemFundoId(), dto.campos());
+        List<String> textos = new java.util.ArrayList<>(List.of(nulo(dto.htmlConteudo()), nulo(dto.versoHtml())));
+        if (dto.campos() != null) {
+            dto.campos().stream().filter(c -> c.tipo() == CampoPosicionado.Tipo.TEXTO)
+                    .forEach(c -> textos.add(nulo(c.conteudo())));
+        }
+        variaveis.validar(ContextoVariaveis.CERTIFICADO, null, textos.toArray(String[]::new));
         if (m.getTipo() == TipoModeloCertificado.IMAGEM_FUNDO) {
             UUID atual = m.getImagemFundo() == null ? null : m.getImagemFundo().getId();
             if (!dto.imagemFundoId().equals(atual)) {

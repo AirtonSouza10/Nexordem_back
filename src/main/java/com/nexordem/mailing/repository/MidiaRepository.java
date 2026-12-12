@@ -20,4 +20,7 @@ public interface MidiaRepository extends JpaRepository<Midia, Long> {
     Page<Midia> listar(@Param("unidadeId") Long unidadeId, @Param("termo") String termo, Pageable pageable);
 
     Optional<Midia> findByIdAndExcluidoEmIsNull(Long id);
+
+    /** Midias que apontam para o arquivo (inclusive tiradas da biblioteca: o arquivo continua valendo). */
+    java.util.List<Midia> findByArquivoId(java.util.UUID arquivoId);
 }

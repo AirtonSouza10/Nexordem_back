@@ -14,67 +14,32 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
 import com.nexordem.exceptions.NegocioException;
+import com.nexordem.variaveis.MotorVariaveis;
 import com.samskivert.mustache.Mustache;
 import com.samskivert.mustache.MustacheException;
 
 /**
- * Processa os modelos de e-mail (sintaxe Mustache: {{participante.nome}}). Os valores sao sempre escapados;
+ * Processa os modelos de e-mail (sintaxe Mustache: {{participante.nome}}), com as formatacoes da engine unica
+ * ({@link MotorVariaveis}). Os valores sao sempre escapados;
  * so as variaveis "brutas" geradas pelo sistema (QR code, orientacao) entram como HTML. O resultado passa por
  * uma lista branca de tags (jsoup) antes de ir para a fila.
  */
 @Component
 public class TemplateEmail {
 
-    public record Variavel(String nome, String descricao, String exemplo) {
-    }
-
-    /** Variaveis oferecidas no editor (e usadas na pre-visualizacao ficticia). */
-    public static final List<Variavel> VARIAVEIS = List.of(
-            new Variavel("participante.nome", "Nome completo", "Maria Aparecida Souza"),
-            new Variavel("participante.primeiroNome", "Primeiro nome", "Maria"),
-            new Variavel("participante.cpf", "CPF mascarado", "***.456.789-**"),
-            new Variavel("participante.oab", "Número da OAB", "12345/DF"),
-            new Variavel("participante.email", "E-mail", "maria@exemplo.com.br"),
-            new Variavel("evento.titulo", "Título do evento", "Seminário de Direito Digital"),
-            new Variavel("evento.dataInicio", "Data de início por extenso", "7 de dezembro de 2026"),
-            new Variavel("evento.horaInicio", "Hora de início", "19:00"),
-            new Variavel("evento.dataFim", "Data de término por extenso", "7 de dezembro de 2026"),
-            new Variavel("evento.horaFim", "Hora de término", "22:00"),
-            new Variavel("evento.local", "Local", "Auditório da Subseção"),
-            new Variavel("evento.endereco", "Endereço", "QNM 1, Ceilândia - DF"),
-            new Variavel("evento.linkTransmissao", "Link da transmissão (online)", ""),
-            new Variavel("evento.cargaHoraria", "Carga horária", "3 horas"),
-            new Variavel("evento.link", "Página pública do evento", "https://exemplo/agenda/seminario"),
-            new Variavel("evento.instrucoesPagamento", "Instruções de pagamento", "PIX: eventos@exemplo.com.br"),
-            new Variavel("inscricao.codigo", "Código da inscrição", "EVT-7K3P9Q"),
-            new Variavel("inscricao.situacao", "Situação da inscrição", "Confirmada"),
-            new Variavel("inscricao.categoria", "Categoria do participante", "Advogado(a)"),
-            new Variavel("inscricao.valor", "Valor a pagar", "R$ 80,00"),
-            new Variavel("inscricao.motivo", "Motivo do cancelamento/recusa", ""),
-            new Variavel("inscricao.linkConsulta", "Link de \"Minha inscrição\"", "https://exemplo/minha-inscricao"),
-            new Variavel("inscricao.orientacao", "Próximo passo conforme a situação (pagar, enviar comprovante...)", ""),
-            new Variavel("inscricao.qrcode", "QR code da inscrição (para o check-in)", ""),
-            new Variavel("unidade.nome", "Unidade organizadora", "Subseção de Ceilândia"),
-            new Variavel("unidade.logo", "Logotipo da unidade (imagem)", ""),
-            new Variavel("comissao.nome", "Comissão organizadora", "Comissão de Direito Digital"),
-            new Variavel("certificado.codigo", "Código de validação do certificado", "8F2K-91QX-7TZ3"),
-            new Variavel("certificado.urlValidacao", "Link de validação do certificado", "https://exemplo/validar/8F2K-91QX-7TZ3"));
-
     /** Variaveis cujo valor e HTML gerado pelo sistema (nao escapado). */
     public static final List<String> BRUTAS = List.of("inscricao.qrcode", "inscricao.orientacao", "unidade.logo");
 
     private static final Pattern TRIPLA = Pattern.compile("\\{\\{\\{\\s*([^}]*?)\\s*\\}\\}\\}");
     private static final Pattern E_COMERCIAL = Pattern.compile("\\{\\{&\\s*");
-    /** Variavel com valor padrao: {{contato.primeiroNome | "Prezado(a)"}}. */
-    public static final Pattern COM_PADRAO = Pattern
-            .compile("\\{\\{\\s*([A-Za-z][\\w.]*)\\s*\\|\\s*(?:\"([^\"]*)\"|&quot;(.*?)&quot;)\\s*\\}\\}");
     private static final Safelist LISTA = Safelist.relaxed()
             .addTags("hr", "center", "font")
             .addAttributes(":all", "align")
             .addAttributes("img", "width", "height", "style")
             .addProtocols("img", "src", "cid", "data");
 
-    private final Mustache.Compiler compilador = Mustache.compiler().defaultValue("").escapeHTML(true);
+    private final Mustache.Compiler compilador = Mustache.compiler().defaultValue("").escapeHTML(true)
+            .emptyStringIsFalse(true);
 
     /** Confere a sintaxe ao salvar o modelo. */
     public void validar(String template) {
@@ -111,22 +76,10 @@ public class TemplateEmail {
     public static final String LINK_DESCADASTRO = "NEXLINKDESCADASTRO";
 
     private String executar(String template, Map<String, String> valores, Map<String, String> brutos) {
-        String t = template == null ? "" : template;
-        // valor padrao: resolve aqui e entrega ao Mustache como uma variavel comum (com escape)
-        Map<String, String> comPadroes = new LinkedHashMap<>(valores);
-        Matcher mp = COM_PADRAO.matcher(t);
-        StringBuilder sb = new StringBuilder();
-        int k = 0;
-        while (mp.find()) {
-            String valor = valores.get(mp.group(1));
-            String padrao = mp.group(2) != null ? mp.group(2) : Parser.unescapeEntities(mp.group(3), false);
-            String chave = "nexpadrao.v" + (k++);
-            comPadroes.put(chave, valor == null || valor.isBlank() ? padrao : valor);
-            mp.appendReplacement(sb, Matcher.quoteReplacement("{{" + chave + "}}"));
-        }
-        mp.appendTail(sb);
-        t = neutralizar(sb.toString());
-        valores = comPadroes;
+        // formatacoes e valor padrao: resolvidos aqui e entregues ao Mustache como variaveis comuns (com escape)
+        MotorVariaveis.PreResolvido pre = MotorVariaveis.preResolver(template, valores);
+        String t = neutralizar(pre.template());
+        valores = pre.valores();
         Map<String, String> marcas = new LinkedHashMap<>();
         int n = 0;
         for (String nome : BRUTAS) {
@@ -153,7 +106,7 @@ public class TemplateEmail {
     /** {{{x}}} e {{&x}} desligariam o escape: viram {{x}}. Parciais ({{>x}}) nao tem carregador e dao erro. */
     private static String neutralizar(String template) {
         String t = template == null ? "" : template;
-        t = COM_PADRAO.matcher(t).replaceAll("{{$1}}");
+        t = MotorVariaveis.VARIAVEL.matcher(t).replaceAll("{{$1}}");
         t = TRIPLA.matcher(t).replaceAll("{{$1}}");
         return E_COMERCIAL.matcher(t).replaceAll("{{");
     }

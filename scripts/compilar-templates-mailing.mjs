@@ -1,4 +1,4 @@
-// Compila os templates de fabrica do Mailing (src/main/resources/mailing/templates/*.mjml) para HTML.
+// Compila os templates de fabrica (src/main/resources/mailing/templates e eventos/emails, *.mjml) para HTML.
 // Rode depois de alterar um .mjml (precisa do Node 20+):
 //   npm i --no-save mjml@4.18.0 && node scripts/compilar-templates-mailing.mjs
 // O HTML leva o hash do MJML de origem; o teste TemplatesFabricaTest falha se o HTML ficar desatualizado.
@@ -9,9 +9,10 @@ import { join } from 'node:path';
 
 const require = createRequire(join(process.cwd(), 'package.json'));
 const mjml2html = require('mjml');
-const dir = 'src/main/resources/mailing/templates';
+const pastas = ['src/main/resources/mailing/templates', 'src/main/resources/eventos/emails'];
 const fonts = { Inter: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap' };
 
+for (const dir of pastas)
 for (const arquivo of readdirSync(dir).filter((f) => f.endsWith('.mjml')).sort()) {
   const fonte = readFileSync(join(dir, arquivo), 'utf8');
   const r = mjml2html(fonte, { validationLevel: 'strict', fonts, keepComments: false });

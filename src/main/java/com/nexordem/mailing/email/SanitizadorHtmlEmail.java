@@ -1,5 +1,6 @@
 package com.nexordem.mailing.email;
 
+import com.nexordem.variaveis.MotorVariaveis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;

@@ -8,7 +8,9 @@ public enum TipoUpload {
     PDF(Set.of("application/pdf")),
     IMAGEM_OU_PDF(Set.of("image/png", "image/jpeg", "image/webp", "application/pdf")),
     /** Logotipos: imagens e SVG (o SVG precisa chegar ja sanitizado, ver LogotipoService). */
-    LOGOTIPO(Set.of("image/png", "image/jpeg", "image/webp", "image/svg+xml"));
+    LOGOTIPO(Set.of("image/png", "image/jpeg", "image/webp", "image/svg+xml")),
+    /** Fontes do editor de certificados (TTF, OTF, WOFF ou WOFF2). */
+    FONTE(Set.of("font/ttf", "font/otf", "font/woff", "font/woff2"));
 
     private static final long MB = 1024L * 1024;
 
