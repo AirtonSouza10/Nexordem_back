@@ -2,6 +2,7 @@ package com.nexordem.service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -12,20 +13,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.nexordem.dominio.EventosDominio;
 import com.nexordem.email.ContextoEmail;
-import com.nexordem.email.TemplateEmail;
+import com.nexordem.email.ResolvedorTemplateEmail;
 import com.nexordem.entidade.ConfiguracaoEmailEvento;
 import com.nexordem.entidade.EmailMensagem;
 import com.nexordem.entidade.Evento;
 import com.nexordem.entidade.InscricaoEvento;
-import com.nexordem.entidade.ModeloEmail;
+import com.nexordem.entidade.EventoEmailAutomatico;
 import com.nexordem.enumerator.FinalidadeEmail;
+import com.nexordem.enumerator.FinalidadeEmailEvento;
 import com.nexordem.enumerator.StatusEvento;
 import com.nexordem.enumerator.StatusInscricao;
 import com.nexordem.enumerator.StatusPagamento;
 import com.nexordem.repository.ConfiguracaoEmailEventoRepository;
 import com.nexordem.repository.EventoRepository;
 import com.nexordem.repository.InscricaoEventoRepository;
-import com.nexordem.repository.ModeloEmailRepository;
+import com.nexordem.repository.EventoEmailAutomaticoRepository;
 import com.nexordem.repository.PagamentoRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -43,19 +45,25 @@ public class EmailsAutomaticosService {
     private final InscricaoEventoRepository inscricoes;
     private final PagamentoRepository pagamentos;
     private final EventoRepository eventos;
-    private final ModeloEmailRepository modelos;
     private final ConfiguracaoEmailEventoRepository configuracoes;
+    private final EventoEmailAutomaticoRepository automaticos;
+    private final ResolvedorTemplateEmail resolvedor;
     private final ContextoEmail contexto;
-    private final TemplateEmail template;
     private final FilaEmailService fila;
 
     @EventListener
     public void aoReceber(EventosDominio.InscricaoRecebida e) {
         processar(e.inscricaoId(), i -> {
             // confirmada direto: a confirmacao (com QR code) ja cobre
-            if (i.getStatus() != StatusInscricao.CONFIRMADA && configuracao(i).isInscricaoRecebida()) {
-                enfileirar(i, FinalidadeEmail.INSCRICAO_RECEBIDA, "RECEBIDA:" + i.getId() + ":" + i.getDataInscricao());
+            if (i.getStatus() == StatusInscricao.CONFIRMADA) {
+                return;
             }
+            FinalidadeEmailEvento f = switch (i.getStatus()) {
+                case PENDENTE_PAGAMENTO -> FinalidadeEmailEvento.PENDENTE_PAGAMENTO;
+                case LISTA_ESPERA -> FinalidadeEmailEvento.LISTA_ESPERA;
+                default -> FinalidadeEmailEvento.INSCRICAO_RECEBIDA;
+            };
+            enfileirar(i, f, "RECEBIDA:" + i.getId() + ":" + i.getDataInscricao());
         });
     }
 
@@ -65,11 +73,7 @@ public class EmailsAutomaticosService {
             boolean pago = i.getValorFinal().signum() > 0 && pagamentos
                     .findByInscricaoIdOrderByCriadoEmDescIdDesc(i.getId()).stream()
                     .anyMatch(p -> p.getStatus() == StatusPagamento.CONFIRMADO);
-            ConfiguracaoEmailEvento c = configuracao(i);
-            if (pago ? !c.isPagamentoConfirmado() : !c.isConfirmacao()) {
-                return;
-            }
-            enfileirar(i, pago ? FinalidadeEmail.PAGAMENTO_CONFIRMADO : FinalidadeEmail.CONFIRMACAO_INSCRICAO,
+            enfileirar(i, pago ? FinalidadeEmailEvento.PAGAMENTO_CONFIRMADO : FinalidadeEmailEvento.CONFIRMACAO_INSCRICAO,
                     "CONFIRMADA:" + i.getId() + ":" + i.getConfirmadaEm());
         });
     }
@@ -78,18 +82,23 @@ public class EmailsAutomaticosService {
     public void aoPromover(EventosDominio.InscricaoPromovida e) {
         processar(e.inscricaoId(), i -> {
             // se ja ficou confirmada, o e-mail de confirmacao foi para a fila
-            if (i.getStatus() != StatusInscricao.CONFIRMADA && configuracao(i).isVagaLiberada()) {
-                enfileirar(i, FinalidadeEmail.VAGA_LIBERADA, "VAGA:" + i.getId() + ":" + LocalDateTime.now());
+            if (i.getStatus() != StatusInscricao.CONFIRMADA) {
+                enfileirar(i, FinalidadeEmailEvento.VAGA_LIBERADA, "VAGA:" + i.getId() + ":" + LocalDateTime.now());
             }
         });
     }
 
+    /**
+     * Inscricao cancelada. Quando o cancelamento vem do evento cancelado, sai o e-mail "Evento cancelado" no lugar
+     * do de inscricao cancelada (um e-mail so por pessoa).
+     */
     @EventListener
     public void aoCancelar(EventosDominio.InscricaoCancelada e) {
         processar(e.inscricaoId(), i -> {
-            if (configuracao(i).isCancelamento()) {
-                enfileirar(i, FinalidadeEmail.CANCELAMENTO, "CANCELADA:" + i.getId() + ":" + i.getCanceladaEm());
-            }
+            FinalidadeEmailEvento f = i.getEvento().getStatus() == StatusEvento.CANCELADO
+                    ? FinalidadeEmailEvento.CANCELAMENTO_EVENTO
+                    : FinalidadeEmailEvento.CANCELAMENTO_INSCRICAO;
+            enfileirar(i, f, "CANCELADA:" + i.getId() + ":" + i.getCanceladaEm());
         });
     }
 
@@ -102,12 +111,13 @@ public class EmailsAutomaticosService {
                 agora, agora.plusDays(30))) {
             ConfiguracaoEmailEvento c = configuracoes.findById(ev.getId())
                     .orElseGet(() -> new ConfiguracaoEmailEvento(ev.getId()));
-            if (!c.isLembrete() || ev.getDataInicio().isAfter(agora.plusDays(c.getLembreteDiasAntes()))) {
+            if (!ativo(ev.getId(), FinalidadeEmailEvento.LEMBRETE)
+                    || ev.getDataInicio().isAfter(agora.plusDays(c.getLembreteDiasAntes()))) {
                 continue;
             }
             for (InscricaoEvento i : inscricoes.listarPorStatus(ev.getId(), Set.of(StatusInscricao.CONFIRMADA))) {
                 try {
-                    if (enfileirar(i, FinalidadeEmail.LEMBRETE, "LEMBRETE:" + i.getId() + ":" + ev.getDataInicio())) {
+                    if (enfileirar(i, FinalidadeEmailEvento.LEMBRETE, "LEMBRETE:" + i.getId() + ":" + ev.getDataInicio())) {
                         total++;
                     }
                 } catch (RuntimeException ex) {
@@ -118,31 +128,41 @@ public class EmailsAutomaticosService {
         return total;
     }
 
+    /** O e-mail automatico esta ligado no evento? Sem configuracao, todos estao. */
+    public boolean ativo(Long eventoId, FinalidadeEmailEvento finalidade) {
+        return automaticos.findById(new EventoEmailAutomatico.Chave(eventoId, finalidade))
+                .map(EventoEmailAutomatico::isAtivo).orElse(true);
+    }
+
     /**
-     * Renderiza o modelo ativo da finalidade (o da unidade do evento, senao o do sistema) e grava na fila.
-     * Devolve false quando nao ha e-mail, modelo ativo ou o mesmo e-mail ja foi gerado.
+     * Se o e-mail esta ligado no evento, renderiza o template escolhido (do evento, da unidade, do sistema ou o
+     * modelo antigo) e grava na fila. Devolve false quando esta desligado, nao ha e-mail, nao ha template ou o
+     * mesmo e-mail ja foi gerado.
      */
-    public boolean enfileirar(InscricaoEvento i, FinalidadeEmail finalidade, String chave) {
+    public boolean enfileirar(InscricaoEvento i, FinalidadeEmailEvento finalidade, String chave) {
         String email = i.getPessoa().getEmail();
         if (email == null || email.isBlank()) {
             return false;
         }
         Evento ev = i.getEvento();
-        List<ModeloEmail> candidatos = modelos.ativosPara(finalidade, ev.getUnidade().getId());
-        if (candidatos.isEmpty()) {
+        if (!ativo(ev.getId(), finalidade)) {
             return false;
         }
-        ModeloEmail modelo = candidatos.get(0);
+        Optional<ResolvedorTemplateEmail.Resolucao> r = resolvedor.resolver(ev, finalidade);
+        if (r.isEmpty()) {
+            return false;
+        }
         ContextoEmail.Contexto ctx = contexto.daInscricao(i, true);
+        ResolvedorTemplateEmail.Renderizado pronto = resolvedor.renderizar(r.get(), ctx);
         EmailMensagem m = new EmailMensagem();
         m.setEventoId(ev.getId());
         m.setInscricaoId(i.getId());
         m.setPessoaId(i.getPessoa().getId());
-        m.setFinalidade(finalidade);
+        m.setFinalidade(finalidade.legado());
         m.setDestinatario(email.trim());
         m.setNomeDestinatario(i.getPessoa().getNomeCompleto());
-        m.setAssunto(template.assunto(modelo.getAssunto(), ctx.valores()));
-        m.setCorpoHtml(corpo(modelo, ctx));
+        m.setAssunto(pronto.assunto());
+        m.setCorpoHtml(pronto.html());
         m.setChave(chave.length() > 150 ? chave.substring(0, 150) : chave);
         List<FilaEmailService.Anexo> anexos = m.getCorpoHtml().contains("cid:" + ContextoEmail.CID_QRCODE)
                 ? List.of(new FilaEmailService.Anexo("QRCODE", i.getCodigo()))
@@ -150,22 +170,33 @@ public class EmailsAutomaticosService {
         return fila.enfileirar(m, anexos);
     }
 
-    /**
-     * Poe na fila o e-mail com o certificado em anexo (modelo CERTIFICADO da unidade ou do sistema).
-     * @return false se a pessoa nao tem e-mail ou nao ha modelo ativo
-     */
+    /** Envio pedido pela equipe: nao depende do e-mail automatico estar ligado. */
     public boolean enfileirarCertificado(com.nexordem.entidade.Certificado c, String urlValidacao) {
+        return enfileirarCertificado(c, urlValidacao, false);
+    }
+
+    /**
+     * Poe na fila o e-mail com o certificado em anexo (template "Certificado disponivel" escolhido para o evento).
+     * @param automatico true na emissao com envio: respeita o e-mail automatico desligado no evento
+     * @return false se a pessoa nao tem e-mail, o envio automatico esta desligado ou nao ha template
+     */
+    public boolean enfileirarCertificado(com.nexordem.entidade.Certificado c, String urlValidacao,
+            boolean automatico) {
         String email = c.getPessoa().getEmail();
         if (email == null || email.isBlank()) {
             return false;
         }
         Evento ev = c.getEvento();
-        List<ModeloEmail> candidatos = modelos.ativosPara(FinalidadeEmail.CERTIFICADO, ev.getUnidade().getId());
-        if (candidatos.isEmpty()) {
+        if (automatico && !ativo(ev.getId(), FinalidadeEmailEvento.CERTIFICADO_DISPONIVEL)) {
             return false;
         }
-        ModeloEmail modelo = candidatos.get(0);
+        Optional<ResolvedorTemplateEmail.Resolucao> r = resolvedor.resolver(ev,
+                FinalidadeEmailEvento.CERTIFICADO_DISPONIVEL);
+        if (r.isEmpty()) {
+            return false;
+        }
         ContextoEmail.Contexto ctx = contexto.doCertificado(c, urlValidacao);
+        ResolvedorTemplateEmail.Renderizado pronto = resolvedor.renderizar(r.get(), ctx);
         EmailMensagem m = new EmailMensagem();
         m.setEventoId(ev.getId());
         m.setInscricaoId(c.getInscricao() == null ? null : c.getInscricao().getId());
@@ -173,16 +204,11 @@ public class EmailsAutomaticosService {
         m.setFinalidade(FinalidadeEmail.CERTIFICADO);
         m.setDestinatario(email.trim());
         m.setNomeDestinatario(c.getNomeImpresso());
-        m.setAssunto(template.assunto(modelo.getAssunto(), ctx.valores()));
-        m.setCorpoHtml(corpo(modelo, ctx));
+        m.setAssunto(pronto.assunto());
+        m.setCorpoHtml(pronto.html());
         // um envio por minuto por certificado (evita duplicar no clique repetido, mas permite reenviar depois)
         m.setChave("CERTIFICADO:" + c.getId() + ":" + LocalDateTime.now().withSecond(0).withNano(0));
         return fila.enfileirar(m, List.of(new FilaEmailService.Anexo("CERTIFICADO", String.valueOf(c.getId()))));
-    }
-
-    private ConfiguracaoEmailEvento configuracao(InscricaoEvento i) {
-        Long id = i.getEvento().getId();
-        return configuracoes.findById(id).orElseGet(() -> new ConfiguracaoEmailEvento(id));
     }
 
     private void processar(Long inscricaoId, java.util.function.Consumer<InscricaoEvento> acao) {
@@ -191,12 +217,5 @@ public class EmailsAutomaticosService {
         } catch (RuntimeException ex) {
             log.warn("E-mail automatico nao gerado para a inscricao {}: {}", inscricaoId, ex.getMessage());
         }
-    }
-
-    /** Modelo simples no layout padrao; modelo do editor visual como documento completo. */
-    private String corpo(ModeloEmail modelo, ContextoEmail.Contexto ctx) {
-        return modelo.isVisual()
-                ? com.nexordem.mailing.email.ModeloVisualEvento.renderizar(modelo.getCorpoHtml(), ctx.valores(), ctx.brutos())
-                : template.corpo(modelo.getCorpoHtml(), ctx.valores(), ctx.brutos(), ctx.marca());
     }
 }

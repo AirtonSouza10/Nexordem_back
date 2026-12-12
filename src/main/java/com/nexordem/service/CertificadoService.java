@@ -411,7 +411,7 @@ public class CertificadoService {
         Certificado c = gerar(e, alvo, usuarioId);
         auditoria.registrarComo(usuarioId, ENTIDADE, c.getId(), AcaoAuditoria.CRIACAO, null, auditavel(c));
         if (enviarEmail) {
-            emails.enfileirarCertificado(c, contexto.urlValidacao(c.getCodigoValidacao()));
+            emails.enfileirarCertificado(c, contexto.urlValidacao(c.getCodigoValidacao()), true);
         }
         return true;
     }

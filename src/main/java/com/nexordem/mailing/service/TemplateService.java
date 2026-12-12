@@ -26,7 +26,9 @@ import com.nexordem.mailing.dto.TemplateVersaoDTO;
 import com.nexordem.mailing.email.SanitizadorHtmlEmail;
 import com.nexordem.mailing.entidade.TemplateMailing;
 import com.nexordem.mailing.entidade.TemplateMailingVersao;
+import com.nexordem.enumerator.FinalidadeEmailEvento;
 import com.nexordem.mailing.enumerator.CategoriaTemplate;
+import com.nexordem.mailing.enumerator.EscopoTemplate;
 import com.nexordem.mailing.repository.TemplateMailingRepository;
 import com.nexordem.mailing.repository.TemplateMailingVersaoRepository;
 import com.nexordem.repository.UsuarioRepository;
@@ -67,9 +69,22 @@ public class TemplateService {
 
     @Transactional(readOnly = true)
     public List<TemplateResumoDTO> listar(Long unidadeId, CategoriaTemplate categoria, boolean arquivados) {
+        return listar(unidadeId, categoria, arquivados, null, null);
+    }
+
+    /**
+     * Galeria de um escopo (sem escopo: os do mailing e os de divulgacao). Os personalizados de um evento nao
+     * entram: ficam na aba do evento.
+     */
+    @Transactional(readOnly = true)
+    public List<TemplateResumoDTO> listar(Long unidadeId, CategoriaTemplate categoria, boolean arquivados,
+            EscopoTemplate escopo, FinalidadeEmailEvento finalidade) {
         acesso.exigir(unidadeId);
-        return repository.visiveis(unidadeId, !arquivados).stream()
-                .filter(t -> categoria == null || t.getCategoria() == categoria).map(this::resumo).toList();
+        List<EscopoTemplate> escopos = escopo == null ? List.of(EscopoTemplate.MAILING, EscopoTemplate.EVENTO_DIVULGACAO)
+                : List.of(escopo);
+        return repository.visiveis(unidadeId, !arquivados, escopos).stream()
+                .filter(t -> categoria == null || t.getCategoria() == categoria)
+                .filter(t -> finalidade == null || t.getFinalidade() == finalidade).map(this::resumo).toList();
     }
 
     @Transactional(readOnly = true)
@@ -128,6 +143,8 @@ public class TemplateService {
         t.setHtmlCompilado(origem.getHtmlCompilado());
         t.setThumbnailUrl(origem.getThumbnailUrl());
         t.setModoEdicao(origem.getModoEdicao());
+        t.setEscopo(origem.getEscopo());
+        t.setFinalidade(origem.getFinalidade());
         t.setCriadoPor(acesso.usuarioId());
         t.setAtualizadoPor(acesso.usuarioId());
         repository.saveAndFlush(t);
@@ -141,6 +158,9 @@ public class TemplateService {
     public TemplateResumoDTO arquivar(Long id, boolean arquivar) {
         TemplateMailing t = editavel(id);
         t.setAtivo(!arquivar);
+        if (arquivar) {
+            t.setPadrao(false);
+        }
         repository.saveAndFlush(t);
         auditoria.registrar(ENTIDADE, id, AcaoAuditoria.EDICAO, null, Map.of("ativo", t.isAtivo()));
         return resumo(t);
@@ -219,9 +239,19 @@ public class TemplateService {
         if ((dto.conteudoJson() == null || dto.conteudoJson().isNull()) && (dto.mjml() == null || dto.mjml().isBlank())) {
             throw new NegocioException("CONTEUDO_OBRIGATORIO", "O template precisa do conteúdo do editor.");
         }
+        // o personalizado de um evento nao muda de escopo nem de finalidade
+        if (t.getEventoId() == null) {
+            EscopoTemplate escopo = dto.escopo() == null ? EscopoTemplate.MAILING : dto.escopo();
+            if (escopo == EscopoTemplate.EVENTO_TRANSACIONAL && dto.finalidade() == null) {
+                throw new NegocioException("FINALIDADE_OBRIGATORIA",
+                        "Informe para qual e-mail do evento é este template.");
+            }
+            t.setEscopo(escopo);
+            t.setFinalidade(escopo == EscopoTemplate.MAILING ? null : dto.finalidade());
+        }
         // global (sem unidade): os campos extras variam por unidade, entao qualquer contato.<chave> e aceito
-        variaveis.validar(ContextoVariaveis.MAILING_CONTATO, t.getUnidadeId(), dto.assunto(), dto.preHeader(),
-                dto.html());
+        variaveis.validar(contexto(t.getEscopo()), t.getUnidadeId(), dto.assunto(), dto.preHeader(), dto.html());
+        definirPadrao(t, Boolean.TRUE.equals(dto.padrao()));
         t.setNome(dto.nome().trim());
         t.setDescricao(vazio(dto.descricao()));
         t.setCategoria(dto.categoria());
@@ -235,6 +265,30 @@ public class TemplateService {
         t.setAtualizadoPor(acesso.usuarioId());
     }
 
+    /** Variaveis aceitas pelo escopo: os de evento usam as da inscricao. */
+    static ContextoVariaveis contexto(EscopoTemplate escopo) {
+        return escopo == null || escopo == EscopoTemplate.MAILING ? ContextoVariaveis.MAILING_CONTATO
+                : ContextoVariaveis.EVENTO_INSCRICAO;
+    }
+
+    /** Padrao da finalidade no nivel (unidade ou sistema): marca este e desmarca o anterior. */
+    private void definirPadrao(TemplateMailing t, boolean padrao) {
+        if (!padrao || t.getEventoId() != null || t.getEscopo() != EscopoTemplate.EVENTO_TRANSACIONAL) {
+            t.setPadrao(false);
+            return;
+        }
+        if (!t.isAtivo()) {
+            throw new NegocioException("TEMPLATE_ARQUIVADO", "Um template arquivado não pode ser o padrão.");
+        }
+        for (TemplateMailing outro : repository.padroesNoNivel(t.getUnidadeId(), t.getFinalidade())) {
+            if (!Objects.equals(outro.getId(), t.getId())) {
+                outro.setPadrao(false);
+                repository.saveAndFlush(outro);
+            }
+        }
+        t.setPadrao(true);
+    }
+
     private TemplateMailingVersao versaoAtual(TemplateMailing t) {
         TemplateMailingVersao v = new TemplateMailingVersao();
         v.setTemplateId(t.getId());
@@ -244,6 +298,11 @@ public class TemplateService {
         v.setHtmlCompilado(t.getHtmlCompilado());
         v.setCriadoPor(t.getAtualizadoPor() == null ? t.getCriadoPor() : t.getAtualizadoPor());
         return v;
+    }
+
+    /** Guarda o conteudo atual como versao antes de troca-lo (usado tambem pelos templates de evento). */
+    public void guardarVersao(TemplateMailing t) {
+        novaVersao(t, versaoAtual(t));
     }
 
     /** Guarda o conteudo anterior e sobe a versao. */
@@ -321,13 +380,14 @@ public class TemplateService {
     TemplateResumoDTO resumo(TemplateMailing t) {
         return new TemplateResumoDTO(t.getId(), t.getUnidadeId(), t.getNome(), t.getDescricao(), t.getCategoria(),
                 t.getModoEdicao(), t.isSistema(), t.isAtivo(), t.getVersao(), absoluta(t.getThumbnailUrl()),
-                podeEditar(t), t.getAtualizadoEm());
+                podeEditar(t), t.getAtualizadoEm(), t.getEscopo(), t.getFinalidade(), t.getEventoId(), t.isPadrao());
     }
 
     TemplateDTO toDTO(TemplateMailing t) {
         return new TemplateDTO(t.getId(), t.getUnidadeId(), t.getNome(), t.getDescricao(), t.getCategoria(),
                 t.getAssunto(), t.getPreHeader(), t.getModoEdicao(), t.isSistema(), t.isAtivo(), t.getVersao(),
                 absoluta(t.getThumbnailUrl()), podeEditar(t), ler(t.getConteudoJson()), t.getMjml(),
-                t.getHtmlCompilado(), t.getCriadoEm(), t.getAtualizadoEm());
+                t.getHtmlCompilado(), t.getCriadoEm(), t.getAtualizadoEm(), t.getEscopo(), t.getFinalidade(),
+                t.getEventoId(), t.isPadrao());
     }
 }

@@ -131,7 +131,7 @@ public class EditorEmailService {
         return inserirPreHeader(preenchido, MotorVariaveis.texto(preHeader, ctx.valores()));
     }
 
-    static String inserirPreHeader(String html, String preHeader) {
+    public static String inserirPreHeader(String html, String preHeader) {
         if (preHeader == null || preHeader.isBlank()) {
             return html;
         }

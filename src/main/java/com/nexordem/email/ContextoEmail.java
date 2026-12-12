@@ -147,6 +147,15 @@ public class ContextoEmail {
         return new Contexto(v, brutos, marca);
     }
 
+    /** Participante e inscricao de exemplo com os dados reais do evento (previa sem inscricao). */
+    public Contexto ficticioDoEvento(Evento e) {
+        Contexto base = ficticio(e.getUnidade().getId(), e.getUnidade().getNome());
+        Map<String, String> v = new LinkedHashMap<>(base.valores());
+        evento(v, e);
+        Map<String, String> brutos = new LinkedHashMap<>(base.brutos());
+        return contexto(v, brutos, e);
+    }
+
     private void evento(Map<String, String> v, Evento e) {
         v.put("evento.titulo", e.getTitulo());
         v.put("evento.dataInicio", e.getDataInicio().format(EXTENSO));
