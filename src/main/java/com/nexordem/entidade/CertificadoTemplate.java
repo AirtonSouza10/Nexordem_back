@@ -86,6 +86,10 @@ public class CertificadoTemplate extends EntidadeBase {
     @Column(name = "modelo_legado_id")
     private Long modeloLegadoId;
 
+    /** Relatorio da conversao de um modelo antigo (JSON: similaridade e avisos). */
+    @Column(name = "migracao", columnDefinition = "text")
+    private String migracao;
+
     @Column(name = "criado_por")
     private Long criadoPor;
 

@@ -49,6 +49,7 @@ import com.nexordem.entidade.EmissaoCertificados;
 import com.nexordem.entidade.EquipeEvento;
 import com.nexordem.entidade.Evento;
 import com.nexordem.entidade.InscricaoEvento;
+import com.nexordem.entidade.CertificadoTemplate;
 import com.nexordem.entidade.ModeloCertificado;
 import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.SessaoEvento;
@@ -69,6 +70,7 @@ import com.nexordem.repository.EmissaoCertificadosRepository;
 import com.nexordem.repository.EquipeEventoRepository;
 import com.nexordem.repository.EventoRepository;
 import com.nexordem.repository.InscricaoEventoRepository;
+import com.nexordem.repository.CertificadoTemplateRepository;
 import com.nexordem.repository.ModeloCertificadoRepository;
 import com.nexordem.security.EventoAcessoService;
 import com.nexordem.security.UsuarioLogadoUtil;
@@ -119,6 +121,8 @@ public class CertificadoService {
     private final ApplicationEventPublisher publicador;
     private final ObjectMapper json;
     private final com.nexordem.variaveis.VariavelRegistry variaveis;
+    private final CertificadoTemplateRepository templates;
+    private final EmissorDesignCertificado emissorDesign;
 
     // ------------------------------------------------------------------ configuracao
 
@@ -139,6 +143,9 @@ public class CertificadoService {
         c.setModeloParticipante(modeloDoEvento(e, dto.modeloParticipanteId(), c.getModeloParticipante()));
         c.setModeloPalestrante(modeloDoEvento(e, dto.modeloPalestranteId(), c.getModeloPalestrante()));
         c.setModeloOrganizador(modeloDoEvento(e, dto.modeloOrganizadorId(), c.getModeloOrganizador()));
+        c.setTemplateParticipante(templateDoEvento(e, dto.templateParticipanteId(), c.getTemplateParticipante()));
+        c.setTemplatePalestrante(templateDoEvento(e, dto.templatePalestranteId(), c.getTemplatePalestrante()));
+        c.setTemplateOrganizador(templateDoEvento(e, dto.templateOrganizadorId(), c.getTemplateOrganizador()));
         c.setTextoParticipante(texto(dto.textoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE));
         c.setTextoPalestrante(texto(dto.textoPalestrante(), ContextoCertificado.TEXTO_EQUIPE));
         c.setTextoOrganizador(texto(dto.textoOrganizador(), ContextoCertificado.TEXTO_EQUIPE));
@@ -193,6 +200,13 @@ public class CertificadoService {
         c.setModeloParticipante(modeloDoEvento(e, dto.modeloParticipanteId(), null));
         c.setModeloPalestrante(modeloDoEvento(e, dto.modeloPalestranteId(), null));
         c.setModeloOrganizador(modeloDoEvento(e, dto.modeloOrganizadorId(), null));
+        ConfiguracaoCertificadoEvento salva = configuracoes.findById(eventoId).orElse(null);
+        c.setTemplateParticipante(templateDoEvento(e, dto.templateParticipanteId(),
+                salva == null ? null : salva.getTemplateParticipante()));
+        c.setTemplatePalestrante(templateDoEvento(e, dto.templatePalestranteId(),
+                salva == null ? null : salva.getTemplatePalestrante()));
+        c.setTemplateOrganizador(templateDoEvento(e, dto.templateOrganizadorId(),
+                salva == null ? null : salva.getTemplateOrganizador()));
         c.setTextoParticipante(texto(dto.textoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE));
         c.setTextoPalestrante(texto(dto.textoPalestrante(), ContextoCertificado.TEXTO_EQUIPE));
         c.setTextoOrganizador(texto(dto.textoOrganizador(), ContextoCertificado.TEXTO_EQUIPE));
@@ -210,7 +224,7 @@ public class CertificadoService {
         };
         var dados = new ContextoCertificado.Dados(e, exemplo, t, funcao, null, e.getCargaHorariaTotal(),
                 "8F2K-91QX-7TZ3", LocalDateTime.now(), exemplo.getNomeCompleto());
-        return renderizar(e, c, dados);
+        return renderizar(e, c, dados).pdf();
     }
 
     /**
@@ -558,7 +572,8 @@ public class CertificadoService {
         LocalDateTime agora = LocalDateTime.now();
         String nome = pessoa.getNomeCompleto().trim();
         var dados = new ContextoCertificado.Dados(e, pessoa, tipo, funcao, sessao, carga, codigo, agora, nome);
-        byte[] pdf = renderizar(e, cfg, dados);
+        Renderizado r = renderizar(e, cfg, dados);
+        byte[] pdf = r.pdf();
         Arquivo arquivo = arquivos.gravar(pdf, "certificado-" + codigo + ".pdf", TipoUpload.PDF, false);
 
         Certificado c = new Certificado();
@@ -573,25 +588,35 @@ public class CertificadoService {
         c.setNomeImpresso(nome.length() > 200 ? nome.substring(0, 200) : nome);
         c.setArquivo(arquivo);
         c.setHashArquivo(arquivo.getHashSha256());
+        c.setTemplateVersaoId(r.templateVersaoId());
         c.setVersao((int) anteriores + 1);
         c.setEmitidoEm(agora);
         c.setEmitidoPor(usuarioId);
         return repository.saveAndFlush(c);
     }
 
-    private byte[] renderizar(Evento e, ConfiguracaoCertificadoEvento cfg, ContextoCertificado.Dados dados) {
+    /** PDF e, quando saiu de um template do editor visual, a versao usada. */
+    private record Renderizado(byte[] pdf, Long templateVersaoId) {
+    }
+
+    /**
+     * Escolhe o layout do tipo: template do tipo, senao modelo antigo do tipo, senao o dos participantes (template e
+     * depois modelo antigo), senao o primeiro modelo antigo ativo da unidade.
+     */
+    private Renderizado renderizar(Evento e, ConfiguracaoCertificadoEvento cfg, ContextoCertificado.Dados dados) {
+        CertificadoTemplate t = switch (dados.tipo()) {
+            case PARTICIPANTE -> null;
+            case PALESTRANTE -> cfg.getTemplatePalestrante();
+            case ORGANIZADOR, OUTRO -> cfg.getTemplateOrganizador();
+        };
         ModeloCertificado m = switch (dados.tipo()) {
             case PARTICIPANTE -> null;
             case PALESTRANTE -> cfg.getModeloPalestrante();
             case ORGANIZADOR, OUTRO -> cfg.getModeloOrganizador();
         };
-        if (m == null) {
-            m = cfg.getModeloParticipante();
-        }
-        if (m == null) {
-            m = modelos.ativosPara(e.getUnidade().getId()).stream().findFirst()
-                    .orElseThrow(() -> new NegocioException("SEM_MODELO_CERTIFICADO",
-                            "Não há modelo de certificado ativo para esta unidade."));
+        if (t == null && m == null) {
+            t = cfg.getTemplateParticipante();
+            m = t == null ? cfg.getModeloParticipante() : null;
         }
         String texto = switch (dados.tipo()) {
             case PARTICIPANTE -> Objects.requireNonNullElse(cfg.getTextoParticipante(),
@@ -601,7 +626,16 @@ public class CertificadoService {
                     ContextoCertificado.TEXTO_EQUIPE);
         };
         var ctx = contexto.montar(dados, texto, cfg.getAssinaturas(), template);
-        return gerador.gerar(gerador.de(m), ctx, cfg.isIncluirVerso());
+        if (t != null) {
+            var r = emissorDesign.gerar(t, ctx, e.getId(), cfg.isIncluirVerso());
+            return new Renderizado(r.pdf(), r.versaoId());
+        }
+        if (m == null) {
+            m = modelos.ativosPara(e.getUnidade().getId()).stream().findFirst()
+                    .orElseThrow(() -> new NegocioException("SEM_MODELO_CERTIFICADO",
+                            "Não há modelo de certificado ativo para esta unidade."));
+        }
+        return new Renderizado(gerador.gerar(gerador.de(m), ctx, cfg.isIncluirVerso()), null);
     }
 
     private static int cargaEquipe(Evento e, EquipeEvento q, CargaEquipe carga) {
@@ -768,6 +802,25 @@ public class CertificadoService {
                         "Modelo de certificado não encontrado ou inativo para esta unidade."));
     }
 
+    /**
+     * Template do editor visual que o evento pode usar: ativo, do sistema ou da unidade do evento, ou a
+     * personalizacao deste evento. Mantem o atual mesmo se foi desativado depois.
+     */
+    private CertificadoTemplate templateDoEvento(Evento e, Long id, CertificadoTemplate atual) {
+        if (id == null) {
+            return null;
+        }
+        if (atual != null && id.equals(atual.getId())) {
+            return atual;
+        }
+        return templates.findById(id)
+                .filter(t -> t.isAtivo() && t.getArquivadoEm() == null)
+                .filter(t -> t.getUnidade() == null || t.getUnidade().getId().equals(e.getUnidade().getId()))
+                .filter(t -> t.getEventoId() == null || t.getEventoId().equals(e.getId()))
+                .orElseThrow(() -> new NegocioException("TEMPLATE_INVALIDO",
+                        "Modelo de certificado não encontrado ou inativo para este evento."));
+    }
+
     /** Texto igual ao padrao (ou vazio) fica nulo, para acompanhar o padrao do sistema. */
     private String texto(String valor, String padrao) {
         if (valor == null || valor.isBlank() || valor.trim().equals(padrao)) {
@@ -808,11 +861,16 @@ public class CertificadoService {
                 Objects.requireNonNullElse(c.getTextoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE),
                 Objects.requireNonNullElse(c.getTextoPalestrante(), ContextoCertificado.TEXTO_EQUIPE),
                 Objects.requireNonNullElse(c.getTextoOrganizador(), ContextoCertificado.TEXTO_EQUIPE), ass,
-                c.isIncluirVerso(), c.getCargaEquipe(), c.isEmitirAoFinalizar());
+                c.isIncluirVerso(), c.getCargaEquipe(), c.isEmitirAoFinalizar(), id(c.getTemplateParticipante()),
+                id(c.getTemplatePalestrante()), id(c.getTemplateOrganizador()));
     }
 
     private static Long id(ModeloCertificado m) {
         return m == null ? null : m.getId();
+    }
+
+    private static Long id(CertificadoTemplate t) {
+        return t == null ? null : t.getId();
     }
 
     EmissaoCertificadosDTO toDTO(EmissaoCertificados e) {

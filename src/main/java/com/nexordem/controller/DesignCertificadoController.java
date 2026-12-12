@@ -55,6 +55,13 @@ public class DesignCertificadoController {
     private final DesignCertificadoService service;
     private final CertificadoTemplateService templates;
     private final FonteCertificadoService fontes;
+    private final com.nexordem.service.MigracaoModelosCertificadoService migracao;
+
+    /** Modelos antigos: convertidos para o editor visual (com a comparacao), HTML ou pendentes. */
+    @GetMapping(TEMPLATES + "/migracao")
+    public List<com.nexordem.dto.MigracaoModeloCertificadoDTO> migracao() {
+        return migracao.relatorio();
+    }
 
     // ---------------------------------------------------------------- templates
 

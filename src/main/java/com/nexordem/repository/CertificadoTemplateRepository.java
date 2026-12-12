@@ -13,6 +13,9 @@ public interface CertificadoTemplateRepository extends JpaRepository<Certificado
 
     Optional<CertificadoTemplate> findByChave(String chave);
 
+    /** Conversao de um modelo antigo (no maximo uma). */
+    Optional<CertificadoTemplate> findByModeloLegadoId(Long modeloLegadoId);
+
     /** Templates do sistema e das unidades informadas (sem as personalizacoes de evento). */
     @Query("select t from CertificadoTemplate t left join t.unidade u where t.eventoId is null"
             + " and (u is null or u.id in :unidades) order by t.fabrica desc, t.nome")

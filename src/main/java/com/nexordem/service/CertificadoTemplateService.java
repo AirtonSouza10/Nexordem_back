@@ -11,18 +11,21 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.nexordem.certificado.design.ConteudoDesign;
 import com.nexordem.certificado.design.ValidadorDesign;
-import com.nexordem.dto.CertificadoTemplateDuplicarDTO;
-import com.nexordem.enumerator.TipoUpload;
-import com.nexordem.exceptions.NegocioException;
 import com.nexordem.dto.CertificadoTemplateDTO;
+import com.nexordem.dto.CertificadoTemplateDuplicarDTO;
 import com.nexordem.dto.CertificadoTemplateRequestDTO;
 import com.nexordem.dto.CertificadoTemplateVersaoDTO;
 import com.nexordem.entidade.CertificadoTemplate;
 import com.nexordem.entidade.CertificadoTemplateVersao;
+import com.nexordem.entidade.ConfiguracaoCertificadoEvento;
+import com.nexordem.entidade.Evento;
 import com.nexordem.entidade.Unidade;
 import com.nexordem.enumerator.AcaoAuditoria;
 import com.nexordem.enumerator.CategoriaCertificado;
 import com.nexordem.enumerator.OrientacaoCertificado;
+import com.nexordem.enumerator.TipoCertificado;
+import com.nexordem.enumerator.TipoUpload;
+import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.mailing.enumerator.ModoEdicao;
 import com.nexordem.repository.CertificadoTemplateRepository;
@@ -55,6 +58,9 @@ public class CertificadoTemplateService {
     private final ArquivoService arquivos;
     private final DesignCertificadoService designs;
     private final ObjectMapper json;
+    private final com.nexordem.repository.EventoRepository eventos;
+    private final com.nexordem.security.EventoAcessoService acessoEvento;
+    private final com.nexordem.repository.ConfiguracaoCertificadoEventoRepository configuracoes;
 
     @Transactional(readOnly = true)
     public List<CertificadoTemplateDTO> listar() {
@@ -155,6 +161,119 @@ public class CertificadoTemplateService {
         depois.put("duplicadoDe", origem.getId());
         auditoria.registrar(ENTIDADE, t.getId(), AcaoAuditoria.CRIACAO, null, depois);
         return toDTO(t, true);
+    }
+
+    /**
+     * "Personalizar para este evento": copia o template que o tipo usa (o dos participantes, se o tipo nao tem
+     * proprio) para o evento e passa o tipo a usar a copia. Copia de um modelo "so conteudo" fica com o layout travado.
+     */
+    @Transactional
+    public CertificadoTemplateDTO personalizarParaEvento(Long eventoId, TipoCertificado tipo) {
+        Evento e = eventoParaPersonalizar(eventoId);
+        ConfiguracaoCertificadoEvento cfg = configuracoes.findById(eventoId)
+                .orElseGet(() -> configuracoes.saveAndFlush(new ConfiguracaoCertificadoEvento(eventoId)));
+        CertificadoTemplate origem = templateDoTipo(cfg, tipo);
+        if (origem == null && tipo != TipoCertificado.PARTICIPANTE) {
+            origem = cfg.getTemplateParticipante();
+        }
+        if (origem == null) {
+            throw new NegocioException("SEM_TEMPLATE",
+                    "Escolha um modelo do editor visual para este tipo antes de personalizar.");
+        }
+        if (eventoId.equals(origem.getEventoId())) {
+            definirTipo(cfg, tipo, origem);
+            configuracoes.save(cfg);
+            return toDTO(origem, true);
+        }
+        String design = validar(json.readTree(origem.getDesignJson()), e.getUnidade());
+        CertificadoTemplate t = new CertificadoTemplate();
+        t.setUnidade(e.getUnidade());
+        t.setEventoId(eventoId);
+        String nome = origem.getNome() + " · " + e.getTitulo();
+        t.setNome(nome.length() > 150 ? nome.substring(0, 150) : nome);
+        t.setDescricao(origem.getDescricao());
+        t.setCategoria(origem.getCategoria());
+        t.setOrientacao(origem.getOrientacao());
+        t.setModoEdicao(ModoEdicao.LIVRE);
+        t.setDesignJson(design);
+        t.setOrigemId(origem.getId());
+        t.setCriadoPor(usuarioId());
+        t.setAtualizadoPor(usuarioId());
+        repository.saveAndFlush(t);
+        novaVersao(t, design);
+        Long antes = idDoTipo(cfg, tipo);
+        definirTipo(cfg, tipo, t);
+        configuracoes.save(cfg);
+        Map<String, Object> depois = resumo(t);
+        depois.put("personalizadoParaEvento", eventoId);
+        depois.put("origem", origem.getId());
+        auditoria.registrar(ENTIDADE, t.getId(), AcaoAuditoria.CRIACAO, null, depois);
+        auditoria.registrar("ConfiguracaoCertificadoEvento", eventoId, AcaoAuditoria.EDICAO,
+                mapa("template" + tipo.name(), antes), mapa("template" + tipo.name(), t.getId()));
+        return toDTO(t, true);
+    }
+
+    /** "Voltar ao modelo da unidade": o tipo volta ao template de origem e a copia do evento e arquivada. */
+    @Transactional
+    public void voltarAoModelo(Long eventoId, TipoCertificado tipo) {
+        eventoParaPersonalizar(eventoId);
+        ConfiguracaoCertificadoEvento cfg = configuracoes.findById(eventoId).orElse(null);
+        CertificadoTemplate atual = cfg == null ? null : templateDoTipo(cfg, tipo);
+        if (atual == null || !eventoId.equals(atual.getEventoId())) {
+            throw new NegocioException("SEM_PERSONALIZACAO", "Este tipo não está personalizado para o evento.");
+        }
+        CertificadoTemplate origem = atual.getOrigemId() == null ? null
+                : repository.findById(atual.getOrigemId())
+                        .filter(o -> o.isAtivo() && o.getArquivadoEm() == null && o.getEventoId() == null).orElse(null);
+        definirTipo(cfg, tipo, origem);
+        boolean emUso = List.of(cfg.getTemplateParticipante(), cfg.getTemplatePalestrante(),
+                cfg.getTemplateOrganizador()).stream().anyMatch(x -> x != null && x.getId().equals(atual.getId()));
+        configuracoes.save(cfg);
+        if (!emUso) {
+            atual.setArquivadoEm(java.time.LocalDateTime.now());
+            atual.setAtivo(false);
+            atual.setAtualizadoPor(usuarioId());
+            repository.save(atual);
+            auditoria.registrar(ENTIDADE, atual.getId(), AcaoAuditoria.EXCLUSAO, resumo(atual), null);
+        }
+        auditoria.registrar("ConfiguracaoCertificadoEvento", eventoId, AcaoAuditoria.EDICAO,
+                mapa("template" + tipo.name(), atual.getId()),
+                mapa("template" + tipo.name(), origem == null ? null : origem.getId()));
+    }
+
+    private Evento eventoParaPersonalizar(Long eventoId) {
+        Evento e = eventos.findById(eventoId).orElseThrow(() -> new RecursoNaoEncontradoException("Evento", eventoId));
+        acessoEvento.exigirGestao(e);
+        modelos.exigirEditorCertificados();
+        modelos.exigirEdicaoDe(e.getUnidade());
+        return e;
+    }
+
+    private static CertificadoTemplate templateDoTipo(ConfiguracaoCertificadoEvento c, TipoCertificado tipo) {
+        return switch (tipo) {
+            case PARTICIPANTE -> c.getTemplateParticipante();
+            case PALESTRANTE -> c.getTemplatePalestrante();
+            case ORGANIZADOR, OUTRO -> c.getTemplateOrganizador();
+        };
+    }
+
+    private static Long idDoTipo(ConfiguracaoCertificadoEvento c, TipoCertificado tipo) {
+        CertificadoTemplate t = templateDoTipo(c, tipo);
+        return t == null ? null : t.getId();
+    }
+
+    private static void definirTipo(ConfiguracaoCertificadoEvento c, TipoCertificado tipo, CertificadoTemplate t) {
+        switch (tipo) {
+            case PARTICIPANTE -> c.setTemplateParticipante(t);
+            case PALESTRANTE -> c.setTemplatePalestrante(t);
+            case ORGANIZADOR, OUTRO -> c.setTemplateOrganizador(t);
+        }
+    }
+
+    private static Map<String, Object> mapa(String chave, Object valor) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put(chave, valor);
+        return m;
     }
 
     /** Desativado some da escolha nos eventos, mas continua na galeria (os de fabrica tambem desativam). */
@@ -269,6 +388,7 @@ public class CertificadoTemplateService {
                 : fontes.findByUnidadeIdAndAtivoTrueOrderByFamiliaAscPesoAscEstiloAsc(u.getId()).stream()
                         .map(f -> f.getFamilia()).collect(Collectors.toSet());
         ValidadorDesign.validar(design, extras);
+        exigirArquivosAcessiveis(design);
         ObjectNode limpo = (ObjectNode) design.deepCopy();
         limpo.remove("fontes");
         for (JsonNode p : limpo.path("paginas")) {
@@ -283,6 +403,24 @@ public class CertificadoTemplateService {
             throw new com.nexordem.exceptions.NegocioException("DESIGN_GRANDE", "O design passou do tamanho máximo.");
         }
         return s;
+    }
+
+    /** Fundos e imagens ("arquivo:uuid") so do armazenamento que o usuario pode usar (a emissao nao confere de novo). */
+    private void exigirArquivosAcessiveis(JsonNode n) {
+        if (n.isString()) {
+            String v = n.asString();
+            if (v.startsWith("arquivo:")) {
+                try {
+                    modelos.arquivoParaDesign(java.util.UUID.fromString(v.substring(8)));
+                } catch (IllegalArgumentException e) {
+                    throw new NegocioException("DESIGN_INVALIDO", "Referência de arquivo inválida no design.");
+                }
+            }
+            return;
+        }
+        for (JsonNode filho : n) {
+            exigirArquivosAcessiveis(filho);
+        }
     }
 
     private void novaVersao(CertificadoTemplate t, String design) {
@@ -322,7 +460,7 @@ public class CertificadoTemplateService {
                 t.getUnidade() == null ? null : t.getUnidade().getId(),
                 t.getUnidade() == null ? null : t.getUnidade().getNome(), t.getEventoId(), t.getCategoria(),
                 t.getOrientacao(), t.getModoEdicao(), t.isFabrica(), t.isAtivo(), t.getVersaoAtual(),
-                t.getAtualizadoEm(), podeEditar(t), layoutTravado(t), t.getOrigemId(),
+                t.getAtualizadoEm(), podeEditar(t), layoutTravado(t), t.getOrigemId(), t.getModeloLegadoId(),
                 comDesign ? json.readTree(t.getDesignJson()) : null);
     }
 

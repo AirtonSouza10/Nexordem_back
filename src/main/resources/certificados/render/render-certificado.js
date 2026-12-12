@@ -1,4 +1,4 @@
-/* Gerado por nexordem_front/scripts/gerar-render-certificado.mjs: nao edite aqui. Fonte: src/app/features/certificados/render. sha256-fontes: e851ef15c2c84a4cd9ab8f1699ef6dda6406f8c7c54d663deaa2c489a6df1234 */
+/* Gerado por nexordem_front/scripts/gerar-render-certificado.mjs: nao edite aqui. Fonte: src/app/features/certificados/render. sha256-fontes: 286f58688d9dd31ec3812fe693fab874294549c57433f286626250c2b8f17ea1 */
 (() => {
   // src/app/features/certificados/render/design-certificado.ts
   var FONTES_CERTIFICADO = [
@@ -62,6 +62,7 @@
   -webkit-print-color-adjust:exact;print-color-adjust:exact;background:transparent}
 .nx-cert-pagina:last-child{break-after:auto;page-break-after:auto}
 .nx-cert-fundo{position:absolute;inset:0}
+.nx-cert-fundo img{display:block;width:100%;height:100%}
 .nx-cert-el{position:absolute;box-sizing:border-box;transform-origin:50% 50%}
 .nx-cert-texto{display:flex;flex-direction:column;overflow:hidden}
 .nx-cert-texto>div{overflow-wrap:break-word;font-kerning:normal;font-variant-ligatures:common-ligatures}

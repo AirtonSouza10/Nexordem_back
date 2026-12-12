@@ -45,6 +45,22 @@ import lombok.RequiredArgsConstructor;
 public class EventoCertificadoController {
 
     private final CertificadoService service;
+    private final com.nexordem.service.CertificadoTemplateService templates;
+
+    /** Copia o modelo do tipo para este evento (editada no editor visual) e passa a usa-la. */
+    @PostMapping("/personalizacao/{tipo}")
+    public com.nexordem.dto.CertificadoTemplateDTO personalizar(@PathVariable Long eventoId,
+            @PathVariable com.nexordem.enumerator.TipoCertificado tipo) {
+        return templates.personalizarParaEvento(eventoId, tipo);
+    }
+
+    /** Volta o tipo ao modelo de origem (a copia do evento e arquivada). */
+    @org.springframework.web.bind.annotation.DeleteMapping("/personalizacao/{tipo}")
+    public ResponseEntity<Void> voltar(@PathVariable Long eventoId,
+            @PathVariable com.nexordem.enumerator.TipoCertificado tipo) {
+        templates.voltarAoModelo(eventoId, tipo);
+        return ResponseEntity.noContent().build();
+    }
 
     @GetMapping("/configuracao")
     public ConfiguracaoCertificadoDTO configuracao(@PathVariable Long eventoId) {

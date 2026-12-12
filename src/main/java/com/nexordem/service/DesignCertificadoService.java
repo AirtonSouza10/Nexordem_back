@@ -71,8 +71,7 @@ public class DesignCertificadoService {
     private final ContextoCertificado contexto;
     private final TemplateCertificado template;
     private final ArquivoService arquivos;
-    private final SessaoEventoRepository sessoes;
-    private final FonteEnviadaRepository fontes;
+    private final EmissorDesignCertificado emissor;
     private final LogotiposImpressao logotipos;
     private final EscopoUnidadeService escopo;
     private final ObjectMapper json;
@@ -235,26 +234,11 @@ public class DesignCertificadoService {
 
     /** Fontes enviadas pela unidade (o arquivo so e lido se o design usar). */
     public List<DadosDesign.Fonte> fontesDa(Long unidadeId) {
-        if (unidadeId == null) {
-            return List.of();
-        }
-        List<DadosDesign.Fonte> r = new ArrayList<>();
-        for (FonteEnviada f : fontes.findByUnidadeIdAndAtivoTrueOrderByFamiliaAscPesoAscEstiloAsc(unidadeId)) {
-            r.add(new DadosDesign.Fonte(f.getId(), f.getFamilia(), f.getPeso(), f.getEstilo(), () -> {
-                Arquivo a = arquivos.buscar(f.getArquivoId());
-                return new ChromiumCertificados.Recurso(a.getContentType(), arquivos.conteudo(a));
-            }));
-        }
-        return r;
+        return emissor.fontesDa(unidadeId);
     }
 
     private List<String[]> programacao(Long eventoId) {
-        List<String[]> linhas = new ArrayList<>();
-        for (SessaoEvento s : sessoes.findByEventoIdOrderByOrdemAscInicioAscIdAsc(eventoId)) {
-            linhas.add(new String[] { s.getInicio().format(DATA_CURTA), s.getTitulo(),
-                    ContextoEmail.cargaHoraria(s.getCargaHoraria()) });
-        }
-        return linhas;
+        return emissor.programacao(eventoId);
     }
 
     static List<String[]> programacaoExemplo() {
