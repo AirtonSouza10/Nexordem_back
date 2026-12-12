@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-e-testes:
+    name: Build e testes (unitários e integração)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Chromium dos certificados do editor visual (ChromiumCertificados procura aqui)
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.pw-browsers
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar o Chromium dos certificados
+        run: npx --yes playwright@1.63.0 install --with-deps chromium-headless-shell
+
+      # Testcontainers usa o Docker do runner (PostgreSQL dos testes de integração)
+      - name: Build e testes
+        run: ./mvnw -B verify
+
+      - name: Relatórios dos testes
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-testes
+          path: target/surefire-reports/
+          retention-days: 7
