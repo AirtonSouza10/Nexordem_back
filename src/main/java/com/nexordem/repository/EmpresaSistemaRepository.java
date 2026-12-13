@@ -15,4 +15,6 @@ public interface EmpresaSistemaRepository extends JpaRepository<EmpresaSistema, 
     List<EmpresaSistema> findByEmpresaComSistema(@Param("empresaId") Long empresaId);
 
     Optional<EmpresaSistema> findByEmpresaIdAndSistemaCodigo(Long empresaId, String codigo);
+
+    long countBySistemaId(Long sistemaId);
 }

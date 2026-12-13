@@ -60,6 +60,24 @@ public class AuditoriaService {
         auditoriaRepository.save(a);
     }
 
+    /**
+     * Acao do administrador master sobre uma empresa: fica na auditoria da propria empresa (nula para o catalogo de
+     * sistemas, que nao e de nenhuma empresa).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registrarNaEmpresa(Long empresaId, String entidade, Long entidadeId, AcaoAuditoria acao, Object antes,
+            Object depois) {
+        Auditoria a = new Auditoria();
+        a.setUsuarioId(usuarioIdOuNulo());
+        a.setEmpresaId(empresaId);
+        a.setEntidade(entidade);
+        a.setEntidadeId(entidadeId);
+        a.setAcao(acao);
+        a.setDadosAntes(json(antes));
+        a.setDadosDepois(json(depois));
+        auditoriaRepository.save(a);
+    }
+
     /** Consulta (administrador da empresa): so a auditoria da empresa dele, mais recentes primeiro. */
     @Transactional(readOnly = true)
     public Page<AuditoriaDTO> listar(String entidade, Long entidadeId, Long usuarioId, AcaoAuditoria acao,
