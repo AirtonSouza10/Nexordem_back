@@ -73,11 +73,30 @@ class FidelidadePreviaPdfTest {
         assertThat(c.pixelsDiferentes()).isLessThan(0.01);
     }
 
+    @Test
+    void termoDePosseComNomeEComissaoLongosTambemBate() throws Exception {
+        assumeTrue(chromium.disponivel(), "sem Chromium");
+        java.util.Map<String, String> extras = java.util.Map.of("posse.comissao",
+                "Comissão de Defesa dos Direitos da Pessoa com Deficiência, da Pessoa Idosa e das Minorias Sociais");
+        Comparacao c = comparar(FABRICA.design("termo-posse"),
+                "Maria Aparecida dos Santos Vasconcelos de Albuquerque Cavalcanti Figueiredo", "termo-posse-comissao-longa",
+                extras);
+        assertThat(c.similaridade()).isGreaterThan(0.985);
+        assertThat(c.pixelsDiferentes()).isLessThan(0.01);
+    }
+
     record Comparacao(double similaridade, double pixelsDiferentes) {
     }
 
     private Comparacao comparar(JsonNode design, String nome, String arquivo) throws Exception {
-        DadosDesign dados = RenderDesignCertificadoTest.dados(RenderDesignCertificadoTest.valores(nome, "12345/DF"));
+        return comparar(design, nome, arquivo, java.util.Map.of());
+    }
+
+    private Comparacao comparar(JsonNode design, String nome, String arquivo, java.util.Map<String, String> extras)
+            throws Exception {
+        var valores = RenderDesignCertificadoTest.valores(nome, "12345/DF");
+        valores.putAll(extras);
+        DadosDesign dados = RenderDesignCertificadoTest.dados(valores);
         BufferedImage tela = ImageIO.read(new ByteArrayInputStream(render.png(design, dados)));
         BufferedImage pdf;
         try (PDDocument doc = Loader.loadPDF(render.pdf(design, dados))) {

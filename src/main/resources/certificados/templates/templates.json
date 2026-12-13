@@ -40,5 +40,12 @@
   "categoria": "PALESTRANTE",
   "descricao": "Página em pé com faixa no topo, para palestrantes e convidados.",
   "orientacao": "RETRATO"
+ },
+ {
+  "chave": "termo-posse",
+  "nome": "Termo de posse",
+  "categoria": "POSSE",
+  "descricao": "Termo de posse em comissão: texto de ata, assinatura da presidente e linha do empossado(a).",
+  "orientacao": "RETRATO"
  }
 ]

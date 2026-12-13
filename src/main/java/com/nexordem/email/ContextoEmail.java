@@ -101,6 +101,7 @@ public class ContextoEmail {
         v.put("inscricao.linkConsulta", i == null ? "" : frontUrl + "/minha-inscricao?codigo=" + i.getCodigo());
         v.put("certificado.codigo", c.getCodigoValidacao());
         v.put("certificado.urlValidacao", urlValidacao);
+        v.put("certificado.documento", c.getPosseComissaoNome() != null ? "termo de posse" : "certificado");
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("inscricao.qrcode", "");
         brutos.put("inscricao.orientacao", "");
@@ -133,6 +134,7 @@ public class ContextoEmail {
         LocalDate hoje = LocalDate.now(ZoneId.of("America/Sao_Paulo"));
         v.put("data.hoje", hoje.format(EXTENSO));
         v.put("data.hoje" + Formatadores.BRUTO, hoje.toString());
+        v.putIfAbsent("certificado.documento", "certificado");
         return new Contexto(v, brutos, marca);
     }
 

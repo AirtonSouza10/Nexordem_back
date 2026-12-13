@@ -40,10 +40,10 @@ class TemplatesCertificadoFabricaTest {
     }
 
     @Test
-    void temSeisModelosValidosComValidacaoEOrientacaoCerta() {
+    void temSeteModelosValidosComValidacaoEOrientacaoCerta() {
         List<TemplatesCertificadoFabrica.Definicao> defs = FABRICA.definicoes();
         assertThat(defs).extracting(TemplatesCertificadoFabrica.Definicao::chave).containsExactly("classico",
-                "moderno", "institucional", "minimalista", "moldura-dourada", "retrato-palestrante");
+                "moderno", "institucional", "minimalista", "moldura-dourada", "retrato-palestrante", "termo-posse");
         for (var d : defs) {
             JsonNode design = FABRICA.design(d.chave());
             assertThat(design.path("pagina").path("orientacao").asString()).as(d.chave())
@@ -59,7 +59,40 @@ class TemplatesCertificadoFabricaTest {
                 }
             }
         }
-        assertThat(defs.stream().filter(d -> d.orientacao() == OrientacaoCertificado.RETRATO)).hasSize(1);
+        assertThat(defs.stream().filter(d -> d.orientacao() == OrientacaoCertificado.RETRATO)).hasSize(2);
+    }
+
+    @Test
+    void termoDePosseEmPeComOsBlocosDoDocumento() {
+        var def = FABRICA.definicoes().stream().filter(d -> d.chave().equals("termo-posse")).findFirst()
+                .orElseThrow();
+        assertThat(def.categoria()).isEqualTo(com.nexordem.enumerator.CategoriaCertificado.POSSE);
+        JsonNode design = FABRICA.design("termo-posse");
+        assertThat(design.path("pagina").path("largura").asDouble()).isEqualTo(210);
+        assertThat(design.path("pagina").path("altura").asDouble()).isEqualTo(297);
+        assertThat(design.path("paginas")).hasSize(1);
+        JsonNode corpo = elemento(design, "corpo").path("props");
+        assertThat(corpo.path("texto").asString()).contains("{{posse.data | extenso}}", "<b>{{participante.nome}}</b>",
+                "<b>{{posse.comissao | maiusculas}}</b>", "{{posse.mandato}}", "artigo 53");
+        assertThat(corpo.path("alinhamento").asString()).isEqualTo("justificado");
+        assertThat(corpo.path("recuoPrimeiraLinha").asDouble()).isEqualTo(12.7);
+        assertThat(elemento(design, "cabecalho").path("props").path("texto").asString())
+                .contains("{{unidade.descricao | maiusculas}}");
+        assertThat(elemento(design, "assinatura-presidente").path("props").path("indice").asInt()).isEqualTo(1);
+        assertThat(elemento(design, "logo").path("props").path("chave").asString()).isEqualTo("unidade.logo");
+        assertThat(elemento(design, "qr").path("oculto").asBoolean()).as("QR oculto por padrão").isTrue();
+        assertThat(elemento(design, "validacao").path("oculto").asBoolean()).isTrue();
+        for (JsonNode e : design.path("paginas").get(0).path("elementos")) {
+            if (e.path("tipo").asString().equals("texto")) {
+                assertThat(e.path("editavel").asBoolean()).as(e.path("id").asString() + " editável").isTrue();
+            }
+        }
+        ValidadorDesign.validar(design, java.util.Set.of());
+
+        ObjectNode recuoGrande = (ObjectNode) design.deepCopy();
+        elemento(recuoGrande, "corpo").withObject("props").put("recuoPrimeiraLinha", 60);
+        assertThatThrownBy(() -> ValidadorDesign.validar(recuoGrande, java.util.Set.of()))
+                .isInstanceOf(NegocioException.class).hasMessageContaining("recuoPrimeiraLinha");
     }
 
     @Test

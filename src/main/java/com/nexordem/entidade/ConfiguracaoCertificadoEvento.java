@@ -73,6 +73,10 @@ public class ConfiguracaoCertificadoEvento {
     @Column(columnDefinition = "jsonb")
     private String assinaturas;
 
+    /** Termo de posse: texto do periodo ({{posse.mandato}}); vazio = "para o ano de {ano da posse}". */
+    @Column(name = "posse_mandato", length = 120)
+    private String posseMandato;
+
     @Column(name = "incluir_verso", nullable = false)
     private boolean incluirVerso;
 

@@ -30,9 +30,14 @@ public final class Formatadores {
     public static final String MAIUSCULAS = "maiusculas";
     public static final String MINUSCULAS = "minusculas";
     public static final String CAPITALIZAR = "capitalizar";
+    /** Data no estilo de ata: "Aos dez dias do mês de dezembro do ano de dois mil e vinte e seis". */
+    public static final String EXTENSO_ATA = "extenso";
 
     /** Formatacoes conhecidas; so "data" recebe argumento (o padrao da data). */
-    public static final Set<String> NOMES = Set.of(DATA, HORAS, MAIUSCULAS, MINUSCULAS, CAPITALIZAR);
+    public static final Set<String> NOMES = Set.of(DATA, HORAS, MAIUSCULAS, MINUSCULAS, CAPITALIZAR, EXTENSO_ATA);
+
+    /** Formatacoes que so fazem sentido em valores de data. */
+    public static final Set<String> SO_DATA = Set.of(EXTENSO_ATA);
 
     private static final DateTimeFormatter EXTENSO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", PT_BR);
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm", PT_BR);
@@ -73,6 +78,7 @@ public final class Formatadores {
                 case MAIUSCULAS -> atual.toUpperCase(PT_BR);
                 case MINUSCULAS -> atual.toLowerCase(PT_BR);
                 case CAPITALIZAR -> capitalizar(atual);
+                case EXTENSO_ATA -> ata(atual, origem);
                 default -> atual;
             };
             if (!antes.equals(atual)) {
@@ -121,6 +127,17 @@ public final class Formatadores {
         } catch (IllegalArgumentException | java.time.DateTimeException e) {
             return valor;
         }
+    }
+
+    private static String ata(String valor, String bruto) {
+        TemporalAccessor t = lerData(bruto);
+        if (t == null) {
+            t = lerData(valor);
+        }
+        if (t == null) {
+            return valor;
+        }
+        return DataEmAta.formatar(LocalDate.from(t));
     }
 
     /** Minutos -> "3h" ou "1h30"; data e hora -> "19:00". */

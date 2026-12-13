@@ -1,0 +1,194 @@
+{
+ "versao": 1,
+ "pagina": {
+  "largura": 210,
+  "altura": 297,
+  "orientacao": "RETRATO"
+ },
+ "paginas": [
+  {
+   "id": "frente",
+   "nome": "Frente",
+   "fundo": {
+    "tipo": "cor",
+    "cor": "#ffffff"
+   },
+   "elementos": [
+    {
+     "id": "borda",
+     "nome": "Borda da página",
+     "tipo": "forma",
+     "x": 8.5,
+     "y": 8.5,
+     "largura": 193,
+     "altura": 280,
+     "travado": true,
+     "props": {
+      "forma": "retangulo",
+      "borda": "#404040",
+      "espessura": 0.26
+     }
+    },
+    {
+     "id": "logo",
+     "nome": "Logotipo da unidade",
+     "tipo": "logotipo",
+     "x": 89.5,
+     "y": 22,
+     "largura": 31,
+     "altura": 16.5,
+     "props": {
+      "chave": "unidade.logo",
+      "ajuste": "conter"
+     }
+    },
+    {
+     "id": "cabecalho",
+     "nome": "Cabeçalho",
+     "tipo": "texto",
+     "x": 20,
+     "y": 44,
+     "largura": 170,
+     "altura": 15,
+     "props": {
+      "texto": "ORDEM DOS ADVOGADOS DO BRASIL\nCONSELHO SECCIONAL DO DISTRITO FEDERAL\n{{unidade.descricao | maiusculas}}",
+      "fonte": "Inter",
+      "tamanho": 10,
+      "peso": 700,
+      "cor": "#111827",
+      "alinhamento": "centro",
+      "entrelinha": 1.2,
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "titulo",
+     "nome": "Título",
+     "tipo": "texto",
+     "x": 20,
+     "y": 68,
+     "largura": 170,
+     "altura": 9,
+     "props": {
+      "texto": "TERMO DE POSSE",
+      "fonte": "EB Garamond",
+      "tamanho": 15,
+      "peso": 700,
+      "cor": "#111827",
+      "alinhamento": "centro",
+      "vertical": "meio",
+      "quebrar": false
+     },
+     "editavel": true
+    },
+    {
+     "id": "corpo",
+     "nome": "Texto do termo",
+     "tipo": "texto",
+     "x": 25,
+     "y": 82,
+     "largura": 160,
+     "altura": 70,
+     "props": {
+      "texto": "{{posse.data | extenso}}, perante a Presidente da {{unidade.descricao}} - OAB/DF, compareceu o(a) senhor(a) <b>{{participante.nome}}</b>, que subscreve o presente Termo, para tomar posse na <b>{{posse.comissao | maiusculas}}</b> da {{unidade.descricao}} – OAB/DF, {{posse.mandato}}, que prestou o compromisso legal, previsto no artigo 53 do Regulamento Geral do Estatuto da Advocacia e da OAB; <i>“Prometo manter, defender e cumprir os princípios e finalidades da OAB, exercer com dedicação e ética as atribuições que me são delegadas e pugnar pela dignidade, independência, prerrogativas e valorização da advocacia”</i>. Após isso, a Presidente declarou empossado(a), sendo lavrado e assinado o presente termo.",
+      "fonte": "EB Garamond",
+      "tamanho": 12,
+      "cor": "#111827",
+      "alinhamento": "justificado",
+      "entrelinha": 1.5,
+      "recuoPrimeiraLinha": 12.7,
+      "ajuste": "reduzir",
+      "tamanhoMinimo": 9
+     },
+     "editavel": true
+    },
+    {
+     "id": "assinatura-presidente",
+     "nome": "Assinatura da presidente",
+     "tipo": "assinatura",
+     "x": 30,
+     "y": 150,
+     "largura": 72,
+     "altura": 40,
+     "props": {
+      "indice": 1,
+      "fonte": "EB Garamond",
+      "tamanho": 12,
+      "peso": 400,
+      "cor": "#111827",
+      "alinhamento": "centro",
+      "corLinha": "#111827",
+      "mostrarImagem": true,
+      "mostrarCargo": true
+     }
+    },
+    {
+     "id": "linha-empossado",
+     "nome": "Linha do empossado(a)",
+     "tipo": "forma",
+     "x": 125,
+     "y": 182.5,
+     "largura": 56,
+     "altura": 0,
+     "props": {
+      "forma": "linha",
+      "borda": "#111827",
+      "espessura": 0.25
+     }
+    },
+    {
+     "id": "empossado",
+     "nome": "Empossado(a)",
+     "tipo": "texto",
+     "x": 115,
+     "y": 184,
+     "largura": 76,
+     "altura": 6,
+     "props": {
+      "texto": "Empossado(a)",
+      "fonte": "EB Garamond",
+      "tamanho": 12,
+      "cor": "#111827",
+      "alinhamento": "centro",
+      "vertical": "meio"
+     },
+     "editavel": true
+    },
+    {
+     "id": "qr",
+     "nome": "QR code de validação",
+     "tipo": "qrcode",
+     "x": 20,
+     "y": 266,
+     "largura": 16,
+     "altura": 16,
+     "props": {
+      "conteudo": "{{certificado.urlValidacao}}",
+      "cor": "#404040"
+     },
+     "oculto": true
+    },
+    {
+     "id": "validacao",
+     "nome": "Texto de validação",
+     "tipo": "texto",
+     "x": 39,
+     "y": 268,
+     "largura": 150,
+     "altura": 12,
+     "props": {
+      "texto": "Confira a autenticidade em {{certificado.urlValidacao}}\nCódigo {{certificado.codigo}}",
+      "fonte": "Inter",
+      "tamanho": 7,
+      "cor": "#6b7280",
+      "vertical": "meio",
+      "entrelinha": 1.4
+     },
+     "oculto": true,
+     "editavel": true
+    }
+   ]
+  }
+ ]
+}

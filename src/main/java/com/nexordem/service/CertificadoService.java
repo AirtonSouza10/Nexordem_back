@@ -89,7 +89,12 @@ import tools.jackson.databind.ObjectMapper;
 public class CertificadoService {
 
     /** Quem recebe: um inscrito (participante) ou uma linha da equipe. */
-    public record Alvo(Long inscricaoId, Long equipeId) {
+    /** comissaoId: so no termo de posse (um termo por inscricao e comissao). */
+    public record Alvo(Long inscricaoId, Long equipeId, Long comissaoId) {
+
+        public Alvo(Long inscricaoId, Long equipeId) {
+            this(inscricaoId, equipeId, null);
+        }
     }
 
     /** PDF para download. */
@@ -100,6 +105,8 @@ public class CertificadoService {
     private static final String ENTIDADE_CONFIG = "ConfiguracaoCertificadoEvento";
     private static final String ALFABETO = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final String PREFIXO_ASSINATURA = "assinatura-";
+    private static final String TERMO_DE_POSSE = "Termo de posse";
+    static final String MOTIVO_AUSENTE = "Não compareceu à posse";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final com.nexordem.hub.EmpresaDaUnidade empresaDaUnidade;
@@ -124,6 +131,8 @@ public class CertificadoService {
     private final com.nexordem.variaveis.VariavelRegistry variaveis;
     private final CertificadoTemplateRepository templates;
     private final EmissorDesignCertificado emissorDesign;
+    private final com.nexordem.repository.InscricaoComissaoPosseRepository comissoesPosse;
+    private final ComissaoPosseService posses;
 
     // ------------------------------------------------------------------ configuracao
 
@@ -154,6 +163,8 @@ public class CertificadoService {
         c.setIncluirVerso(dto.incluirVerso());
         c.setCargaEquipe(dto.cargaEquipe());
         c.setEmitirAoFinalizar(dto.emitirAoFinalizar());
+        c.setPosseMandato(dto.posseMandato() == null || dto.posseMandato().isBlank() ? null
+                : dto.posseMandato().trim());
         configuracoes.saveAndFlush(c);
         ConfiguracaoCertificadoDTO depois = toDTO(c);
         auditoria.registrar(ENTIDADE_CONFIG, eventoId, antes == null ? AcaoAuditoria.CRIACAO : AcaoAuditoria.EDICAO,
@@ -213,6 +224,7 @@ public class CertificadoService {
         c.setTextoOrganizador(texto(dto.textoOrganizador(), ContextoCertificado.TEXTO_EQUIPE));
         c.setAssinaturas(assinaturas(eventoId, dto.assinaturas()));
         c.setIncluirVerso(dto.incluirVerso());
+        c.setPosseMandato(dto.posseMandato());
         Pessoa exemplo = new Pessoa();
         exemplo.setNomeCompleto("Maria Aparecida Souza");
         exemplo.setCpf("12345678909");
@@ -223,8 +235,11 @@ public class CertificadoService {
             case ORGANIZADOR -> "organizadora";
             case OUTRO -> "mediadora";
         };
+        ContextoCertificado.Posse posse = termoPosse(c) && t == TipoCertificado.PARTICIPANTE
+                ? new ContextoCertificado.Posse("Comissão da Criança e Adolescente", "membro(a)", c.getPosseMandato())
+                : new ContextoCertificado.Posse("", "", c.getPosseMandato());
         var dados = new ContextoCertificado.Dados(e, exemplo, t, funcao, null, e.getCargaHorariaTotal(),
-                "8F2K-91QX-7TZ3", LocalDateTime.now(), exemplo.getNomeCompleto());
+                "8F2K-91QX-7TZ3", LocalDateTime.now(), exemplo.getNomeCompleto(), posse);
         return renderizar(e, c, dados).pdf();
     }
 
@@ -243,8 +258,14 @@ public class CertificadoService {
         ConfiguracaoCertificadoEvento cfg = configuracoes.findById(eventoId)
                 .orElseGet(() -> new ConfiguracaoCertificadoEvento(eventoId));
         Pessoa pessoa = i.getPessoa();
+        // termo de posse: a primeira comissao da inscricao (a previa nao emite nada)
+        var primeira = comissoesPosse.daInscricao(i.getId()).stream().findFirst();
+        var posse = new ContextoCertificado.Posse(primeira.map(x -> x.getComissao().getNome()).orElse(""),
+                primeira.map(x -> posses.cargo(pessoa.getId(), x.getComissao().getId())).orElse(""),
+                cfg.getPosseMandato());
         var dados = new ContextoCertificado.Dados(e, pessoa, TipoCertificado.PARTICIPANTE, null, null,
-                e.getCargaHorariaTotal(), "8F2K-91QX-7TZ3", LocalDateTime.now(), pessoa.getNomeCompleto().trim());
+                e.getCargaHorariaTotal(), "8F2K-91QX-7TZ3", LocalDateTime.now(), pessoa.getNomeCompleto().trim(),
+                posse);
         String texto = Objects.requireNonNullElse(cfg.getTextoParticipante(), ContextoCertificado.TEXTO_PARTICIPANTE);
         return contexto.montar(dados, texto, cfg.getAssinaturas(), template);
     }
@@ -256,12 +277,13 @@ public class CertificadoService {
         Evento e = evento(eventoId);
         acesso.exigirOrganizacao(e);
         Levantamento l = levantar(e);
-        String motivo = motivoNaoEmite(e);
+        boolean posse = termoPosse(configuracao(e));
+        String motivo = motivoNaoEmite(e, posse);
         EmissaoCertificadosDTO emissao = emissoes.findFirstByEventoIdOrderByIdDesc(eventoId).map(this::toDTO)
                 .orElse(null);
         return new PainelCertificadosDTO(l.participantes(), l.equipe(), e.getFrequenciaMinimaCertificado(),
                 motivo == null, motivo, repository.contar(eventoId, StatusCertificado.VALIDO),
-                repository.contar(eventoId, StatusCertificado.REVOGADO), emissao);
+                repository.contar(eventoId, StatusCertificado.REVOGADO), emissao, posse);
     }
 
     @Transactional(readOnly = true)
@@ -277,14 +299,20 @@ public class CertificadoService {
     }
 
     Levantamento levantar(Evento e) {
+        ConfiguracaoCertificadoEvento cfg = configuracao(e);
+        boolean posse = termoPosse(cfg);
         List<InscricaoEvento> confirmadas = inscricoes.listarPorStatus(e.getId(), List.of(StatusInscricao.CONFIRMADA));
         Map<Long, Integer> freq = confirmadas.isEmpty() ? Map.of()
                 : presencas.frequencias(e.getId(), confirmadas.stream().map(InscricaoEvento::getId).toList());
         Map<Long, Certificado> porInscricao = new HashMap<>();
+        Map<String, Certificado> porTermo = new HashMap<>();
         Map<Long, Certificado> porEquipe = new HashMap<>();
         for (Certificado c : repository.todosDoEvento(e.getId())) {
             // o valido tem preferencia; senao, o mais recente (revogado)
-            if (c.getInscricao() != null) {
+            if (c.getInscricao() != null && c.getPosseComissaoId() != null) {
+                porTermo.merge(chaveTermo(c.getInscricao().getId(), c.getPosseComissaoId()), c,
+                        CertificadoService::preferido);
+            } else if (c.getInscricao() != null) {
                 porInscricao.merge(c.getInscricao().getId(), c, CertificadoService::preferido);
             } else if (c.getEquipe() != null) {
                 porEquipe.merge(c.getEquipe().getId(), c, CertificadoService::preferido);
@@ -292,31 +320,84 @@ public class CertificadoService {
         }
         int minimo = e.getFrequenciaMinimaCertificado();
         List<ElegivelCertificadoDTO> participantes = new ArrayList<>();
+        Map<Long, List<com.nexordem.entidade.InscricaoComissaoPosse>> comissoes = new HashMap<>();
+        if (posse && !confirmadas.isEmpty()) {
+            for (var x : comissoesPosse.dasInscricoes(confirmadas.stream().map(InscricaoEvento::getId).toList())) {
+                comissoes.computeIfAbsent(x.getInscricao().getId(), k -> new ArrayList<>()).add(x);
+            }
+        }
         for (InscricaoEvento i : confirmadas) {
             int f = freq.getOrDefault(i.getId(), 0);
-            boolean ok = f >= minimo;
             Pessoa p = i.getPessoa();
-            participantes.add(new ElegivelCertificadoDTO(TipoCertificado.PARTICIPANTE, i.getId(), null, p.getId(),
-                    p.getNomeCompleto(), cpf(p), p.getEmail(), "participante", null, f, e.getCargaHorariaTotal(), ok,
-                    ok ? null : "Frequência de " + f + "% (mínimo " + minimo + "%)",
-                    resumo(porInscricao.get(i.getId()))));
+            if (!posse) {
+                boolean ok = f >= minimo;
+                participantes.add(new ElegivelCertificadoDTO(TipoCertificado.PARTICIPANTE, i.getId(), null, p.getId(),
+                        p.getNomeCompleto(), cpf(p), p.getEmail(), "participante", null, f, e.getCargaHorariaTotal(),
+                        ok, ok ? null : "Frequência de " + f + "% (mínimo " + minimo + "%)",
+                        resumo(porInscricao.get(i.getId())), null, null, null));
+                continue;
+            }
+            // termo de posse: um por comissao, sem exigir frequencia (os termos sao impressos antes da posse)
+            List<com.nexordem.entidade.InscricaoComissaoPosse> lista = comissoes.getOrDefault(i.getId(), List.of());
+            if (lista.isEmpty()) {
+                participantes.add(new ElegivelCertificadoDTO(TipoCertificado.PARTICIPANTE, i.getId(), null, p.getId(),
+                        p.getNomeCompleto(), cpf(p), p.getEmail(), "participante", null, f, e.getCargaHorariaTotal(),
+                        false, "Escolha a comissão da posse", null, null, null,
+                        ElegivelCertificadoDTO.PENDENCIA_COMISSAO));
+            }
+            for (var x : lista) {
+                participantes.add(new ElegivelCertificadoDTO(TipoCertificado.PARTICIPANTE, i.getId(), null, p.getId(),
+                        p.getNomeCompleto(), cpf(p), p.getEmail(), "participante", null, f, e.getCargaHorariaTotal(),
+                        true, null, resumo(porTermo.get(chaveTermo(i.getId(), x.getComissao().getId()))),
+                        x.getComissao().getId(), x.getComissao().getNome(), null));
+            }
         }
-        participantes.sort(Comparator.comparing(ElegivelCertificadoDTO::nome, String.CASE_INSENSITIVE_ORDER));
-        CargaEquipe carga = configuracoes.findById(e.getId()).map(ConfiguracaoCertificadoEvento::getCargaEquipe)
-                .orElse(CargaEquipe.SESSAO_OU_EVENTO);
+        participantes.sort(Comparator.comparing(ElegivelCertificadoDTO::nome, String.CASE_INSENSITIVE_ORDER)
+                .thenComparing(x -> x.comissaoPosse() == null ? "" : x.comissaoPosse(),
+                        String.CASE_INSENSITIVE_ORDER));
+        CargaEquipe carga = cfg.getCargaEquipe() == null ? CargaEquipe.SESSAO_OU_EVENTO : cfg.getCargaEquipe();
         List<ElegivelCertificadoDTO> equipe = new ArrayList<>();
         for (EquipeEvento q : equipes.listarDoEvento(e.getId())) {
             if (q.getFuncao() == FuncaoEquipe.CHECKIN) {
                 continue;
             }
             Pessoa p = q.getPessoa();
-            equipe.add(new ElegivelCertificadoDTO(ContextoCertificado.tipo(q.getFuncao()), null, q.getId(), p.getId(),
+            TipoCertificado tipo = ContextoCertificado.tipo(q.getFuncao());
+            boolean semModelo = posse && !temModeloProprio(cfg, tipo);
+            equipe.add(new ElegivelCertificadoDTO(tipo, null, q.getId(), p.getId(),
                     p.getNomeCompleto(), cpf(p), p.getEmail(),
                     ContextoCertificado.funcao(q.getFuncao(), q.getFuncaoDescricao()),
-                    q.getSessao() == null ? null : q.getSessao().getTitulo(), null, cargaEquipe(e, q, carga), true,
-                    null, resumo(porEquipe.get(q.getId()))));
+                    q.getSessao() == null ? null : q.getSessao().getTitulo(), null, cargaEquipe(e, q, carga),
+                    !semModelo, semModelo ? MOTIVO_EQUIPE_SEM_MODELO : null, resumo(porEquipe.get(q.getId())), null,
+                    null, semModelo ? ElegivelCertificadoDTO.PENDENCIA_MODELO_EQUIPE : null));
         }
         return new Levantamento(participantes, equipe);
+    }
+
+    private static final String MOTIVO_EQUIPE_SEM_MODELO = "Escolha um modelo para a equipe na aba Certificados:"
+            + " o termo de posse é só para os empossados.";
+
+    /** O modelo dos participantes e um termo de posse: um termo por comissao, sem exigir frequencia. */
+    static boolean termoPosse(ConfiguracaoCertificadoEvento cfg) {
+        return cfg != null && cfg.getTemplateParticipante() != null
+                && cfg.getTemplateParticipante().getCategoria() == com.nexordem.enumerator.CategoriaCertificado.POSSE;
+    }
+
+    /** A equipe tem modelo do proprio tipo (senao cairia no dos participantes). */
+    private static boolean temModeloProprio(ConfiguracaoCertificadoEvento cfg, TipoCertificado tipo) {
+        return switch (tipo) {
+            case PARTICIPANTE -> true;
+            case PALESTRANTE -> cfg.getTemplatePalestrante() != null || cfg.getModeloPalestrante() != null;
+            case ORGANIZADOR, OUTRO -> cfg.getTemplateOrganizador() != null || cfg.getModeloOrganizador() != null;
+        };
+    }
+
+    private ConfiguracaoCertificadoEvento configuracao(Evento e) {
+        return configuracoes.findById(e.getId()).orElseGet(() -> new ConfiguracaoCertificadoEvento(e.getId()));
+    }
+
+    private static String chaveTermo(Long inscricaoId, Long comissaoId) {
+        return inscricaoId + ":" + comissaoId;
     }
 
     private static Certificado preferido(Certificado a, Certificado b) {
@@ -329,15 +410,22 @@ public class CertificadoService {
         return a.getId() > b.getId() ? a : b;
     }
 
-    /** Nulo quando pode emitir; senao, o motivo. */
     static String motivoNaoEmite(Evento e) {
+        return motivoNaoEmite(e, false);
+    }
+
+    /**
+     * Nulo quando pode emitir; senao, o motivo. Termo de posse: liberado desde a publicacao (os termos sao impressos
+     * antes da posse).
+     */
+    static String motivoNaoEmite(Evento e, boolean posse) {
         if (e.getStatus() == StatusEvento.RASCUNHO) {
             return "O evento ainda não foi publicado.";
         }
         if (e.getStatus() == StatusEvento.CANCELADO) {
             return "O evento foi cancelado.";
         }
-        if (LocalDateTime.now().isBefore(e.getDataInicio())) {
+        if (!posse && LocalDateTime.now().isBefore(e.getDataInicio())) {
             return "Os certificados podem ser emitidos a partir do início do evento.";
         }
         return null;
@@ -350,17 +438,23 @@ public class CertificadoService {
     public EmissaoCertificadosDTO emitir(Long eventoId, EmitirCertificadosDTO dto) {
         Evento e = evento(eventoId);
         acesso.exigirOrganizacao(e);
-        String motivo = motivoNaoEmite(e);
+        String motivo = motivoNaoEmite(e, termoPosse(configuracao(e)));
         if (motivo != null) {
             throw new NegocioException("CERTIFICADO_INDISPONIVEL", motivo);
         }
         Levantamento l = levantar(e);
         Set<Long> insc = dto.inscricaoIds() == null ? Set.of() : new HashSet<>(dto.inscricaoIds());
         Set<Long> eq = dto.equipeIds() == null ? Set.of() : new HashSet<>(dto.equipeIds());
+        Set<String> termos = new HashSet<>();
+        if (dto.termos() != null) {
+            dto.termos().forEach(t -> termos.add(chaveTermo(t.inscricaoId(), t.comissaoId())));
+        }
         List<Alvo> alvos = new ArrayList<>();
         for (ElegivelCertificadoDTO x : l.participantes()) {
-            if (x.elegivel() && semValido(x) && (dto.todosElegiveis() || insc.contains(x.inscricaoId()))) {
-                alvos.add(new Alvo(x.inscricaoId(), null));
+            boolean escolhido = dto.todosElegiveis() || insc.contains(x.inscricaoId())
+                    || (x.comissaoPosseId() != null && termos.contains(chaveTermo(x.inscricaoId(), x.comissaoPosseId())));
+            if (x.elegivel() && semValido(x) && escolhido) {
+                alvos.add(new Alvo(x.inscricaoId(), null, x.comissaoPosseId()));
             }
         }
         for (ElegivelCertificadoDTO x : l.equipe()) {
@@ -416,14 +510,16 @@ public class CertificadoService {
                 || emissoes.existsByEventoIdAndStatus(e.getId(), StatusEmissao.PROCESSANDO)) {
             return;
         }
+        boolean posse = termoPosse(configuracao(e));
         Levantamento l = levantar(e);
         List<Alvo> alvos = new ArrayList<>();
         l.participantes().stream().filter(x -> x.elegivel() && semValido(x))
-                .forEach(x -> alvos.add(new Alvo(x.inscricaoId(), null)));
+                .forEach(x -> alvos.add(new Alvo(x.inscricaoId(), null, x.comissaoPosseId())));
         l.equipe().stream().filter(x -> x.elegivel() && semValido(x))
                 .forEach(x -> alvos.add(new Alvo(null, x.equipeId())));
         if (!alvos.isEmpty()) {
-            iniciar(e.getId(), alvos, true, ev.usuarioId());
+            // termos de posse sao impressos e entregues em mao: sem e-mail automatico
+            iniciar(e.getId(), alvos, !posse, ev.usuarioId());
         }
     }
 
@@ -434,14 +530,13 @@ public class CertificadoService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public boolean emitirAlvo(Long eventoId, Alvo alvo, boolean enviarEmail, Long usuarioId) {
         Evento e = evento(eventoId);
-        String motivo = motivoNaoEmite(e);
+        ConfiguracaoCertificadoEvento cfg = configuracao(e);
+        String motivo = motivoNaoEmite(e, termoPosse(cfg));
         if (motivo != null) {
             throw new NegocioException("CERTIFICADO_INDISPONIVEL", motivo);
         }
-        boolean jaTem = alvo.inscricaoId() != null
-                ? repository.findByInscricaoIdAndStatus(alvo.inscricaoId(), StatusCertificado.VALIDO).isPresent()
-                : repository.findByEquipeIdAndStatus(alvo.equipeId(), StatusCertificado.VALIDO).isPresent();
-        if (jaTem) {
+        alvo = completar(cfg, alvo);
+        if (jaTemValido(alvo)) {
             return false;
         }
         Certificado c = gerar(e, alvo, usuarioId);
@@ -468,20 +563,48 @@ public class CertificadoService {
         Evento e = evento(eventoId);
         acesso.exigirOrganizacao(e);
         Long usuarioId = UsuarioLogadoUtil.getUsuarioLogado().getId();
-        String motivo = motivoNaoEmite(e);
+        ConfiguracaoCertificadoEvento cfg = configuracao(e);
+        String motivo = motivoNaoEmite(e, termoPosse(cfg));
         if (motivo != null) {
             throw new NegocioException("CERTIFICADO_INDISPONIVEL", motivo);
         }
-        boolean jaTem = alvo.inscricaoId() != null
-                ? repository.findByInscricaoIdAndStatus(alvo.inscricaoId(), StatusCertificado.VALIDO).isPresent()
-                : repository.findByEquipeIdAndStatus(alvo.equipeId(), StatusCertificado.VALIDO).isPresent();
-        if (jaTem) {
-            throw new NegocioException("CERTIFICADO_JA_EMITIDO",
-                    "Esta pessoa já tem certificado válido. Use a reemissão para gerar outra versão.");
+        alvo = completar(cfg, alvo);
+        if (jaTemValido(alvo)) {
+            throw new NegocioException("CERTIFICADO_JA_EMITIDO", alvo.comissaoId() != null
+                    ? "Esta pessoa já tem termo de posse válido nesta comissão. Use a reemissão para gerar outra versão."
+                    : "Esta pessoa já tem certificado válido. Use a reemissão para gerar outra versão.");
         }
         Certificado c = gerar(e, alvo, usuarioId);
         auditoria.registrar(ENTIDADE, c.getId(), AcaoAuditoria.CRIACAO, null, auditavel(c));
         return resumo(c);
+    }
+
+    /**
+     * Termo de posse pedido sem comissao (emissao individual): usa a unica comissao da inscricao; com nenhuma ou
+     * varias, pede para escolher.
+     */
+    private Alvo completar(ConfiguracaoCertificadoEvento cfg, Alvo alvo) {
+        if (!termoPosse(cfg) || alvo.inscricaoId() == null || alvo.comissaoId() != null) {
+            return alvo;
+        }
+        var lista = comissoesPosse.daInscricao(alvo.inscricaoId());
+        if (lista.size() != 1) {
+            throw new NegocioException("ESCOLHA_A_COMISSAO", lista.isEmpty()
+                    ? "Escolha a comissão da posse na ficha da inscrição antes de emitir o termo."
+                    : "A pessoa toma posse em " + lista.size() + " comissões: escolha de qual é o termo.");
+        }
+        return new Alvo(alvo.inscricaoId(), null, lista.get(0).getComissao().getId());
+    }
+
+    private boolean jaTemValido(Alvo alvo) {
+        if (alvo.inscricaoId() == null) {
+            return repository.findByEquipeIdAndStatus(alvo.equipeId(), StatusCertificado.VALIDO).isPresent();
+        }
+        return alvo.comissaoId() != null
+                ? repository.existsByInscricaoIdAndPosseComissaoIdAndStatus(alvo.inscricaoId(), alvo.comissaoId(),
+                        StatusCertificado.VALIDO)
+                : repository.existsByInscricaoIdAndPosseComissaoIdIsNullAndStatus(alvo.inscricaoId(),
+                        StatusCertificado.VALIDO);
     }
 
     /** Gera nova versao com os dados atuais (ex.: nome corrigido); a anterior fica substituida. */
@@ -495,7 +618,7 @@ public class CertificadoService {
         }
         Alvo alvo;
         if (antigo.getInscricao() != null) {
-            alvo = new Alvo(antigo.getInscricao().getId(), null);
+            alvo = new Alvo(antigo.getInscricao().getId(), null, antigo.getPosseComissaoId());
         } else if (antigo.getEquipe() != null) {
             alvo = new Alvo(null, antigo.getEquipe().getId());
         } else {
@@ -511,6 +634,47 @@ public class CertificadoService {
         auditoria.registrar(ENTIDADE, antigo.getId(), AcaoAuditoria.EDICAO, antes, auditavel(antigo));
         auditoria.registrar(ENTIDADE, novo.getId(), AcaoAuditoria.CRIACAO, null, auditavel(novo));
         return resumo(novo);
+    }
+
+    /**
+     * Termo de posse: revoga os termos validos de quem nao tem presenca registrada no evento (os termos sao
+     * impressos antes; a presenca e marcada no check-in de quem compareceu e recebeu o termo).
+     */
+    @Transactional
+    public com.nexordem.dto.RevogacaoAusentesDTO revogarAusentes(Long eventoId) {
+        Evento e = evento(eventoId);
+        acesso.exigirOrganizacao(e);
+        if (!termoPosse(configuracao(e))) {
+            throw new NegocioException("SO_TERMO_DE_POSSE",
+                    "Só vale para eventos de posse (modelo de participante da categoria Termo de posse).");
+        }
+        if (LocalDateTime.now().isBefore(e.getDataInicio())) {
+            throw new NegocioException("POSSE_NAO_ACONTECEU",
+                    "A posse ainda não aconteceu. Registre as presenças no check-in e revogue depois.");
+        }
+        List<Certificado> termos = repository.doEvento(eventoId, StatusCertificado.VALIDO).stream()
+                .filter(c -> c.getPosseComissaoId() != null && c.getInscricao() != null).toList();
+        if (termos.isEmpty()) {
+            return new com.nexordem.dto.RevogacaoAusentesDTO(0, 0);
+        }
+        Map<Long, Integer> freq = presencas.frequencias(eventoId,
+                termos.stream().map(c -> c.getInscricao().getId()).distinct().toList());
+        int revogados = 0;
+        LocalDateTime agora = LocalDateTime.now();
+        for (Certificado c : termos) {
+            if (freq.getOrDefault(c.getInscricao().getId(), 0) > 0) {
+                continue;
+            }
+            Map<String, Object> antes = auditavel(c);
+            c.setStatus(StatusCertificado.REVOGADO);
+            c.setMotivoRevogacao(MOTIVO_AUSENTE);
+            c.setRevogadoEm(agora);
+            repository.save(c);
+            auditoria.registrar(ENTIDADE, c.getId(), AcaoAuditoria.INATIVACAO, antes, auditavel(c));
+            revogados++;
+        }
+        repository.flush();
+        return new com.nexordem.dto.RevogacaoAusentesDTO(revogados, termos.size() - revogados);
     }
 
     @Transactional
@@ -541,21 +705,37 @@ public class CertificadoService {
         SessaoEvento sessao = null;
         int carga;
         long anteriores;
+        com.nexordem.entidade.Comissao comissaoPosse = null;
+        ContextoCertificado.Posse posse = new ContextoCertificado.Posse("", "", cfg.getPosseMandato());
         if (alvo.inscricaoId() != null) {
             inscricao = inscricoes.findById(alvo.inscricaoId()).filter(i -> i.getEvento().getId().equals(e.getId()))
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Inscrição", alvo.inscricaoId()));
             if (inscricao.getStatus() != StatusInscricao.CONFIRMADA) {
                 throw new NegocioException("CERTIFICADO_SEM_DIREITO", "A inscrição não está confirmada.");
             }
-            int f = presencas.frequencias(e.getId(), List.of(inscricao.getId())).getOrDefault(inscricao.getId(), 0);
-            if (f < e.getFrequenciaMinimaCertificado()) {
-                throw new NegocioException("CERTIFICADO_SEM_DIREITO", "Frequência de " + f + "% (mínimo "
-                        + e.getFrequenciaMinimaCertificado() + "%).");
-            }
             pessoa = inscricao.getPessoa();
             tipo = TipoCertificado.PARTICIPANTE;
             carga = e.getCargaHorariaTotal();
-            anteriores = repository.countByInscricaoId(inscricao.getId());
+            if (termoPosse(cfg)) {
+                // termo de posse: sem frequencia minima; a comissao tem de estar na inscricao
+                if (alvo.comissaoId() == null || !comissoesPosse.existsByInscricaoIdAndComissaoId(inscricao.getId(),
+                        alvo.comissaoId())) {
+                    throw new NegocioException("ESCOLHA_A_COMISSAO",
+                            "Esta comissão não está na inscrição: escolha a comissão da posse na ficha da inscrição.");
+                }
+                comissaoPosse = posses.daUnidadeDoEvento(e, alvo.comissaoId());
+                posse = new ContextoCertificado.Posse(comissaoPosse.getNome(),
+                        posses.cargo(pessoa.getId(), comissaoPosse.getId()), cfg.getPosseMandato());
+                anteriores = repository.countByInscricaoIdAndPosseComissaoId(inscricao.getId(), comissaoPosse.getId());
+            } else {
+                int f = presencas.frequencias(e.getId(), List.of(inscricao.getId())).getOrDefault(inscricao.getId(),
+                        0);
+                if (f < e.getFrequenciaMinimaCertificado()) {
+                    throw new NegocioException("CERTIFICADO_SEM_DIREITO", "Frequência de " + f + "% (mínimo "
+                            + e.getFrequenciaMinimaCertificado() + "%).");
+                }
+                anteriores = repository.countByInscricaoIdAndPosseComissaoIdIsNull(inscricao.getId());
+            }
         } else {
             equipe = equipes.findById(alvo.equipeId()).filter(q -> q.getEvento().getId().equals(e.getId()))
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Integrante da equipe", alvo.equipeId()));
@@ -564,6 +744,9 @@ public class CertificadoService {
             }
             pessoa = equipe.getPessoa();
             tipo = ContextoCertificado.tipo(equipe.getFuncao());
+            if (termoPosse(cfg) && !temModeloProprio(cfg, tipo)) {
+                throw new NegocioException("CERTIFICADO_SEM_MODELO", MOTIVO_EQUIPE_SEM_MODELO);
+            }
             funcao = ContextoCertificado.funcao(equipe.getFuncao(), equipe.getFuncaoDescricao());
             sessao = equipe.getSessao();
             carga = cargaEquipe(e, equipe, cfg.getCargaEquipe());
@@ -572,7 +755,7 @@ public class CertificadoService {
         String codigo = novoCodigo();
         LocalDateTime agora = LocalDateTime.now();
         String nome = pessoa.getNomeCompleto().trim();
-        var dados = new ContextoCertificado.Dados(e, pessoa, tipo, funcao, sessao, carga, codigo, agora, nome);
+        var dados = new ContextoCertificado.Dados(e, pessoa, tipo, funcao, sessao, carga, codigo, agora, nome, posse);
         Renderizado r = renderizar(e, cfg, dados);
         byte[] pdf = r.pdf();
         Arquivo arquivo = arquivos.gravar(pdf, "certificado-" + codigo + ".pdf", TipoUpload.PDF, false);
@@ -590,6 +773,11 @@ public class CertificadoService {
         c.setArquivo(arquivo);
         c.setHashArquivo(arquivo.getHashSha256());
         c.setTemplateVersaoId(r.templateVersaoId());
+        if (comissaoPosse != null) {
+            c.setPosseComissaoId(comissaoPosse.getId());
+            String n = comissaoPosse.getNome().trim();
+            c.setPosseComissaoNome(n.length() > 200 ? n.substring(0, 200) : n);
+        }
         c.setVersao((int) anteriores + 1);
         c.setEmitidoEm(agora);
         c.setEmitidoPor(usuarioId);
@@ -687,7 +875,9 @@ public class CertificadoService {
         Set<String> usados = new HashSet<>();
         List<ItemZip> r = new ArrayList<>();
         for (Certificado c : lista) {
-            String base = arquivoSeguro(c.getNomeImpresso()) + " - " + c.getCodigoValidacao();
+            String base = arquivoSeguro(c.getNomeImpresso())
+                    + (c.getPosseComissaoNome() == null ? "" : " - " + arquivoSeguro(c.getPosseComissaoNome()))
+                    + " - " + c.getCodigoValidacao();
             String nome = base + ".pdf";
             for (int n = 2; !usados.add(nome); n++) {
                 nome = base + " (" + n + ").pdf";
@@ -746,12 +936,15 @@ public class CertificadoService {
         Certificado c = repository.porCodigo(cod)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Certificado", cod));
         Evento e = c.getEvento();
+        boolean termo = c.getPosseComissaoNome() != null;
         return new ValidacaoCertificadoDTO(c.getCodigoValidacao(), c.getStatus(), c.getNomeImpresso(),
-                ContextoCertificado.nomeTipo(c.getTipo()), c.getFuncao(), e.getTitulo(),
+                termo ? TERMO_DE_POSSE : ContextoCertificado.nomeTipo(c.getTipo()), termo ? null : c.getFuncao(),
+                e.getTitulo(),
                 ContextoCertificado.periodo(e.getDataInicio().toLocalDate(), e.getDataFim().toLocalDate()),
-                ContextoCertificado.descricaoUnidade(e.getUnidade()), ContextoEmail.cargaHoraria(c.getCargaHoraria()),
-                c.getEmitidoEm(), c.getMotivoRevogacao(), c.getRevogadoEm(), c.getHashArquivo(),
-                e.getUnidade().getId());
+                ContextoCertificado.descricaoUnidade(e.getUnidade()),
+                termo ? null : ContextoEmail.cargaHoraria(c.getCargaHoraria()), c.getEmitidoEm(),
+                c.getMotivoRevogacao(), c.getRevogadoEm(), c.getHashArquivo(), e.getUnidade().getId(),
+                termo ? TERMO_DE_POSSE : "Certificado", c.getPosseComissaoNome());
     }
 
     /** Certificados validos de quem se identificou com o codigo da inscricao + CPF. */
@@ -759,9 +952,12 @@ public class CertificadoService {
     public List<CertificadoParticipanteDTO> doParticipante(ConsultaInscricaoDTO dto) {
         InscricaoEvento i = inscricaoPublica.localizar(dto);
         return repository.validosDaPessoa(i.getEvento().getId(), i.getPessoa().getId()).stream()
-                .map(c -> new CertificadoParticipanteDTO(c.getCodigoValidacao(),
-                        ContextoCertificado.nomeTipo(c.getTipo()), c.getFuncao(), i.getEvento().getTitulo(),
-                        ContextoEmail.cargaHoraria(c.getCargaHoraria()), c.getEmitidoEm()))
+                .map(c -> c.getPosseComissaoNome() != null
+                        ? new CertificadoParticipanteDTO(c.getCodigoValidacao(), TERMO_DE_POSSE,
+                                c.getPosseComissaoNome(), i.getEvento().getTitulo(), null, c.getEmitidoEm())
+                        : new CertificadoParticipanteDTO(c.getCodigoValidacao(),
+                                ContextoCertificado.nomeTipo(c.getTipo()), c.getFuncao(), i.getEvento().getTitulo(),
+                                ContextoEmail.cargaHoraria(c.getCargaHoraria()), c.getEmitidoEm()))
                 .toList();
     }
 
@@ -864,7 +1060,7 @@ public class CertificadoService {
                 Objects.requireNonNullElse(c.getTextoPalestrante(), ContextoCertificado.TEXTO_EQUIPE),
                 Objects.requireNonNullElse(c.getTextoOrganizador(), ContextoCertificado.TEXTO_EQUIPE), ass,
                 c.isIncluirVerso(), c.getCargaEquipe(), c.isEmitirAoFinalizar(), id(c.getTemplateParticipante()),
-                id(c.getTemplatePalestrante()), id(c.getTemplateOrganizador()));
+                id(c.getTemplatePalestrante()), id(c.getTemplateOrganizador()), c.getPosseMandato());
     }
 
     private static Long id(ModeloCertificado m) {
@@ -896,6 +1092,7 @@ public class CertificadoService {
         m.put("tipo", c.getTipo());
         m.put("funcao", c.getFuncao());
         m.put("cargaHoraria", c.getCargaHoraria());
+        m.put("comissaoPosse", c.getPosseComissaoNome());
         m.put("versao", c.getVersao());
         m.put("status", c.getStatus());
         m.put("motivoRevogacao", c.getMotivoRevogacao());
