@@ -136,6 +136,7 @@ public class MigracaoModelosCertificadoService {
         relatorio.put("avisos", avisos);
 
         CertificadoTemplate t = new CertificadoTemplate();
+        t.setEmpresaId(m.getEmpresaId());
         t.setUnidade(m.getUnidade());
         t.setNome(m.getNome().length() > 150 ? m.getNome().substring(0, 150) : m.getNome());
         String descricao = "Convertido do modelo com imagem de fundo \"" + m.getNome() + "\".";
@@ -211,8 +212,7 @@ public class MigracaoModelosCertificadoService {
     @Transactional(readOnly = true)
     public List<MigracaoModeloCertificadoDTO> relatorio() {
         acessoModelos.exigirEditorCertificados();
-        List<ModeloCertificado> lista = escopo.unidadesPermitidas().map(modelos::listarVisiveis)
-                .orElseGet(modelos::listarTodos);
+        List<ModeloCertificado> lista = modelos.listarVisiveis(escopo.exigirEmpresaId(), escopo.idsPermitidos());
         List<MigracaoModeloCertificadoDTO> r = new ArrayList<>();
         for (ModeloCertificado m : lista) {
             String unidade = m.getUnidade() == null ? null : m.getUnidade().getNome();

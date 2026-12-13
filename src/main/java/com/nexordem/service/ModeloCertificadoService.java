@@ -74,7 +74,7 @@ public class ModeloCertificadoService {
     @Transactional(readOnly = true)
     public List<ModeloCertificadoDTO> listar() {
         exigirGestorOuAdmin();
-        return escopo.unidadesPermitidas().map(repository::listarVisiveis).orElseGet(repository::listarTodos)
+        return repository.listarVisiveis(escopo.exigirEmpresaId(), escopo.idsPermitidos())
                 .stream().map(this::toDTO).toList();
     }
 
@@ -90,6 +90,7 @@ public class ModeloCertificadoService {
     @Transactional
     public ModeloCertificadoDTO criar(ModeloCertificadoRequestDTO dto) {
         ModeloCertificado m = new ModeloCertificado();
+        m.setEmpresaId(escopo.exigirEmpresaId());
         m.setTipo(dto.tipo() == null ? TipoModeloCertificado.HTML : dto.tipo());
         m.setUnidade(unidadeDoModelo(dto.unidadeId()));
         preencher(m, dto);
@@ -236,7 +237,8 @@ public class ModeloCertificadoService {
         boolean enviadoPorMim = a.getNomeOriginal().startsWith(NOME_FUNDO)
                 && escopo.usuarioLogado().getId().equals(a.getCriadoPor());
         boolean deModeloVisivel = repository.findByImagemFundoId(id).stream()
-                .anyMatch(m -> m.getUnidade() == null || escopo.podeAcessar(m.getUnidade().getId()));
+                .anyMatch(m -> m.getUnidade() == null ? m.getEmpresaId().equals(escopo.empresaId())
+                        : escopo.podeAcessar(m.getUnidade().getId()));
         if (!enviadoPorMim && !deModeloVisivel) {
             throw new RecursoNaoEncontradoException("Fundo", id);
         }
@@ -319,7 +321,7 @@ public class ModeloCertificadoService {
 
     ModeloCertificado carregar(Long id) {
         exigirGestorOuAdmin();
-        ModeloCertificado m = repository.findById(id)
+        ModeloCertificado m = repository.findById(id).filter(x -> x.getEmpresaId().equals(escopo.exigirEmpresaId()))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Modelo de certificado", id));
         if (m.getUnidade() != null && !escopo.podeAcessar(m.getUnidade().getId())) {
             throw new RecursoNaoEncontradoException("Modelo de certificado", id);

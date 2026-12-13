@@ -16,11 +16,11 @@ public interface CertificadoTemplateRepository extends JpaRepository<Certificado
     /** Conversao de um modelo antigo (no maximo uma). */
     Optional<CertificadoTemplate> findByModeloLegadoId(Long modeloLegadoId);
 
-    /** Templates do sistema e das unidades informadas (sem as personalizacoes de evento). */
+    /**
+     * Templates de fabrica, os gerais da empresa e os das unidades informadas (sem as personalizacoes de evento).
+     */
     @Query("select t from CertificadoTemplate t left join t.unidade u where t.eventoId is null"
+            + " and (t.empresaId is null or t.empresaId = :empresaId)"
             + " and (u is null or u.id in :unidades) order by t.fabrica desc, t.nome")
-    List<CertificadoTemplate> visiveis(Collection<Long> unidades);
-
-    @Query("select t from CertificadoTemplate t where t.eventoId is null order by t.fabrica desc, t.nome")
-    List<CertificadoTemplate> todosSemEvento();
+    List<CertificadoTemplate> visiveis(Long empresaId, Collection<Long> unidades);
 }

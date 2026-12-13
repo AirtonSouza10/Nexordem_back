@@ -16,17 +16,14 @@ public interface RegraDescontoRepository extends JpaRepository<RegraDesconto, Lo
             left join fetch r.cpfs where r.evento.id = :eventoId order by r.prioridade desc, r.id""")
     List<RegraDesconto> listarDoEvento(@Param("eventoId") Long eventoId);
 
-    /** Modelos do sistema todo (unidade nula) e das unidades informadas. */
+    /** Modelos gerais da empresa (unidade nula) e das unidades informadas. */
     @Query("""
             select distinct r from RegraDesconto r left join fetch r.categoria left join fetch r.comissao
             left join fetch r.unidade left join fetch r.cpfs
-            where r.evento is null and (r.unidade is null or r.unidade.id in :unidades) order by r.nome""")
-    List<RegraDesconto> listarModelos(@Param("unidades") Collection<Long> unidades);
-
-    @Query("""
-            select distinct r from RegraDesconto r left join fetch r.categoria left join fetch r.comissao
-            left join fetch r.unidade left join fetch r.cpfs where r.evento is null order by r.nome""")
-    List<RegraDesconto> listarTodosModelos();
+            where r.evento is null and r.empresaId = :empresaId
+            and (r.unidade is null or r.unidade.id in :unidades) order by r.nome""")
+    List<RegraDesconto> listarModelos(@Param("empresaId") Long empresaId,
+            @Param("unidades") Collection<Long> unidades);
 
     @Query("""
             select count(r) > 0 from RegraDesconto r where r.evento.id = :eventoId

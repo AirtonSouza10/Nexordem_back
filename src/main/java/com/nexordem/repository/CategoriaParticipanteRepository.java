@@ -1,6 +1,7 @@
 package com.nexordem.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -8,13 +9,17 @@ import com.nexordem.entidade.CategoriaParticipante;
 
 public interface CategoriaParticipanteRepository extends JpaRepository<CategoriaParticipante, Long> {
 
-    List<CategoriaParticipante> findAllByOrderByOrdemAscNomeAsc();
+    List<CategoriaParticipante> findByEmpresaIdOrderByOrdemAscNomeAsc(Long empresaId);
 
-    List<CategoriaParticipante> findByAtivoTrueOrderByOrdemAscNomeAsc();
+    List<CategoriaParticipante> findByEmpresaIdAndAtivoTrueOrderByOrdemAscNomeAsc(Long empresaId);
 
-    boolean existsByCodigo(String codigo);
+    Optional<CategoriaParticipante> findByIdAndEmpresaId(Long id, Long empresaId);
 
-    boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
+    Optional<CategoriaParticipante> findByEmpresaIdAndCodigo(Long empresaId, String codigo);
 
-    boolean existsByNomeIgnoreCase(String nome);
+    boolean existsByEmpresaIdAndCodigo(Long empresaId, String codigo);
+
+    boolean existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(Long empresaId, String nome, Long id);
+
+    boolean existsByEmpresaIdAndNomeIgnoreCase(Long empresaId, String nome);
 }

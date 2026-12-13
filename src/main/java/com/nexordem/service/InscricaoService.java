@@ -58,8 +58,8 @@ public class InscricaoService {
     // ---------------------------- publico ----------------------------
 
     @Transactional(readOnly = true)
-    public List<UnidadePublicaDTO> unidadesAtivas() {
-        return unidadeRepository.findByAtivoTrueOrderByTipoAscNomeAsc().stream()
+    public List<UnidadePublicaDTO> unidadesAtivas(Long empresaId) {
+        return unidadeRepository.findByEmpresaIdAndAtivoTrueOrderByTipoAscNomeAsc(empresaId).stream()
                 .map(u -> new UnidadePublicaDTO(u.getId(), u.getNome(), u.getTipo())).toList();
     }
 
@@ -91,13 +91,13 @@ public class InscricaoService {
         String oab = dto.oabNumero() == null ? null : dto.oabNumero().replaceAll("[^0-9A-Za-z]", "").toUpperCase();
         oab = oab == null || oab.isEmpty() ? null : oab;
         String oabUf = dto.oabUf() == null || dto.oabUf().isBlank() ? "DF" : dto.oabUf().trim().toUpperCase();
-        TipoPessoa tipoInformado = tipos.paraFormulario(dto.tipo());
+        Unidade unidade = unidadeRepository.findById(dto.unidadeId()).filter(Unidade::isAtivo)
+                .orElseThrow(() -> new NegocioException("UNIDADE_INVALIDA", "Selecione uma unidade válida."));
+        com.nexordem.hub.EmpresaDaAcaoPublica.marcar(unidade.getEmpresa().getId());
+        TipoPessoa tipoInformado = tipos.paraFormulario(unidade.getEmpresa().getId(), dto.tipo());
         if (tipoInformado.exigeOab() && oab == null) {
             throw new NegocioException("OAB_OBRIGATORIA", "Informe o número da OAB.");
         }
-
-        Unidade unidade = unidadeRepository.findById(dto.unidadeId()).filter(Unidade::isAtivo)
-                .orElseThrow(() -> new NegocioException("UNIDADE_INVALIDA", "Selecione uma unidade válida."));
         List<Long> ids = new ArrayList<>(new LinkedHashSet<>(dto.comissaoIds()));
         List<Comissao> comissoes = comissaoRepository.findAllById(ids);
         if (comissoes.size() != ids.size() || comissoes.stream()

@@ -186,7 +186,8 @@ public class InscricaoEventoService {
     @Transactional
     public InscricaoEventoDTO criarManual(Long eventoId, InscricaoManualDTO dto) {
         Evento evento = travarParaEquipe(eventoId);
-        CategoriaParticipante categoria = categorias.ativa(dto.categoriaId());
+        CategoriaParticipante categoria = categorias.ativa(empresaDaUnidade.id(evento.getUnidade().getId()),
+                dto.categoriaId());
         Pessoa pessoa = pessoaDoPedido(evento, dto.pessoaId(), dto.participante(), categoria);
         String respostas = perguntas.validarRespostas(eventoId, dto.respostas());
         InscricaoEvento i = inscrever(evento, new Pedido(pessoa, categoria, dto.cupom(), respostas, null,

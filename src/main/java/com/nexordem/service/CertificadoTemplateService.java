@@ -65,8 +65,7 @@ public class CertificadoTemplateService {
     @Transactional(readOnly = true)
     public List<CertificadoTemplateDTO> listar() {
         modelos.exigirEditorCertificados();
-        List<CertificadoTemplate> lista = escopo.unidadesPermitidas().map(repository::visiveis)
-                .orElseGet(repository::todosSemEvento);
+        List<CertificadoTemplate> lista = repository.visiveis(escopo.exigirEmpresaId(), escopo.idsPermitidos());
         return lista.stream().filter(t -> t.getArquivadoEm() == null).map(t -> toDTO(t, false)).toList();
     }
 
@@ -81,6 +80,7 @@ public class CertificadoTemplateService {
         Unidade u = modelos.unidadeEditavel(dto.unidadeId());
         String design = validar(dto.design(), u);
         CertificadoTemplate t = new CertificadoTemplate();
+        t.setEmpresaId(escopo.exigirEmpresaId());
         t.setUnidade(u);
         preencher(t, dto, design);
         t.setCriadoPor(usuarioId());
@@ -145,6 +145,7 @@ public class CertificadoTemplateService {
         Unidade u = modelos.unidadeEditavel(dto.unidadeId());
         String design = validar(json.readTree(origem.getDesignJson()), u);
         CertificadoTemplate t = new CertificadoTemplate();
+        t.setEmpresaId(escopo.exigirEmpresaId());
         t.setUnidade(u);
         t.setNome(dto.nome() == null || dto.nome().isBlank() ? origem.getNome() + " (cópia)" : dto.nome().trim());
         t.setDescricao(origem.getDescricao());
@@ -187,6 +188,7 @@ public class CertificadoTemplateService {
         }
         String design = validar(json.readTree(origem.getDesignJson()), e.getUnidade());
         CertificadoTemplate t = new CertificadoTemplate();
+        t.setEmpresaId(escopo.exigirEmpresaId());
         t.setUnidade(e.getUnidade());
         t.setEventoId(eventoId);
         String nome = origem.getNome() + " · " + e.getTitulo();
@@ -435,7 +437,7 @@ public class CertificadoTemplateService {
 
     private CertificadoTemplate carregar(Long id) {
         modelos.exigirEditorCertificados();
-        CertificadoTemplate t = repository.findById(id)
+        CertificadoTemplate t = repository.findById(id).filter(x -> x.visivelPara(escopo.empresaId()))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Template de certificado", id));
         if (t.getUnidade() != null && !escopo.podeAcessar(t.getUnidade().getId())) {
             throw new RecursoNaoEncontradoException("Template de certificado", id);

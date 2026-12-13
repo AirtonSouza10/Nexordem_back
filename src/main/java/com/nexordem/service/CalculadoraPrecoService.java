@@ -64,7 +64,8 @@ public class CalculadoraPrecoService {
     @Transactional(readOnly = true)
     public ResultadoPrecoDTO simular(Evento evento, SimulacaoPrecoRequestDTO dto) {
         acesso.exigirOrganizacao(evento);
-        CategoriaParticipante categoria = categoriaRepository.findById(dto.categoriaId())
+        CategoriaParticipante categoria = categoriaRepository
+                .findByIdAndEmpresaId(dto.categoriaId(), empresaDaUnidade.id(evento.getUnidade().getId()))
                 .orElseThrow(() -> new NegocioException("CATEGORIA_INVALIDA", "Categoria inválida."));
         Set<Long> comissoes = new HashSet<>();
         if (dto.comissaoId() != null) {

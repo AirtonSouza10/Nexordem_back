@@ -23,6 +23,7 @@ import com.nexordem.logotipo.LogotiposImpressao;
 import com.nexordem.enumerator.VarianteLogotipo;
 import com.nexordem.service.InscricaoService;
 import com.nexordem.service.TipoPessoaService;
+import com.nexordem.hub.EmpresaPublica;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -40,17 +41,18 @@ public class PublicoController {
     private final ArquivoService arquivoService;
     private final LogotipoService logotipoService;
     private final LogotiposImpressao logotiposImpressao;
+    private final EmpresaPublica empresaPublica;
 
     @Operation(summary = "Tipos de inscrição disponíveis no formulário")
     @GetMapping("/tipos-pessoa")
-    public List<TipoPessoaDTO> tipos() {
-        return tipoPessoaService.publicos();
+    public List<TipoPessoaDTO> tipos(@RequestParam(required = false) String empresa) {
+        return tipoPessoaService.publicos(empresaPublica.id(empresa));
     }
 
     @Operation(summary = "Unidades ativas, para o formulário de inscrição")
     @GetMapping("/unidades")
-    public List<UnidadePublicaDTO> unidades() {
-        return inscricaoService.unidadesAtivas();
+    public List<UnidadePublicaDTO> unidades(@RequestParam(required = false) String empresa) {
+        return inscricaoService.unidadesAtivas(empresaPublica.id(empresa));
     }
 
     @Operation(summary = "Comissões ativas de uma unidade")
@@ -85,8 +87,9 @@ public class PublicoController {
 
     @Operation(summary = "Logotipos que valem para a unidade (sem unidadeId: os gerais do cliente)")
     @GetMapping("/logotipos")
-    public LogotiposEfetivosDTO logotipos(@RequestParam(required = false) Long unidadeId) {
-        return logotipoService.efetivos(unidadeId);
+    public LogotiposEfetivosDTO logotipos(@RequestParam(required = false) Long unidadeId,
+            @RequestParam(required = false) String empresa) {
+        return logotipoService.efetivos(unidadeId == null ? empresaPublica.id(empresa) : null, unidadeId);
     }
 
     @Operation(summary = "Envia uma inscrição (limite de envios por IP)")

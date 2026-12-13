@@ -223,7 +223,7 @@ class InscricaoIntegrationTest {
         Pessoa p = new Pessoa();
         p.setEmpresa(EmpresasTeste.oabdf());
         p.setNomeCompleto("Ouvinte Sem Documento " + SEQ.incrementAndGet());
-        p.setTipo(tipoPessoaRepository.findByCodigo("MEMBRO_OUVINTE").orElseThrow());
+        p.setTipo(tipoPessoaRepository.findByEmpresaIdAndCodigo(1L, "MEMBRO_OUVINTE").orElseThrow());
         p.setOabUf("DF");
         pessoaRepository.save(p);
 

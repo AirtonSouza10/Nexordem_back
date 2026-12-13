@@ -76,6 +76,7 @@ public class EmailsAutomaticosEventoService {
     private final FilaEmailService fila;
     private final AuditoriaService auditoria;
     private final ObjectMapper json;
+    private final com.nexordem.hub.EmpresaDaUnidade empresaDaUnidade;
 
     @org.springframework.beans.factory.annotation.Value("${api.publica.url:http://localhost:8080}")
     private String apiUrl;
@@ -149,6 +150,7 @@ public class EmailsAutomaticosEventoService {
         t.setFinalidade(f);
         t.setEventoId(eventoId);
         t.setUnidadeId(ev.getUnidade().getId());
+        t.setEmpresaId(empresaDaUnidade.id(ev.getUnidade().getId()));
         t.setCategoria(CategoriaTemplate.INSTITUCIONAL);
         t.setModoEdicao(ModoEdicao.LIVRE);
         t.setNome(nome(f, ev));
@@ -203,7 +205,8 @@ public class EmailsAutomaticosEventoService {
         TemplateMailing base = templates.findById(modeloId)
                 .filter(m -> m.getEscopo() == EscopoTemplate.EVENTO_TRANSACIONAL && m.getFinalidade() == f
                         && m.getEventoId() == null && m.isAtivo()
-                        && (m.getUnidadeId() == null || m.getUnidadeId().equals(ev.getUnidade().getId())))
+                        && (m.getUnidadeId() == null ? m.visivelPara(empresaDaUnidade.id(ev.getUnidade().getId()))
+                                : m.getUnidadeId().equals(ev.getUnidade().getId())))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Modelo de e-mail", modeloId));
         EmailEventoTemplateDTO atual = personalizar(eventoId, f);
         TemplateMailing t = templates.findById(atual.id()).orElseThrow();

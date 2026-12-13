@@ -221,7 +221,7 @@ public class PessoaService {
         if (cpf != null && !CpfUtils.isValido(cpf)) {
             throw new NegocioException("CPF_INVALIDO", "CPF inválido.");
         }
-        TipoPessoa tipo = tipos.paraCadastro(dto.tipo(), pessoa.getTipo());
+        TipoPessoa tipo = tipos.paraCadastro(pessoa.getEmpresa().getId(), dto.tipo(), pessoa.getTipo());
         if (exigirDocumento && cpf == null && (!tipo.exigeOab() || oab == null)) {
             throw new NegocioException("DOCUMENTO_OBRIGATORIO", tipo.exigeOab()
                     ? "Informe o CPF ou a OAB."

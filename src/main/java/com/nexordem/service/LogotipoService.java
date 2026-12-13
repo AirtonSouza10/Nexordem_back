@@ -60,6 +60,7 @@ public class LogotipoService {
     private final RenderizadorLogotipo renderizador;
     private final EscopoUnidadeService escopo;
     private final AuditoriaService auditoria;
+    private final com.nexordem.hub.EmpresaPublica empresaPublica;
 
     // ------------------------------------------------------------------ consulta
 
@@ -68,13 +69,23 @@ public class LogotipoService {
         if (unidadeId != null) {
             escopo.verificarAcesso(unidadeId);
         }
-        return repository.listarAtivos(unidadeId).stream().map(l -> toDTO(l, List.of())).toList();
+        return repository.listarAtivos(escopo.exigirEmpresaId(), unidadeId).stream().map(l -> toDTO(l, List.of()))
+                .toList();
     }
 
-    /** Logotipos que valem para a unidade (ou so os do cliente, se unidadeId for nulo). */
+    /** Logotipos que valem para a unidade (ou so os gerais da empresa do usuario, se unidadeId for nulo). */
     @Transactional(readOnly = true)
     public LogotiposEfetivosDTO efetivos(Long unidadeId) {
-        List<Unidade> cadeia = cadeia(unidadeId);
+        return efetivos(null, unidadeId);
+    }
+
+    /**
+     * Logotipos que valem para a unidade; sem unidade, os gerais da empresa informada (nula: a do usuario logado
+     * ou, nas telas publicas, a empresa padrao).
+     */
+    @Transactional(readOnly = true)
+    public LogotiposEfetivosDTO efetivos(Long empresaId, Long unidadeId) {
+        Cadeia cadeia = cadeia(unidadeId, empresaId);
         Map<VarianteLogotipo, LogotipoEfetivoDTO> efetivos = new EnumMap<>(VarianteLogotipo.class);
         for (VarianteLogotipo v : VarianteLogotipo.values()) {
             if (v != VarianteLogotipo.PARCEIRO) {
@@ -87,31 +98,43 @@ public class LogotipoService {
                 parceiros(cadeia));
     }
 
+    /** Unidade e superiores (da mais especifica para a mais geral) e a empresa dona delas. */
+    private record Cadeia(Long empresaId, List<Unidade> unidades) {
+
+        boolean isEmpty() {
+            return unidades.isEmpty();
+        }
+
+        Unidade getFirst() {
+            return unidades.getFirst();
+        }
+    }
+
     /** Logotipo efetivo de uma variante (unico ponto de fallback do backend). */
     @Transactional(readOnly = true)
     public LogotipoEfetivoDTO efetivo(Long unidadeId, VarianteLogotipo variante) {
-        return resolver(cadeia(unidadeId), variante);
+        return resolver(cadeia(unidadeId, null), variante);
     }
 
     /** Entidade efetiva (para PDF/e-mail lerem o conteudo); vazio = usar o logotipo fixo do Nexordem. */
     @Transactional(readOnly = true)
     public Optional<Logotipo> efetivoEntidade(Long unidadeId, VarianteLogotipo variante) {
-        return buscarNaCadeia(cadeia(unidadeId), variante);
+        return buscarNaCadeia(cadeia(unidadeId, null), variante);
     }
 
-    private LogotipoEfetivoDTO resolver(List<Unidade> cadeia, VarianteLogotipo variante) {
-        for (int i = 0; i < cadeia.size(); i++) {
-            Optional<Logotipo> l = repository.buscarPadrao(cadeia.get(i).getId(), variante);
+    private LogotipoEfetivoDTO resolver(Cadeia cadeia, VarianteLogotipo variante) {
+        for (int i = 0; i < cadeia.unidades().size(); i++) {
+            Optional<Logotipo> l = repository.buscarPadrao(cadeia.empresaId(), cadeia.unidades().get(i).getId(), variante);
             if (l.isPresent()) {
                 return efetivoDTO(l.get(), i == 0 ? OrigemLogotipo.UNIDADE : OrigemLogotipo.UNIDADE_SUPERIOR);
             }
         }
-        return repository.buscarPadrao(null, variante).map(l -> efetivoDTO(l, OrigemLogotipo.CLIENTE))
+        return repository.buscarPadrao(cadeia.empresaId(), null, variante).map(l -> efetivoDTO(l, OrigemLogotipo.CLIENTE))
                 .orElseGet(() -> LogotipoEfetivoDTO.nexordem(variante));
     }
 
     /** Parceiros do primeiro nivel que tiver algum (unidade, superior, cliente). */
-    private List<LogotipoEfetivoDTO> parceiros(List<Unidade> cadeia) {
+    private List<LogotipoEfetivoDTO> parceiros(Cadeia cadeia) {
         NivelParceiros n = nivelParceiros(cadeia);
         return n.logotipos().stream().map(l -> efetivoDTO(l, n.origem())).toList();
     }
@@ -119,14 +142,14 @@ public class LogotipoService {
     private record NivelParceiros(OrigemLogotipo origem, List<Logotipo> logotipos) {
     }
 
-    private NivelParceiros nivelParceiros(List<Unidade> cadeia) {
-        List<Long> niveis = new ArrayList<>(cadeia.stream().map(Unidade::getId).toList());
+    private NivelParceiros nivelParceiros(Cadeia cadeia) {
+        List<Long> niveis = new ArrayList<>(cadeia.unidades().stream().map(Unidade::getId).toList());
         niveis.add(null);
         for (int i = 0; i < niveis.size(); i++) {
             Long id = niveis.get(i);
             OrigemLogotipo origem = id == null ? OrigemLogotipo.CLIENTE
                     : i == 0 ? OrigemLogotipo.UNIDADE : OrigemLogotipo.UNIDADE_SUPERIOR;
-            List<Logotipo> lista = repository.listarAtivos(id).stream()
+            List<Logotipo> lista = repository.listarAtivos(cadeia.empresaId(), id).stream()
                     .filter(l -> l.getVariante() == VarianteLogotipo.PARCEIRO).toList();
             if (!lista.isEmpty()) {
                 return new NivelParceiros(origem, lista);
@@ -154,7 +177,7 @@ public class LogotipoService {
 
     @Transactional(readOnly = true)
     public ParaImpressao paraImpressao(Long unidadeId) {
-        List<Unidade> cadeia = cadeia(unidadeId);
+        Cadeia cadeia = cadeia(unidadeId, null);
         Map<VarianteLogotipo, FonteImpressao> variantes = new EnumMap<>(VarianteLogotipo.class);
         for (VarianteLogotipo v : VarianteLogotipo.values()) {
             if (v != VarianteLogotipo.PARCEIRO) {
@@ -165,21 +188,24 @@ public class LogotipoService {
                 nivelParceiros(cadeia).logotipos().stream().map(FonteImpressao::de).toList());
     }
 
-    private Optional<Logotipo> buscarNaCadeia(List<Unidade> cadeia, VarianteLogotipo variante) {
-        for (Unidade u : cadeia) {
-            Optional<Logotipo> l = repository.buscarPadrao(u.getId(), variante);
+    private Optional<Logotipo> buscarNaCadeia(Cadeia cadeia, VarianteLogotipo variante) {
+        for (Unidade u : cadeia.unidades()) {
+            Optional<Logotipo> l = repository.buscarPadrao(cadeia.empresaId(), u.getId(), variante);
             if (l.isPresent()) {
                 return l;
             }
         }
-        return repository.buscarPadrao(null, variante);
+        return repository.buscarPadrao(cadeia.empresaId(), null, variante);
     }
 
-    /** A unidade e suas superiores, da mais especifica para a mais geral. */
-    private List<Unidade> cadeia(Long unidadeId) {
+    /**
+     * A unidade e suas superiores, da mais especifica para a mais geral, com a empresa dona. Sem unidade: a empresa
+     * informada, a do usuario logado ou a empresa padrao das telas publicas.
+     */
+    private Cadeia cadeia(Long unidadeId, Long empresaSemUnidade) {
         List<Unidade> cadeia = new ArrayList<>();
         if (unidadeId == null) {
-            return cadeia;
+            return new Cadeia(empresaSemUnidade != null ? empresaSemUnidade : empresaDoContexto(), cadeia);
         }
         Unidade u = unidadeRepository.findById(unidadeId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Unidade", unidadeId));
@@ -187,7 +213,15 @@ public class LogotipoService {
             cadeia.add(u);
             u = u.getUnidadePai();
         }
-        return cadeia;
+        return new Cadeia(cadeia.getFirst().getEmpresa().getId(), cadeia);
+    }
+
+    private Long empresaDoContexto() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof com.nexordem.entidade.Usuario u && u.getEmpresa() != null) {
+            return u.getEmpresa().getId();
+        }
+        return empresaPublica.id(null);
     }
 
     // ------------------------------------------------------------------ alteracao
@@ -258,6 +292,7 @@ public class LogotipoService {
             throw new NegocioException("TIPO_ARQUIVO_INVALIDO", "Envie um logotipo SVG, PNG, JPG ou WebP.");
         }
 
+        l.setEmpresaId(unidade == null ? escopo.exigirEmpresaId() : unidade.getEmpresa().getId());
         l.setUnidade(unidade);
         l.setVariante(variante);
         l.setNome(nomeOuPadrao(nome, nomeArquivo, variante));
@@ -266,7 +301,7 @@ public class LogotipoService {
         l.setCriadoPor(escopo.usuarioLogado().getId());
         repository.save(l);
 
-        boolean temPadrao = repository.buscarPadrao(unidadeId, variante).isPresent();
+        boolean temPadrao = repository.buscarPadrao(l.getEmpresaId(), unidadeId, variante).isPresent();
         if (variante != VarianteLogotipo.PARCEIRO && (Boolean.TRUE.equals(padrao) || !temPadrao)) {
             tornarPadrao(l);
         }
@@ -297,7 +332,7 @@ public class LogotipoService {
         repository.flush();
         if (eraPadrao) {
             Long unidadeId = l.getUnidade() == null ? null : l.getUnidade().getId();
-            repository.listarAtivos(unidadeId).stream().filter(o -> o.getVariante() == l.getVariante()).findFirst()
+            repository.listarAtivos(l.getEmpresaId(), unidadeId).stream().filter(o -> o.getVariante() == l.getVariante()).findFirst()
                     .ifPresent(this::tornarPadrao);
         }
         auditoria.registrar("Logotipo", l.getId(), AcaoAuditoria.EXCLUSAO, antes, resumo(l));
@@ -305,13 +340,14 @@ public class LogotipoService {
 
     private void tornarPadrao(Logotipo l) {
         Long unidadeId = l.getUnidade() == null ? null : l.getUnidade().getId();
-        repository.limparPadrao(unidadeId, l.getVariante(), l.getId());
+        repository.limparPadrao(l.getEmpresaId(), unidadeId, l.getVariante(), l.getId());
         l.setPadrao(true);
         repository.flush();
     }
 
     private Logotipo buscarGerenciavel(Long id) {
         Logotipo l = repository.findById(id).filter(Logotipo::isAtivo)
+                .filter(x -> x.getEmpresaId().equals(escopo.exigirEmpresaId()))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Logotipo", id));
         verificarGestao(l.getUnidade() == null ? null : l.getUnidade().getId());
         return l;
@@ -321,7 +357,7 @@ public class LogotipoService {
     private void verificarGestao(Long unidadeId) {
         if (unidadeId == null) {
             if (!escopo.isSuperAdmin()) {
-                throw new AcessoNegadoException("Só o super administrador altera os logotipos gerais do cliente.");
+                throw new AcessoNegadoException("Só o administrador da empresa altera os logotipos gerais.");
             }
             return;
         }
