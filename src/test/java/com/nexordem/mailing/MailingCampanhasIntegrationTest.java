@@ -1,5 +1,7 @@
 package com.nexordem.mailing;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
@@ -98,6 +100,7 @@ class MailingCampanhasIntegrationTest {
                 .orElseThrow();
         if (!usuarioRepository.existsByEmailIgnoreCase(GESTOR)) {
             Usuario u = new Usuario();
+            u.setEmpresa(EmpresasTeste.oabdf());
             u.setNome("Gestor Campanhas");
             u.setEmail(GESTOR);
             u.setSenhaHash(passwordEncoder.encode(SENHA));

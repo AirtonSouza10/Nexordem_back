@@ -43,7 +43,8 @@ public class UsuarioService {
     @Transactional(readOnly = true)
     public Page<UsuarioResponseDTO> listar(String termo, Perfil perfil, Boolean ativo, Long unidadeId,
             Pageable pageable) {
-        Specification<Usuario> spec = (root, query, cb) -> cb.conjunction();
+        // o administrador master e da plataforma: nao aparece no cadastro de usuarios das empresas
+        Specification<Usuario> spec = (root, query, cb) -> cb.notEqual(root.get("perfil"), Perfil.ADMIN_MASTER);
         if (termo != null && !termo.isBlank()) {
             String t = "%" + termo.trim().toLowerCase() + "%";
             spec = spec.and((root, query, cb) -> cb.or(cb.like(cb.lower(root.get("nome")), t),
@@ -78,7 +79,9 @@ public class UsuarioService {
         if (dto.senha() == null || dto.senha().isBlank()) {
             throw new NegocioException("SENHA_OBRIGATORIA", "Informe a senha do novo usuário.");
         }
+        validarPerfil(dto.perfil());
         Usuario usuario = new Usuario();
+        usuario.setEmpresa(UsuarioLogadoUtil.getUsuarioLogado().getEmpresa());
         usuario.setNome(dto.nome().trim());
         usuario.setEmail(email);
         usuario.setSenhaHash(passwordEncoder.encode(dto.senha()));
@@ -98,6 +101,7 @@ public class UsuarioService {
         if (!email.equalsIgnoreCase(usuario.getEmail()) && usuarioRepository.existsByEmailIgnoreCase(email)) {
             throw new NegocioException("EMAIL_DUPLICADO", "Já existe um usuário com este e-mail.");
         }
+        validarPerfil(dto.perfil());
         if (isProprio(id) && dto.perfil() != usuario.getPerfil()) {
             throw new NegocioException("ALTERAR_PROPRIO_PERFIL", "Você não pode alterar o seu próprio perfil.");
         }
@@ -135,7 +139,15 @@ public class UsuarioService {
     // ------------------------------------------------------------------
 
     private Usuario carregar(Long id) {
-        return usuarioRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário", id));
+        return usuarioRepository.findById(id).filter(u -> u.getPerfil() != Perfil.ADMIN_MASTER)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário", id));
+    }
+
+    /** O administrador master so e criado pela configuracao da plataforma, nunca por este cadastro. */
+    private static void validarPerfil(Perfil perfil) {
+        if (perfil == Perfil.ADMIN_MASTER) {
+            throw new NegocioException("PERFIL_INVALIDO", "Este perfil não pode ser atribuído por aqui.");
+        }
     }
 
     private boolean isProprio(Long id) {

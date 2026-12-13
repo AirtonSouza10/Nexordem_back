@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.nexordem.dto.UnidadeRequestDTO;
 import com.nexordem.dto.UnidadeResponseDTO;
+import com.nexordem.entidade.Empresa;
 import com.nexordem.entidade.Unidade;
 import com.nexordem.enumerator.AcaoAuditoria;
 import com.nexordem.enumerator.TipoUnidade;
@@ -76,6 +77,7 @@ public class UnidadeService {
         validarNomeUnico(dto, null);
 
         Unidade unidade = new Unidade();
+        unidade.setEmpresa(pai != null ? pai.getEmpresa() : empresaDoUsuarioLogado());
         preencher(unidade, dto, pai);
         unidadeRepository.save(unidade);
 
@@ -128,6 +130,14 @@ public class UnidadeService {
     }
 
     // ------------------------------------------------------------------
+
+    private Empresa empresaDoUsuarioLogado() {
+        var empresa = escopo.usuarioLogado().getEmpresa();
+        if (empresa == null) {
+            throw new AcessoNegadoException("Somente usuários de uma empresa cadastram unidades.");
+        }
+        return empresa;
+    }
 
     private Unidade carregar(Long id) {
         return unidadeRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Unidade", id));

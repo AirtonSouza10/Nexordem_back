@@ -1,5 +1,7 @@
 package com.nexordem.mailing;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -188,6 +190,7 @@ class MailingTemplatesIntegrationTest {
     private void usuario(String email, Perfil perfil) {
         if (!usuarioRepository.existsByEmailIgnoreCase(email)) {
             Usuario u = new Usuario();
+            u.setEmpresa(EmpresasTeste.oabdf());
             u.setNome(email);
             u.setEmail(email);
             u.setSenhaHash(passwordEncoder.encode(SENHA));

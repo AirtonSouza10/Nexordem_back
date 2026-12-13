@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -63,6 +65,7 @@ class AuditoriaIntegrationTest {
                 .orElseThrow();
         if (!usuarioRepository.existsByEmailIgnoreCase(GESTOR)) {
             Usuario u = new Usuario();
+            u.setEmpresa(EmpresasTeste.oabdf());
             u.setNome("Gestor F7");
             u.setEmail(GESTOR);
             u.setSenhaHash(passwordEncoder.encode(SENHA));

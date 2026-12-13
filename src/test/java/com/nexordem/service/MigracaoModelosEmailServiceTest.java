@@ -1,5 +1,7 @@
 package com.nexordem.service;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -55,6 +57,7 @@ class MigracaoModelosEmailServiceTest {
     @BeforeEach
     void preparar() {
         Usuario u = new Usuario();
+        u.setEmpresa(EmpresasTeste.oabdf());
         u.setId(1L);
         when(escopo.isSuperAdmin()).thenReturn(true);
         when(escopo.usuarioLogado()).thenReturn(u);

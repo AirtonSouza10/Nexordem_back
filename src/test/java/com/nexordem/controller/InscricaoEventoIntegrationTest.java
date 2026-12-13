@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -422,6 +424,7 @@ class InscricaoEventoIntegrationTest {
             return;
         }
         Usuario u = new Usuario();
+        u.setEmpresa(EmpresasTeste.oabdf());
         u.setNome("Gestor " + email);
         u.setEmail(email);
         u.setSenhaHash(passwordEncoder.encode(SENHA));
