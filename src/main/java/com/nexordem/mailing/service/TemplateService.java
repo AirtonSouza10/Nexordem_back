@@ -96,6 +96,7 @@ public class TemplateService {
     public TemplateDTO criar(TemplateRequestDTO dto) {
         exigirEscrita(dto.unidadeId());
         TemplateMailing t = new TemplateMailing();
+        t.setEmpresaId(acesso.empresaId());
         t.setUnidadeId(dto.unidadeId());
         t.setCriadoPor(acesso.usuarioId());
         preencher(t, dto);
@@ -132,6 +133,7 @@ public class TemplateService {
         TemplateMailing origem = visivel(id);
         exigirEscrita(dto.unidadeId());
         TemplateMailing t = new TemplateMailing();
+        t.setEmpresaId(acesso.empresaId());
         t.setUnidadeId(dto.unidadeId());
         t.setNome(dto.nome() == null || dto.nome().isBlank() ? copia(origem.getNome()) : dto.nome().trim());
         t.setDescricao(origem.getDescricao());
@@ -177,6 +179,15 @@ public class TemplateService {
         if (t.getEventoId() != null || t.getEscopo() != EscopoTemplate.EVENTO_TRANSACIONAL) {
             throw new NegocioException("TEMPLATE_SEM_PADRAO",
                     "Só os templates dos e-mails automáticos dos eventos podem ser o padrão.");
+        }
+        if (t.getEmpresaId() == null) {
+            // o de fabrica e compartilhado por todas as empresas: a escolha vira uma copia geral da empresa
+            if (!padrao) {
+                throw new NegocioException("TEMPLATE_SISTEMA",
+                        "O padrão de fábrica vale para todas as empresas. Para trocá-lo, marque outro template como padrão.");
+            }
+            t = copiaGeralDaEmpresa(t);
+            id = t.getId();
         }
         definirPadrao(t, padrao);
         t.setAtualizadoPor(acesso.usuarioId());
@@ -299,7 +310,7 @@ public class TemplateService {
         if (!t.isAtivo()) {
             throw new NegocioException("TEMPLATE_ARQUIVADO", "Um template arquivado não pode ser o padrão.");
         }
-        for (TemplateMailing outro : repository.padroesNoNivel(t.getUnidadeId(), t.getFinalidade())) {
+        for (TemplateMailing outro : repository.padroesNoNivel(t.getEmpresaId(), t.getUnidadeId(), t.getFinalidade())) {
             if (!Objects.equals(outro.getId(), t.getId())) {
                 outro.setPadrao(false);
                 repository.saveAndFlush(outro);
@@ -331,8 +342,34 @@ public class TemplateService {
         versoes.apagarAntigas(t.getId(), t.getVersao() - VERSOES_GUARDADAS);
     }
 
+    /** Copia geral (sem unidade) de um template de fabrica para a empresa do usuario logado. */
+    private TemplateMailing copiaGeralDaEmpresa(TemplateMailing origem) {
+        TemplateMailing t = new TemplateMailing();
+        t.setEmpresaId(acesso.empresaId());
+        t.setNome(origem.getNome());
+        t.setDescricao(origem.getDescricao());
+        t.setCategoria(origem.getCategoria());
+        t.setAssunto(origem.getAssunto());
+        t.setPreHeader(origem.getPreHeader());
+        t.setConteudoJson(origem.getConteudoJson());
+        t.setMjml(origem.getMjml());
+        t.setHtmlCompilado(origem.getHtmlCompilado());
+        t.setThumbnailUrl(origem.getThumbnailUrl());
+        t.setModoEdicao(origem.getModoEdicao());
+        t.setEscopo(origem.getEscopo());
+        t.setFinalidade(origem.getFinalidade());
+        t.setCriadoPor(acesso.usuarioId());
+        t.setAtualizadoPor(acesso.usuarioId());
+        repository.saveAndFlush(t);
+        auditoria.registrar(ENTIDADE, t.getId(), AcaoAuditoria.CRIACAO, null,
+                Map.of("duplicadoDe", origem.getId(), "nome", t.getNome()));
+        return t;
+    }
+
     private TemplateMailing visivel(Long id) {
-        TemplateMailing t = repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Template", id));
+        TemplateMailing t = repository.findById(id)
+                .filter(x -> x.getEmpresaId() == null || x.getEmpresaId().equals(acesso.empresaId()))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Template", id));
         if (t.isGlobal()) {
             acesso.exigirPerfil();
         } else {

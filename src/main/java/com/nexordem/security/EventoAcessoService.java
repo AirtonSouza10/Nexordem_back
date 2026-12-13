@@ -4,6 +4,7 @@ import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.entidade.Evento;
 import com.nexordem.entidade.Usuario;
 import com.nexordem.enumerator.FuncaoEquipe;
@@ -17,7 +18,9 @@ import lombok.RequiredArgsConstructor;
 /**
  * Permissoes por evento, sempre verificadas no backend:
  * <ul>
- * <li>GESTAO: SUPER_ADMIN, ou GESTOR com a unidade do evento no seu escopo. Pode tudo no evento.</li>
+ * <li>GESTAO: administrador da empresa do evento, ou GESTOR com a unidade do evento no seu escopo. Pode tudo no
+ * evento.</li>
+ * <li>Ninguem de outra empresa tem papel no evento, nem estando na equipe.</li>
  * <li>ORGANIZADOR: usuario ligado ao evento como organizador. Inscricoes, presenca, certificados e e-mails.</li>
  * <li>CHECKIN: usuario ligado ao evento como check-in. Apenas o check-in.</li>
  * </ul>
@@ -27,13 +30,18 @@ import lombok.RequiredArgsConstructor;
 public class EventoAcessoService {
 
     private final EscopoUnidadeService escopo;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final EquipeEventoRepository equipeRepository;
 
     /** Papel do usuario logado no evento; nulo se nao tem acesso. */
     public PapelEvento papel(Evento evento) {
         Usuario u = escopo.usuarioLogado();
-        if (u.getPerfil() == Perfil.SUPER_ADMIN
-                || (u.getPerfil() == Perfil.GESTOR && escopo.podeAcessar(evento.getUnidade().getId()))) {
+        Long empresaDoEvento = empresaDaUnidade.id(evento.getUnidade().getId());
+        if (u.getEmpresa() == null || !u.getEmpresa().getId().equals(empresaDoEvento)) {
+            return null; // evento de outra empresa (ou administrador master): nenhum acesso
+        }
+        if ((u.getPerfil() == Perfil.SUPER_ADMIN || u.getPerfil() == Perfil.GESTOR)
+                && escopo.podeAcessar(evento.getUnidade().getId())) {
             return PapelEvento.GESTAO;
         }
         Set<FuncaoEquipe> funcoes = equipeRepository.funcoesDoUsuario(evento.getId(), u.getId());

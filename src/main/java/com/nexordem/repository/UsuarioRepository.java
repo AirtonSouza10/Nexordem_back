@@ -18,4 +18,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long>, JpaSpec
 
     @Query("select un.id from Usuario u join u.unidades un where u.id = :usuarioId")
     Set<Long> findIdsUnidades(@Param("usuarioId") Long usuarioId);
+
+    long countByEmpresaId(Long empresaId);
+
+    java.util.List<Usuario> findByEmpresaIdAndPapelOrderByNomeAsc(Long empresaId,
+            com.nexordem.enumerator.PapelPlataforma papel);
 }

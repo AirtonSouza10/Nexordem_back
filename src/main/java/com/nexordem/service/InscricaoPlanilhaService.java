@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.dto.DadosParticipanteDTO;
 import com.nexordem.dto.InscricaoLoteComissaoDTO;
 import com.nexordem.dto.PerguntaFormularioDTO;
@@ -55,6 +56,7 @@ public class InscricaoPlanilhaService {
     public static final int MAX_LINHAS = 2000;
 
     private final InscricaoEventoService inscricoes;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final InscricaoEventoRepository repository;
     private final EventoService eventoService;
     private final EventoAcessoService acesso;
@@ -79,7 +81,8 @@ public class InscricaoPlanilhaService {
                 .filter(c -> c.getUnidade().getId().equals(evento.getUnidade().getId()))
                 .orElseThrow(() -> new NegocioException("COMISSAO_INVALIDA",
                         "Escolha uma comissão da mesma unidade do evento."));
-        CategoriaParticipante categoria = categoriaService.ativa(dto.categoriaId());
+        CategoriaParticipante categoria = categoriaService.ativa(empresaDaUnidade.id(evento.getUnidade().getId()),
+                dto.categoriaId());
         List<Pessoa> pessoas = vinculoRepository.findPessoasAprovadasDaComissao(comissao.getId());
         Contador c = new Contador();
         for (Pessoa p : pessoas) {
@@ -104,9 +107,11 @@ public class InscricaoPlanilhaService {
         if (arquivo == null || arquivo.isEmpty()) {
             throw new NegocioException("ARQUIVO_VAZIO", "Envie a planilha.");
         }
-        CategoriaParticipante padrao = categoriaPadraoId == null ? null : categoriaService.ativa(categoriaPadraoId);
+        Long empresaId = empresaDaUnidade.id(evento.getUnidade().getId());
+        CategoriaParticipante padrao = categoriaPadraoId == null ? null
+                : categoriaService.ativa(empresaId, categoriaPadraoId);
         Map<String, CategoriaParticipante> porNome = new HashMap<>();
-        for (CategoriaParticipante cat : categoriaRepository.findByAtivoTrueOrderByOrdemAscNomeAsc()) {
+        for (CategoriaParticipante cat : categoriaRepository.findByEmpresaIdAndAtivoTrueOrderByOrdemAscNomeAsc(empresaId)) {
             porNome.put(chave(cat.getCodigo()), cat);
             porNome.put(chave(cat.getNome()), cat);
         }
@@ -129,7 +134,8 @@ public class InscricaoPlanilhaService {
                     throw new NegocioException("EMAIL_OBRIGATORIO", "Informe o e-mail.");
                 }
                 Evento travado = inscricoes.travarParaEquipe(eventoId);
-                Pessoa p = participantes.localizarOuCriar(new DadosParticipanteDTO(l.getOrDefault("nome", ""),
+                Pessoa p = participantes.localizarOuCriar(
+                        empresaDaUnidade.referencia(travado.getUnidade().getId()), new DadosParticipanteDTO(l.getOrDefault("nome", ""),
                         l.getOrDefault("cpf", ""), l.get("email"), l.get("telefone"), l.get("oab"), l.get("uf")), cat);
                 inscricoes.inscrever(travado, new InscricaoEventoService.Pedido(p, cat, null, null, null,
                         OrigemInscricao.IMPORTACAO, false, false));

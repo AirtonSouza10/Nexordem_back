@@ -78,7 +78,8 @@ public class ResolvedorTemplateEmail {
         if (!antigos.isEmpty() && antigos.get(0).getUnidade() != null) {
             return Optional.of(new Resolucao(OrigemTemplateEmail.LEGADO, null, antigos.get(0)));
         }
-        Optional<TemplateMailing> doSistema = templates.padraoDoSistema(finalidade);
+        // padrao geral da empresa da unidade e, sem ele, o de fabrica
+        Optional<TemplateMailing> doSistema = templates.padroesGerais(unidadeId, finalidade).stream().findFirst();
         if (doSistema.isPresent()) {
             return Optional.of(new Resolucao(OrigemTemplateEmail.SISTEMA, doSistema.get(), null));
         }

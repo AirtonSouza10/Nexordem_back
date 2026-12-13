@@ -1,5 +1,7 @@
 package com.nexordem.mailing;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
@@ -291,7 +293,7 @@ class MailingContatosIntegrationTest {
 
     private Long pessoa(String nome, String email, Long comissao) {
         Long id = jdbc.queryForObject("""
-                insert into pessoa (nome_completo, oab_numero, email, tipo) values (?, ?, ?, 'ADVOGADO') returning id""",
+                insert into pessoa (nome_completo, oab_numero, email, tipo, empresa_id) values (?, ?, ?, 'ADVOGADO', 1) returning id""",
                 Long.class, nome, String.valueOf(Math.abs(UUID.randomUUID().getMostSignificantBits()) % 10_000_000),
                 email);
         jdbc.update("""
@@ -330,6 +332,7 @@ class MailingContatosIntegrationTest {
     private void usuario(String email, Perfil perfil) {
         if (!usuarioRepository.existsByEmailIgnoreCase(email)) {
             Usuario u = new Usuario();
+            u.setEmpresa(EmpresasTeste.oabdf());
             u.setNome(email);
             u.setEmail(email);
             u.setSenhaHash(passwordEncoder.encode(SENHA));

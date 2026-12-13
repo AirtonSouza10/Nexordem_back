@@ -38,6 +38,7 @@ public class PublicoMailingService {
 
     public static final String TOKEN_EXEMPLO = "exemplo";
 
+    private final com.nexordem.hub.EmpresaDaUnidade empresaDaUnidade;
     private final CampanhaEnvioRepository envios;
     private final CampanhaMailingRepository campanhas;
     private final ContatoRepository contatos;
@@ -84,6 +85,7 @@ public class PublicoMailingService {
         if (a.envio().getDescadastradoEm() == null) {
             a.envio().setDescadastradoEm(LocalDateTime.now());
             a.campanha().setTotalDescadastros(a.campanha().getTotalDescadastros() + 1);
+            com.nexordem.hub.EmpresaDaAcaoPublica.marcar(empresaDaUnidade.id(a.campanha().getUnidadeId()));
             auditoria.registrarComo(null, "MailingContato", a.contato() == null ? null : a.contato().getId(),
                     com.nexordem.enumerator.AcaoAuditoria.EDICAO, null,
                     java.util.Map.of("acao", "descadastro-pelo-link", "campanhaId", a.campanha().getId()));

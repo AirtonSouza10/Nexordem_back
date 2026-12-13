@@ -32,7 +32,12 @@ public class TipoPessoa extends EntidadeBase implements Serializable {
     public static final String MEMBRO_OUVINTE = "MEMBRO_OUVINTE";
     public static final Set<Cargo> CARGOS_PADRAO = EnumSet.of(Cargo.MEMBRO, Cargo.ESTUDANTE, Cargo.OUVINTE);
 
-    @Column(nullable = false, unique = true, length = 30)
+    /** Empresa dona do registro. */
+    @Column(name = "empresa_id", nullable = false, updatable = false)
+    private Long empresaId;
+
+    /** Unico dentro da empresa; os tipos base (ADVOGADO, ESTUDANTE, MEMBRO_OUVINTE) existem em todas. */
+    @Column(nullable = false, length = 30)
     private String codigo;
 
     @Column(nullable = false, length = 60)

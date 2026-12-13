@@ -25,6 +25,7 @@ import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.preco.CalculadoraPreco;
 import com.nexordem.repository.ComissaoRepository;
 import com.nexordem.repository.RegraDescontoRepository;
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.security.EventoAcessoService;
@@ -52,6 +53,7 @@ public class RegraDescontoService {
     private final EventoAcessoService acesso;
     private final EscopoUnidadeService escopo;
     private final AuditoriaService auditoria;
+    private final EmpresaDaUnidade empresaDaUnidade;
 
     // ---------------------------- regras do evento ----------------------------
 
@@ -68,6 +70,7 @@ public class RegraDescontoService {
         RegraDesconto r = new RegraDesconto();
         r.setEvento(evento);
         r.setUnidade(evento.getUnidade());
+        r.setEmpresaId(empresaDaUnidade.id(evento.getUnidade().getId()));
         preencher(r, dto, evento.getUnidade(), true);
         validarCupomNoEvento(evento.getId(), r.getCodigoCupom(), null);
         repository.saveAndFlush(r);
@@ -101,16 +104,19 @@ public class RegraDescontoService {
     public List<RegraDescontoDTO> modelosParaEvento(Long eventoId) {
         Evento evento = eventoService.carregar(eventoId);
         acesso.exigirGestao(evento);
-        return repository.listarModelos(Set.of(evento.getUnidade().getId())).stream()
+        return repository.listarModelos(empresaDaUnidade.id(evento.getUnidade().getId()),
+                Set.of(evento.getUnidade().getId())).stream()
                 .map(RegraDescontoService::toDTO).toList();
     }
 
     @Transactional
     public List<RegraDescontoDTO> importar(Long eventoId, List<Long> regraIds) {
         Evento evento = editavel(eventoId);
+        Long empresaId = empresaDaUnidade.id(evento.getUnidade().getId());
         List<RegraDescontoDTO> criadas = new ArrayList<>();
         for (Long id : new TreeSet<>(regraIds)) {
             RegraDesconto modelo = repository.findById(id).filter(m -> m.getEvento() == null)
+                    .filter(m -> m.getEmpresaId().equals(empresaId))
                     .filter(m -> m.getUnidade() == null || m.getUnidade().getId().equals(evento.getUnidade().getId()))
                     .orElseThrow(() -> new NegocioException("MODELO_INVALIDO",
                             "Regra modelo " + id + " não encontrada para a unidade deste evento."));
@@ -129,8 +135,8 @@ public class RegraDescontoService {
     @Transactional(readOnly = true)
     public List<RegraDescontoDTO> listarModelos() {
         exigirGestorOuAdmin();
-        List<RegraDesconto> lista = escopo.unidadesPermitidas().map(repository::listarModelos)
-                .orElseGet(repository::listarTodosModelos);
+        Long empresaId = escopo.exigirEmpresaId();
+        List<RegraDesconto> lista = repository.listarModelos(empresaId, escopo.idsPermitidos());
         return lista.stream().map(RegraDescontoService::toDTO).toList();
     }
 
@@ -138,6 +144,7 @@ public class RegraDescontoService {
     public RegraDescontoDTO criarModelo(RegraDescontoRequestDTO dto) {
         Unidade unidade = unidadeDoModelo(dto.unidadeId());
         RegraDesconto r = new RegraDesconto();
+        r.setEmpresaId(escopo.exigirEmpresaId());
         r.setUnidade(unidade);
         preencher(r, dto, unidade, false);
         repository.saveAndFlush(r);
@@ -174,6 +181,7 @@ public class RegraDescontoService {
         RegraDesconto n = new RegraDesconto();
         n.setEvento(destino);
         n.setUnidade(destino.getUnidade());
+        n.setEmpresaId(o.getEmpresaId()); // so se copia dentro da mesma empresa
         n.setNome(o.getNome());
         n.setTipo(o.getTipo());
         n.setValor(o.getValor());
@@ -225,6 +233,7 @@ public class RegraDescontoService {
     private RegraDesconto modelo(Long id) {
         exigirGestorOuAdmin();
         RegraDesconto r = repository.findById(id).filter(m -> m.getEvento() == null)
+                .filter(m -> m.getEmpresaId().equals(escopo.exigirEmpresaId()))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Regra de desconto", id));
         if (r.getUnidade() != null && !escopo.podeAcessar(r.getUnidade().getId())) {
             throw new RecursoNaoEncontradoException("Regra de desconto", id);
@@ -242,7 +251,7 @@ public class RegraDescontoService {
     private void exigirEdicaoModelo(Unidade unidade) {
         exigirGestorOuAdmin();
         if (unidade == null && !escopo.isSuperAdmin()) {
-            throw new AcessoNegadoException("Só o administrador geral altera os descontos padrão do sistema todo.");
+            throw new AcessoNegadoException("Só o administrador da empresa altera os descontos padrão gerais.");
         }
         if (unidade != null) {
             escopo.verificarAcesso(unidade.getId());
@@ -297,7 +306,7 @@ public class RegraDescontoService {
                     throw new NegocioException("CATEGORIA_OBRIGATORIA", "Escolha a categoria.");
                 }
                 boolean mesma = r.getCategoria() != null && r.getCategoria().getId().equals(dto.categoriaId());
-                categoria = mesma ? r.getCategoria() : categoriaService.ativa(dto.categoriaId());
+                categoria = mesma ? r.getCategoria() : categoriaService.ativa(r.getEmpresaId(), dto.categoriaId());
             }
             case CUPOM -> {
                 cupom = CalculadoraPreco.normalizarCupom(dto.codigoCupom());

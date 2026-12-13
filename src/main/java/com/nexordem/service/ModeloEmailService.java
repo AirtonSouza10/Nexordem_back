@@ -59,7 +59,7 @@ public class ModeloEmailService {
     @Transactional(readOnly = true)
     public List<ModeloEmailDTO> listar() {
         exigirGestorOuAdmin();
-        return escopo.unidadesPermitidas().map(repository::listarVisiveis).orElseGet(repository::listarTodos)
+        return repository.listarVisiveis(escopo.exigirEmpresaId(), escopo.idsPermitidos())
                 .stream().map(ModeloEmailService::toDTO).toList();
     }
 
@@ -75,6 +75,7 @@ public class ModeloEmailService {
     @Transactional
     public ModeloEmailDTO criar(ModeloEmailRequestDTO dto) {
         ModeloEmail m = new ModeloEmail();
+        m.setEmpresaId(escopo.exigirEmpresaId());
         m.setUnidade(unidadeDoModelo(dto.unidadeId()));
         preencher(m, dto);
         repository.saveAndFlush(m);
@@ -221,7 +222,8 @@ public class ModeloEmailService {
 
     private ModeloEmail carregar(Long id) {
         exigirGestorOuAdmin();
-        ModeloEmail m = repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Modelo de e-mail", id));
+        ModeloEmail m = repository.findById(id).filter(x -> x.getEmpresaId().equals(escopo.exigirEmpresaId()))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Modelo de e-mail", id));
         if (m.getUnidade() != null && !escopo.podeAcessar(m.getUnidade().getId())) {
             throw new RecursoNaoEncontradoException("Modelo de e-mail", id);
         }

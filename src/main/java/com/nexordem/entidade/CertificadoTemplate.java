@@ -34,6 +34,10 @@ public class CertificadoTemplate extends EntidadeBase {
     @JoinColumn(name = "unidade_id")
     private Unidade unidade;
 
+    /** Empresa dona do registro; nula nos itens de fabrica (compartilhados por todas, so leitura). */
+    @Column(name = "empresa_id")
+    private Long empresaId;
+
     @Column(name = "evento_id")
     private Long eventoId;
 
@@ -95,4 +99,9 @@ public class CertificadoTemplate extends EntidadeBase {
 
     @Column(name = "atualizado_por")
     private Long atualizadoPor;
+
+    /** De fabrica (sem empresa) ou da empresa informada. */
+    public boolean visivelPara(Long empresa) {
+        return empresaId == null || empresaId.equals(empresa);
+    }
 }

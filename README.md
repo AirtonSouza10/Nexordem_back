@@ -8,6 +8,10 @@ campanhas, certificados em PDF com validação pública, painel e relatórios do
 (detalhes em [docs/eventos.md](docs/eventos.md)) e o **módulo de mailing**: contatos, campanhas com editor
 visual, rastreamento e LGPD (instalação, SPF/DKIM/DMARC e entregabilidade em [docs/mailing.md](docs/mailing.md)).
 
+A plataforma funciona como um **hub de sistemas**: várias empresas, cada uma com os sistemas liberados pelo
+administrador master e usuários com perfil por sistema. O modelo e o passo a passo para plugar um sistema novo
+estão em [docs/hub-sistemas.md](docs/hub-sistemas.md).
+
 O frontend Angular está em [Nexordem_front](https://github.com/AirtonSouza10/Nexordem_front).
 
 ## Stack
@@ -52,7 +56,10 @@ Para gerar o jar: `./mvnw clean package` e depois `java -jar target/nexordem-bac
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | conexão com o PostgreSQL | `jdbc:postgresql://localhost:5432/nexordem`, `nexordem`, sem senha |
 | `JWT_SECRET` | segredo HMAC do JWT (mínimo 32 caracteres) | obrigatório |
 | `JWT_ACCESS_MINUTOS`, `JWT_REFRESH_HORAS` | validade dos tokens | 15 min, 168 h |
-| `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | SUPER_ADMIN criado na primeira execução | `ADMIN_SENHA` obrigatória |
+| `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | administrador da OAB/DF (SUPER_ADMIN) criado na primeira execução | `ADMIN_SENHA` obrigatória |
+| `MASTER_EMAIL`, `MASTER_SENHA`, `MASTER_NOME` | administrador master do hub (dono da plataforma), criado na subida se ainda não existir; sem e-mail ou senha, nada é criado. Senha com pelo menos 8 caracteres | vazio |
+| `HUB_CONTATO_EMAIL` | e-mail que recebe os pedidos do "Fale conosco" da página pública; vazio = só grava no banco | vazio |
+| `HUB_CONTATO_LIMITE`, `HUB_CONTATO_JANELA_MINUTOS` | limite de envios do "Fale conosco" por IP | 5 a cada 60 min |
 | `CORS_ORIGENS` | origens do frontend, separadas por vírgula | `http://localhost:4200` |
 | `INSCRICAO_LIMITE`, `INSCRICAO_JANELA_MINUTOS` | limite de envios do formulário público por IP | 5 a cada 10 min |
 | `SWAGGER_HABILITADO` | liga/desliga o Swagger (desligue em produção) | `true` |

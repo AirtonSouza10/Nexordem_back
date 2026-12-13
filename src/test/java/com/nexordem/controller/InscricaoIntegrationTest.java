@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -140,7 +142,7 @@ class InscricaoIntegrationTest {
         mvc.perform(post("/api/v1/publico/inscricoes").contentType(MediaType.APPLICATION_JSON)
                 .content(corpo(cpf, "ESTUDANTE", null, comissao, true).replace("\"site\":\"\"", "\"site\":\"http://x\"")))
                 .andExpect(status().isCreated());
-        assertThat(pessoaRepository.findByCpf(cpf)).isEmpty();
+        assertThat(pessoaRepository.findByEmpresaIdAndCpf(1L, cpf)).isEmpty();
     }
 
     @Test
@@ -219,8 +221,9 @@ class InscricaoIntegrationTest {
     @Test
     void cadastroImportadoSemDocumentoPodeSerEditado() throws Exception {
         Pessoa p = new Pessoa();
+        p.setEmpresa(EmpresasTeste.oabdf());
         p.setNomeCompleto("Ouvinte Sem Documento " + SEQ.incrementAndGet());
-        p.setTipo(tipoPessoaRepository.findByCodigo("MEMBRO_OUVINTE").orElseThrow());
+        p.setTipo(tipoPessoaRepository.findByEmpresaIdAndCodigo(1L, "MEMBRO_OUVINTE").orElseThrow());
         p.setOabUf("DF");
         pessoaRepository.save(p);
 
@@ -246,7 +249,7 @@ class InscricaoIntegrationTest {
                 .content(corpo(cpf, tipo, oab, comissao, true).replace("\"unidadeId\":" + ceilandia.getId(),
                         "\"unidadeId\":" + unidade.getId())))
                 .andExpect(status().isCreated());
-        Long pessoa = pessoaRepository.findByCpf(cpf).orElseThrow().getId();
+        Long pessoa = pessoaRepository.findByEmpresaIdAndCpf(1L, cpf).orElseThrow().getId();
         String token = unidade.getId().equals(ceilandia.getId()) ? gestorCei : gestorOutra;
         String json = obter("/api/v1/inscricoes?comissaoId=" + comissao + "&size=100", token).andReturn()
                 .getResponse().getContentAsString();
@@ -272,6 +275,7 @@ class InscricaoIntegrationTest {
             return;
         }
         Usuario u = new Usuario();
+        u.setEmpresa(EmpresasTeste.oabdf());
         u.setNome("Gestor " + email);
         u.setEmail(email);
         u.setSenhaHash(passwordEncoder.encode(SENHA));

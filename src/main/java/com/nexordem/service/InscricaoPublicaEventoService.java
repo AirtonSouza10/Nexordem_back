@@ -11,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.hub.EmpresaDaUnidade;
+import com.nexordem.hub.EmpresaDaAcaoPublica;
 import com.nexordem.dto.ConsultaInscricaoDTO;
 import com.nexordem.dto.EventoPublicoDTO;
 import com.nexordem.dto.EventoPublicoResumoDTO;
@@ -56,6 +58,7 @@ public class InscricaoPublicaEventoService {
             StatusEvento.INSCRICOES_ENCERRADAS, StatusEvento.EM_ANDAMENTO);
 
     private final EventoRepository eventoRepository;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final SessaoEventoRepository sessaoRepository;
     private final EquipeEventoRepository equipeRepository;
     private final LoteIngressoRepository loteRepository;
@@ -74,10 +77,11 @@ public class InscricaoPublicaEventoService {
     // ---------------------------- pagina ----------------------------
 
     @Transactional(readOnly = true)
-    public List<EventoPublicoResumoDTO> agenda(Long unidadeId) {
+    public List<EventoPublicoResumoDTO> agenda(Long empresaId, Long unidadeId) {
         LocalDateTime agora = LocalDateTime.now();
         Specification<Evento> spec = (r, q, cb) -> cb.and(r.get("status").in(NA_AGENDA), cb.isTrue(r.get("publico")),
-                cb.greaterThanOrEqualTo(r.get("dataFim"), agora));
+                cb.greaterThanOrEqualTo(r.get("dataFim"), agora),
+                cb.equal(r.get("unidade").get("empresa").get("id"), empresaId));
         if (unidadeId != null) {
             spec = spec.and((r, q, cb) -> cb.equal(r.get("unidade").get("id"), unidadeId));
         }
@@ -139,7 +143,7 @@ public class InscricaoPublicaEventoService {
                                 m.getFuncaoDescricao(), m.getMiniCurriculo(), ArquivoService.urlPublica(m.getFoto()),
                                 m.getSessao() == null ? null : m.getSessao().getTitulo()))
                         .toList(),
-                categorias.listar(true), perguntas.doEvento(e.getId()),
+                categorias.listar(empresaDaUnidade.id(e.getUnidade().getId()), true), perguntas.doEvento(e.getId()),
                 regras.stream().anyMatch(r -> r.getCriterio() == CriterioDesconto.CUPOM), captcha.chaveSite(),
                 e.getUnidade().getId());
     }
@@ -147,7 +151,7 @@ public class InscricaoPublicaEventoService {
     @Transactional(readOnly = true)
     public ResultadoPrecoDTO simular(String slug, SimulacaoPublicaDTO dto) {
         Evento e = porSlug(slug);
-        return calculadora.simularPublico(e, categorias.ativa(dto.categoriaId()), dto.cpf(), dto.cupom());
+        return calculadora.simularPublico(e, categorias.ativa(empresaDaUnidade.id(e.getUnidade().getId()), dto.categoriaId()), dto.cpf(), dto.cupom());
     }
 
     // ---------------------------- inscricao ----------------------------
@@ -169,9 +173,10 @@ public class InscricaoPublicaEventoService {
         if (situacao != null) {
             throw new NegocioException("INSCRICOES_FECHADAS", situacao);
         }
-        CategoriaParticipante categoria = categorias.ativa(dto.categoriaId());
+        CategoriaParticipante categoria = categorias.ativa(empresaDaUnidade.id(e.getUnidade().getId()),
+                dto.categoriaId());
         String respostas = perguntas.validarRespostas(e.getId(), dto.respostas());
-        Pessoa pessoa = participantes.localizarOuCriar(dto.participante(), categoria);
+        Pessoa pessoa = participantes.localizarOuCriar(empresaDaUnidade.referencia(e.getUnidade().getId()), dto.participante(), categoria);
         Arquivo arquivo = comprovante == null || comprovante.isEmpty() ? null
                 : arquivos.receber(comprovante, TipoUpload.IMAGEM_OU_PDF, false);
         InscricaoEvento i = inscricoes.inscrever(e, new InscricaoEventoService.Pedido(pessoa, categoria, dto.cupom(),
@@ -216,6 +221,12 @@ public class InscricaoPublicaEventoService {
 
     /** Inscricao pelo codigo + CPF (tambem usada para baixar certificados). */
     InscricaoEvento localizar(ConsultaInscricaoDTO dto) {
+        InscricaoEvento i = buscar(dto);
+        EmpresaDaAcaoPublica.marcar(empresaDaUnidade.id(i.getEvento().getUnidade().getId()));
+        return i;
+    }
+
+    private InscricaoEvento buscar(ConsultaInscricaoDTO dto) {
         String cpf = CpfUtils.normalizar(dto.cpf());
         return inscricaoRepository.findByCodigo(dto.codigo().trim().toUpperCase())
                 .filter(i -> cpf != null && cpf.equals(i.getPessoa().getCpf()))
@@ -224,8 +235,10 @@ public class InscricaoPublicaEventoService {
     }
 
     private Evento porSlug(String slug) {
-        return eventoRepository.findBySlug(slug).filter(e -> VISIVEIS.contains(e.getStatus()))
+        Evento e = eventoRepository.findBySlug(slug).filter(x -> VISIVEIS.contains(x.getStatus()))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Evento", slug));
+        EmpresaDaAcaoPublica.marcar(empresaDaUnidade.id(e.getUnidade().getId()));
+        return e;
     }
 
     /** Nulo quando as inscricoes publicas estao abertas; senao, o motivo. */

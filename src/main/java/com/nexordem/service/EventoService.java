@@ -396,12 +396,18 @@ public class EventoService {
 
     private Specification<Evento> escopoDeVisao() {
         Usuario u = escopo.usuarioLogado();
-        if (u.getPerfil() == Perfil.SUPER_ADMIN) {
-            return (root, query, cb) -> cb.conjunction();
+        Long empresaId = escopo.empresaId();
+        if (empresaId == null) {
+            return (root, query, cb) -> cb.disjunction();
         }
-        Set<Long> unidades = u.getPerfil() == Perfil.GESTOR ? escopo.unidadesPermitidas().orElse(Set.of()) : Set.of();
+        // administrador da empresa: todas as unidades da empresa; gestor: as do seu escopo
+        Set<Long> unidades = u.getPerfil() == Perfil.SUPER_ADMIN || u.getPerfil() == Perfil.GESTOR
+                ? escopo.idsPermitidos()
+                : Set.of();
         Long usuarioId = u.getId();
-        return (root, query, cb) -> {
+        Specification<Evento> daEmpresa = (root, query, cb) -> cb.equal(root.get("unidade").get("empresa").get("id"),
+                empresaId);
+        return daEmpresa.and((root, query, cb) -> {
             Subquery<Long> sq = query.subquery(Long.class);
             Root<EquipeEvento> eq = sq.from(EquipeEvento.class);
             sq.select(eq.get("id")).where(cb.equal(eq.get("evento"), root),
@@ -409,7 +415,7 @@ public class EventoService {
                     eq.get("funcao").in(FuncaoEquipe.ORGANIZADOR, FuncaoEquipe.CHECKIN));
             var naEquipe = cb.exists(sq);
             return unidades.isEmpty() ? naEquipe : cb.or(root.get("unidade").get("id").in(unidades), naEquipe);
-        };
+        });
     }
 
     private void preencher(Evento evento, EventoRequestDTO dto) {

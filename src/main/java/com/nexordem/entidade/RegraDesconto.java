@@ -42,6 +42,10 @@ public class RegraDesconto extends EntidadeBase {
     @JoinColumn(name = "unidade_id")
     private Unidade unidade;
 
+    /** Empresa dona do registro. */
+    @Column(name = "empresa_id", nullable = false)
+    private Long empresaId;
+
     @Column(nullable = false, length = 120)
     private String nome;
 

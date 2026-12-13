@@ -13,6 +13,7 @@ import com.nexordem.enumerator.Cargo;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.repository.TipoPessoaRepository;
+import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.utils.TextoUtils;
 
 import lombok.RequiredArgsConstructor;
@@ -25,18 +26,19 @@ public class TipoPessoaService {
 
     private final TipoPessoaRepository repository;
     private final AuditoriaService auditoria;
+    private final EscopoUnidadeService escopo;
 
     @Transactional(readOnly = true)
     public List<TipoPessoaDTO> listar(Boolean ativo) {
-        return repository.findAllByOrderByOrdemAscNomeAsc().stream()
+        return repository.findByEmpresaIdOrderByOrdemAscNomeAsc(escopo.exigirEmpresaId()).stream()
                 .filter(t -> ativo == null || t.isAtivo() == ativo)
                 .map(this::toDto).toList();
     }
 
     @Transactional(readOnly = true)
-    public List<TipoPessoaDTO> publicos() {
+    public List<TipoPessoaDTO> publicos(Long empresaId) {
         // Formulario publico: sem a contagem de pessoas
-        return repository.findByAtivoTrueAndPublicoTrueOrderByOrdemAscNomeAsc().stream()
+        return repository.findByEmpresaIdAndAtivoTrueAndPublicoTrueOrderByOrdemAscNomeAsc(empresaId).stream()
                 .map(t -> new TipoPessoaDTO(t.getId(), t.getCodigo(), t.getNome(), t.getCargoPadrao(),
                         t.isPermiteDiretoria(), t.isPublico(), t.isSistema(), t.isAtivo(), t.exigeOab(),
                         t.cargosPermitidos(), 0))
@@ -45,12 +47,14 @@ public class TipoPessoaService {
 
     @Transactional
     public TipoPessoaDTO criar(TipoPessoaRequestDTO dto) {
+        Long empresaId = escopo.exigirEmpresaId();
         String nome = nome(dto.nome());
-        if (repository.existsByNomeIgnoreCase(nome)) {
+        if (repository.existsByEmpresaIdAndNomeIgnoreCase(empresaId, nome)) {
             throw new NegocioException("TIPO_DUPLICADO", "Já existe um tipo com este nome.");
         }
         validarRegra(dto);
-        TipoPessoa tipo = TipoPessoa.novo(gerarCodigo(nome), nome, dto.cargoPadrao(), dto.permiteDiretoria());
+        TipoPessoa tipo = TipoPessoa.novo(gerarCodigo(empresaId, nome), nome, dto.cargoPadrao(), dto.permiteDiretoria());
+        tipo.setEmpresaId(empresaId);
         tipo.setPublico(dto.publico());
         repository.saveAndFlush(tipo);
         TipoPessoaDTO resposta = toDto(tipo);
@@ -62,7 +66,7 @@ public class TipoPessoaService {
     public TipoPessoaDTO atualizar(Long id, TipoPessoaRequestDTO dto) {
         TipoPessoa tipo = carregar(id);
         String nome = nome(dto.nome());
-        if (repository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
+        if (repository.existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(tipo.getEmpresaId(), nome, id)) {
             throw new NegocioException("TIPO_DUPLICADO", "Já existe um tipo com este nome.");
         }
         validarRegra(dto);
@@ -103,8 +107,8 @@ public class TipoPessoaService {
      * Tipo informado num cadastro. Tipo inativo so e aceito se a pessoa ja era desse tipo.
      */
     @Transactional(readOnly = true)
-    public TipoPessoa paraCadastro(String codigo, TipoPessoa atual) {
-        TipoPessoa tipo = repository.findByCodigo(codigo == null ? "" : codigo.trim().toUpperCase())
+    public TipoPessoa paraCadastro(Long empresaId, String codigo, TipoPessoa atual) {
+        TipoPessoa tipo = repository.findByEmpresaIdAndCodigo(empresaId, codigo == null ? "" : codigo.trim().toUpperCase())
                 .orElseThrow(() -> new NegocioException("TIPO_INVALIDO", "Tipo de pessoa inválido."));
         if (!tipo.isAtivo() && (atual == null || !atual.getId().equals(tipo.getId()))) {
             throw new NegocioException("TIPO_INVALIDO", "Este tipo de pessoa está inativo.");
@@ -114,8 +118,8 @@ public class TipoPessoaService {
 
     /** Tipo escolhido no formulario publico: precisa estar ativo e liberado para o publico. */
     @Transactional(readOnly = true)
-    public TipoPessoa paraFormulario(String codigo) {
-        return repository.findByCodigo(codigo == null ? "" : codigo.trim().toUpperCase())
+    public TipoPessoa paraFormulario(Long empresaId, String codigo) {
+        return repository.findByEmpresaIdAndCodigo(empresaId, codigo == null ? "" : codigo.trim().toUpperCase())
                 .filter(t -> t.isAtivo() && t.isPublico())
                 .orElseThrow(() -> new NegocioException("TIPO_INVALIDO", "Selecione um tipo de inscrição válido."));
     }
@@ -123,7 +127,8 @@ public class TipoPessoaService {
     // ------------------------------------------------------------------
 
     private TipoPessoa carregar(Long id) {
-        return repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Tipo de pessoa", id));
+        return repository.findByIdAndEmpresaId(id, escopo.exigirEmpresaId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Tipo de pessoa", id));
     }
 
     private static void validarRegra(TipoPessoaRequestDTO dto) {
@@ -140,11 +145,11 @@ public class TipoPessoaService {
         return nome.trim().replaceAll("\\s+", " ");
     }
 
-    private String gerarCodigo(String nome) {
+    private String gerarCodigo(Long empresaId, String nome) {
         String base = TextoUtils.normalizar(nome).toUpperCase().replaceAll("[^A-Z0-9]+", "_").replaceAll("^_|_$", "");
         base = base.isEmpty() ? "TIPO" : base.substring(0, Math.min(base.length(), 26));
         String codigo = base;
-        for (int i = 2; repository.existsByCodigo(codigo); i++) {
+        for (int i = 2; repository.existsByEmpresaIdAndCodigo(empresaId, codigo); i++) {
             codigo = base + "_" + i;
         }
         return codigo;

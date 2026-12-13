@@ -53,7 +53,8 @@ public class PessoaService {
 
     @Transactional(readOnly = true)
     public Page<PessoaResumoDTO> listar(String termo, String tipo, Boolean ativo, Long unidadeId, Pageable pageable) {
-        Specification<Pessoa> spec = (root, query, cb) -> cb.conjunction();
+        Long empresaId = escopo.exigirEmpresaId();
+        Specification<Pessoa> spec = (root, query, cb) -> cb.equal(root.get("empresa").get("id"), empresaId);
         if (termo != null && !termo.isBlank()) {
             String t = termo.trim().toLowerCase();
             String digitos = CpfUtils.normalizar(t);
@@ -106,10 +107,11 @@ public class PessoaService {
     public Optional<PessoaResumoDTO> buscarPorDocumento(String cpf, String oabNumero, String oabUf) {
         String c = CpfUtils.normalizar(cpf);
         if (c != null) {
-            return pessoaRepository.findByCpf(c).map(pessoaMapper::toResumo);
+            return pessoaRepository.findByEmpresaIdAndCpf(escopo.exigirEmpresaId(), c).map(pessoaMapper::toResumo);
         }
         if (oabNumero != null && !oabNumero.isBlank()) {
-            return pessoaRepository.findByOabNumeroAndOabUf(oabNumero.trim(), uf(oabUf)).map(pessoaMapper::toResumo);
+            return pessoaRepository.findByEmpresaIdAndOabNumeroAndOabUf(escopo.exigirEmpresaId(), oabNumero.trim(),
+                    uf(oabUf)).map(pessoaMapper::toResumo);
         }
         return Optional.empty();
     }
@@ -135,6 +137,8 @@ public class PessoaService {
     @Transactional
     public PessoaResponseDTO criar(PessoaRequestDTO dto) {
         Pessoa pessoa = new Pessoa();
+        pessoa.setEmpresa(escopo.usuarioLogado().getEmpresa());
+        escopo.exigirEmpresaId();
         preencherEValidar(pessoa, dto, true);
         pessoaRepository.save(pessoa);
         PessoaResponseDTO resposta = pessoaMapper.toResponse(pessoa);
@@ -184,7 +188,9 @@ public class PessoaService {
     // ------------------------------------------------------------------
 
     Pessoa carregar(Long id) {
-        return pessoaRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Pessoa", id));
+        // pessoa de outra empresa responde como inexistente
+        return pessoaRepository.findByIdAndEmpresaId(id, escopo.exigirEmpresaId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Pessoa", id));
     }
 
     /** Gestor acessa pessoas sem vinculo ou vinculadas a alguma unidade do seu escopo. */
@@ -215,19 +221,19 @@ public class PessoaService {
         if (cpf != null && !CpfUtils.isValido(cpf)) {
             throw new NegocioException("CPF_INVALIDO", "CPF inválido.");
         }
-        TipoPessoa tipo = tipos.paraCadastro(dto.tipo(), pessoa.getTipo());
+        TipoPessoa tipo = tipos.paraCadastro(pessoa.getEmpresa().getId(), dto.tipo(), pessoa.getTipo());
         if (exigirDocumento && cpf == null && (!tipo.exigeOab() || oab == null)) {
             throw new NegocioException("DOCUMENTO_OBRIGATORIO", tipo.exigeOab()
                     ? "Informe o CPF ou a OAB."
                     : "Informe o CPF.");
         }
         if (cpf != null) {
-            pessoaRepository.findByCpf(cpf).filter(p -> !p.getId().equals(pessoa.getId())).ifPresent(p -> {
+            pessoaRepository.findByEmpresaIdAndCpf(pessoa.getEmpresa().getId(), cpf).filter(p -> !p.getId().equals(pessoa.getId())).ifPresent(p -> {
                 throw new NegocioException("CPF_DUPLICADO", "Já existe uma pessoa cadastrada com este CPF.");
             });
         }
         if (oab != null) {
-            pessoaRepository.findByOabNumeroAndOabUf(oab, oabUf).filter(p -> !p.getId().equals(pessoa.getId()))
+            pessoaRepository.findByEmpresaIdAndOabNumeroAndOabUf(pessoa.getEmpresa().getId(), oab, oabUf).filter(p -> !p.getId().equals(pessoa.getId()))
                     .ifPresent(p -> {
                         throw new NegocioException("OAB_DUPLICADA", "Já existe uma pessoa cadastrada com esta OAB.");
                     });

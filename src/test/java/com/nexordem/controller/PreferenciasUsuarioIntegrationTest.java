@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -93,6 +95,7 @@ class PreferenciasUsuarioIntegrationTest {
             return;
         }
         Usuario u = new Usuario();
+        u.setEmpresa(EmpresasTeste.oabdf());
         u.setNome("Gestor Preferências");
         u.setEmail(EMAIL);
         u.setSenhaHash(passwordEncoder.encode(SENHA));

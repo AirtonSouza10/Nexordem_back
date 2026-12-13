@@ -10,6 +10,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.dto.ResultadoPrecoDTO;
 import com.nexordem.dto.SimulacaoPrecoRequestDTO;
 import com.nexordem.entidade.CategoriaParticipante;
@@ -41,6 +42,7 @@ import lombok.RequiredArgsConstructor;
 public class CalculadoraPrecoService {
 
     private final LoteIngressoRepository loteRepository;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final RegraDescontoRepository regraRepository;
     private final VinculoComissaoRepository vinculoRepository;
     private final CategoriaParticipanteRepository categoriaRepository;
@@ -62,7 +64,8 @@ public class CalculadoraPrecoService {
     @Transactional(readOnly = true)
     public ResultadoPrecoDTO simular(Evento evento, SimulacaoPrecoRequestDTO dto) {
         acesso.exigirOrganizacao(evento);
-        CategoriaParticipante categoria = categoriaRepository.findById(dto.categoriaId())
+        CategoriaParticipante categoria = categoriaRepository
+                .findByIdAndEmpresaId(dto.categoriaId(), empresaDaUnidade.id(evento.getUnidade().getId()))
                 .orElseThrow(() -> new NegocioException("CATEGORIA_INVALIDA", "Categoria inválida."));
         Set<Long> comissoes = new HashSet<>();
         if (dto.comissaoId() != null) {
@@ -81,7 +84,8 @@ public class CalculadoraPrecoService {
     @Transactional(readOnly = true)
     public ResultadoPrecoDTO simularPublico(Evento evento, CategoriaParticipante categoria, String cpf, String cupom) {
         String doc = cpf == null || cpf.isBlank() ? null : CpfUtils.normalizar(cpf);
-        Pessoa pessoa = doc == null || !CpfUtils.isValido(doc) ? null : pessoaRepository.findByCpf(doc).orElse(null);
+        Pessoa pessoa = doc == null || !CpfUtils.isValido(doc) ? null : pessoaRepository
+                .findByEmpresaIdAndCpf(empresaDaUnidade.id(evento.getUnidade().getId()), doc).orElse(null);
         return toDTO(calcular(evento, pessoa, doc, categoria, cupom, LocalDateTime.now()));
     }
 

@@ -39,6 +39,7 @@ public class RemetenteService {
     static final String ENTIDADE = "MailingRemetente";
     private static final SecureRandom ALEATORIO = new SecureRandom();
 
+    private final com.nexordem.hub.EmpresaDaUnidade empresaDaUnidade;
     private final RemetenteMailingRepository repository;
     private final UnidadeRepository unidades;
     private final MailingAcessoService acesso;
@@ -117,6 +118,7 @@ public class RemetenteService {
         if (!r.isVerificado()) {
             r.setVerificado(true);
             r.setVerificadoEm(LocalDateTime.now());
+            com.nexordem.hub.EmpresaDaAcaoPublica.marcar(empresaDaUnidade.id(r.getUnidadeId()));
             auditoria.registrarComo(null, ENTIDADE, r.getId(), AcaoAuditoria.APROVACAO, null,
                     Map.of("acao", "verificado-pelo-link", "email", r.getEmail()));
         }

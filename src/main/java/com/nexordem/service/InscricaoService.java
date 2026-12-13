@@ -20,6 +20,7 @@ import com.nexordem.dto.PessoaResponseDTO;
 import com.nexordem.dto.UnidadePublicaDTO;
 import com.nexordem.dto.VinculoResponseDTO;
 import com.nexordem.entidade.Comissao;
+import com.nexordem.entidade.Empresa;
 import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.Unidade;
 import com.nexordem.entidade.VinculoComissao;
@@ -57,8 +58,8 @@ public class InscricaoService {
     // ---------------------------- publico ----------------------------
 
     @Transactional(readOnly = true)
-    public List<UnidadePublicaDTO> unidadesAtivas() {
-        return unidadeRepository.findByAtivoTrueOrderByTipoAscNomeAsc().stream()
+    public List<UnidadePublicaDTO> unidadesAtivas(Long empresaId) {
+        return unidadeRepository.findByEmpresaIdAndAtivoTrueOrderByTipoAscNomeAsc(empresaId).stream()
                 .map(u -> new UnidadePublicaDTO(u.getId(), u.getNome(), u.getTipo())).toList();
     }
 
@@ -90,13 +91,13 @@ public class InscricaoService {
         String oab = dto.oabNumero() == null ? null : dto.oabNumero().replaceAll("[^0-9A-Za-z]", "").toUpperCase();
         oab = oab == null || oab.isEmpty() ? null : oab;
         String oabUf = dto.oabUf() == null || dto.oabUf().isBlank() ? "DF" : dto.oabUf().trim().toUpperCase();
-        TipoPessoa tipoInformado = tipos.paraFormulario(dto.tipo());
+        Unidade unidade = unidadeRepository.findById(dto.unidadeId()).filter(Unidade::isAtivo)
+                .orElseThrow(() -> new NegocioException("UNIDADE_INVALIDA", "Selecione uma unidade válida."));
+        com.nexordem.hub.EmpresaDaAcaoPublica.marcar(unidade.getEmpresa().getId());
+        TipoPessoa tipoInformado = tipos.paraFormulario(unidade.getEmpresa().getId(), dto.tipo());
         if (tipoInformado.exigeOab() && oab == null) {
             throw new NegocioException("OAB_OBRIGATORIA", "Informe o número da OAB.");
         }
-
-        Unidade unidade = unidadeRepository.findById(dto.unidadeId()).filter(Unidade::isAtivo)
-                .orElseThrow(() -> new NegocioException("UNIDADE_INVALIDA", "Selecione uma unidade válida."));
         List<Long> ids = new ArrayList<>(new LinkedHashSet<>(dto.comissaoIds()));
         List<Comissao> comissoes = comissaoRepository.findAllById(ids);
         if (comissoes.size() != ids.size() || comissoes.stream()
@@ -104,7 +105,7 @@ public class InscricaoService {
             throw new NegocioException("COMISSAO_INVALIDA", "Selecione comissões ativas da unidade escolhida.");
         }
 
-        Pessoa pessoa = localizarOuCriar(dto, tipoInformado, cpf, oab, oabUf);
+        Pessoa pessoa = localizarOuCriar(unidade.getEmpresa(), dto, tipoInformado, cpf, oab, oabUf);
         Cargo cargo = pessoa.getTipo().getCargoPadrao();
         RegrasCargo.validar(pessoa, cargo);
 
@@ -133,9 +134,11 @@ public class InscricaoService {
         return InscricaoRecebidaDTO.PADRAO;
     }
 
-    private Pessoa localizarOuCriar(InscricaoPublicaDTO dto, TipoPessoa tipo, String cpf, String oab, String oabUf) {
-        Optional<Pessoa> porCpf = pessoaRepository.findByCpf(cpf);
-        Optional<Pessoa> porOab = oab == null ? Optional.empty() : pessoaRepository.findByOabNumeroAndOabUf(oab, oabUf);
+    private Pessoa localizarOuCriar(Empresa empresa, InscricaoPublicaDTO dto, TipoPessoa tipo, String cpf, String oab,
+            String oabUf) {
+        Optional<Pessoa> porCpf = pessoaRepository.findByEmpresaIdAndCpf(empresa.getId(), cpf);
+        Optional<Pessoa> porOab = oab == null ? Optional.empty()
+                : pessoaRepository.findByEmpresaIdAndOabNumeroAndOabUf(empresa.getId(), oab, oabUf);
         boolean conflito = porCpf.isPresent() && porOab.isPresent() && !porCpf.get().getId().equals(porOab.get().getId())
                 || porCpf.isEmpty() && porOab.isPresent() && porOab.get().getCpf() != null;
         if (conflito) {
@@ -150,6 +153,7 @@ public class InscricaoService {
         Pessoa pessoa = porCpf.or(() -> porOab).orElse(null);
         if (pessoa == null) {
             pessoa = new Pessoa();
+            pessoa.setEmpresa(empresa);
             pessoa.setNomeCompleto(dto.nomeCompleto().trim().replaceAll("\\s+", " "));
             pessoa.setCpf(cpf);
             pessoa.setOabNumero(tipo.exigeOab() || Boolean.TRUE.equals(dto.licenciadoOab()) ? oab : null);

@@ -62,6 +62,7 @@ public class CampanhaMailingService {
     static final String ENTIDADE = "MailingCampanha";
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    private final com.nexordem.hub.EmpresaDaUnidade empresaDaUnidade;
     private final CampanhaMailingRepository repository;
     private final CampanhaEnvioRepository envios;
     private final CategoriaContatoRepository categorias;
@@ -475,7 +476,8 @@ public class CampanhaMailingService {
 
     private TemplateMailing templateVisivel(Long templateId, Long unidadeId) {
         return templates.findById(templateId)
-                .filter(t -> t.getUnidadeId() == null || t.getUnidadeId().equals(unidadeId))
+                .filter(t -> t.getUnidadeId() == null ? t.visivelPara(empresaDaUnidade.id(unidadeId))
+                        : t.getUnidadeId().equals(unidadeId))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Template", templateId));
     }
 

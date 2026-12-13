@@ -17,6 +17,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+
+import com.nexordem.hub.AcessoSistemaService;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 
@@ -28,6 +30,7 @@ import lombok.RequiredArgsConstructor;
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfigurations {
+
 
     private final SecurityFilter securityFilter;
 
@@ -54,12 +57,18 @@ public class SecurityConfigurations {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .anyRequest().access(new AcessoMarketing()))
+                        .anyRequest().access(new AcessoPorPerfil()))
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) -> escreverErro(res, HttpServletResponse.SC_UNAUTHORIZED,
                                 "NAO_AUTENTICADO", "Autenticação necessária."))
-                        .accessDeniedHandler((req, res, e) -> escreverErro(res, HttpServletResponse.SC_FORBIDDEN,
-                                "ACESSO_NEGADO", "Você não tem permissão para esta operação.")))
+                        .accessDeniedHandler((req, res, e) -> {
+                            if (req.getAttribute(SecurityFilter.ACESSO_NEGADO) instanceof AcessoSistemaService.Acesso a) {
+                                escreverErro(res, HttpServletResponse.SC_FORBIDDEN, a.codigoErro(), a.mensagem());
+                            } else {
+                                escreverErro(res, HttpServletResponse.SC_FORBIDDEN, "ACESSO_NEGADO",
+                                        "Você não tem permissão para esta operação.");
+                            }
+                        }))
                 .addFilterBefore(securityFilter, UsernamePasswordAuthenticationFilter.class)
                 .build();
     }

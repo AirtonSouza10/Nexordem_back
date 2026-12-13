@@ -31,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class PublicoEventoController {
 
+    private final com.nexordem.hub.EmpresaPublica empresaPublica;
     private final InscricaoPublicaEventoService service;
     private final CaptchaService captcha;
 
@@ -46,8 +47,9 @@ public class PublicoEventoController {
 
     @Operation(summary = "Agenda: eventos públicos com inscrições abertas ou em breve")
     @GetMapping("/eventos")
-    public List<EventoPublicoResumoDTO> agenda(@RequestParam(required = false) Long unidadeId) {
-        return service.agenda(unidadeId);
+    public List<EventoPublicoResumoDTO> agenda(@RequestParam(required = false) Long unidadeId,
+            @RequestParam(required = false) String empresa) {
+        return service.agenda(empresaPublica.id(empresa), unidadeId);
     }
 
     @Operation(summary = "Página pública do evento")

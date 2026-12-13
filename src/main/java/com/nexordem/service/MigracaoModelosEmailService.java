@@ -95,7 +95,7 @@ public class MigracaoModelosEmailService {
     // ------------------------------------------------------------------ processamento
 
     RelatorioMigracaoEmailDTO processar(boolean gravar) {
-        List<ModeloEmail> todos = modelos.paraMigrar();
+        List<ModeloEmail> todos = modelos.paraMigrar(escopo.exigirEmpresaId());
         Map<String, Long> escolhidos = escolhidos(todos);
         // padroes ja existentes ou criados nesta execucao, por nivel (unidade ou 0 = sistema) e finalidade
         Set<String> comPadrao = new HashSet<>();
@@ -138,7 +138,7 @@ public class MigracaoModelosEmailService {
         if (escolhido) {
             for (FinalidadeEmailEvento f : alvos) {
                 String chave = nivel(unidadeId, f);
-                boolean existe = comPadrao.contains(chave) || (unidadeId == null ? templates.padraoDoSistema(f).isPresent()
+                boolean existe = comPadrao.contains(chave) || (unidadeId == null ? templates.padraoDaEmpresa(m.getEmpresaId(), f).isPresent()
                         : templates.padraoDaUnidade(unidadeId, f).isPresent());
                 if (!existe) {
                     padroes.add(f);
@@ -221,6 +221,7 @@ public class MigracaoModelosEmailService {
     /** O template equivalente ao modelo antigo, para uma finalidade. */
     static TemplateMailing template(ModeloEmail m, FinalidadeEmailEvento f, boolean divulgacao, boolean variasFinalidades) {
         TemplateMailing t = new TemplateMailing();
+        t.setEmpresaId(m.getEmpresaId());
         t.setUnidadeId(m.getUnidade() == null ? null : m.getUnidade().getId());
         String nome = variasFinalidades ? m.getNome() + " · " + f.rotulo() : m.getNome();
         t.setNome(nome.length() > 120 ? nome.substring(0, 120) : nome);

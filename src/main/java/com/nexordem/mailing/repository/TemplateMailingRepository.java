@@ -11,10 +11,10 @@ import com.nexordem.mailing.entidade.TemplateMailing;
 
 public interface TemplateMailingRepository extends JpaRepository<TemplateMailing, Long> {
 
-    /** Globais (de fabrica primeiro) e os da unidade. */
+    /** Globais (de fabrica primeiro, depois os gerais da empresa da unidade) e os da unidade. */
     @Query("""
             select t from TemplateMailing t
-            where (t.unidadeId is null or t.unidadeId = :unidadeId) and t.ativo = :ativo
+            where (t.unidadeId = :unidadeId or (t.unidadeId is null and (t.empresaId is null or t.empresaId = (select u.empresa.id from Unidade u where u.id = :unidadeId)))) and t.ativo = :ativo
             order by t.sistema desc, case when t.unidadeId is null then 0 else 1 end, t.atualizadoEm desc
             """)
     List<TemplateMailing> visiveis(@Param("unidadeId") Long unidadeId, @Param("ativo") boolean ativo);
@@ -24,7 +24,7 @@ public interface TemplateMailingRepository extends JpaRepository<TemplateMailing
     /** Galeria de um escopo: globais (de fabrica primeiro) e os da unidade, sem os personalizados de eventos. */
     @Query("""
             select t from TemplateMailing t
-            where (t.unidadeId is null or t.unidadeId = :unidadeId) and t.ativo = :ativo and t.eventoId is null
+            where (t.unidadeId = :unidadeId or (t.unidadeId is null and (t.empresaId is null or t.empresaId = (select u.empresa.id from Unidade u where u.id = :unidadeId)))) and t.ativo = :ativo and t.eventoId is null
               and t.escopo in :escopos
             order by t.sistema desc, case when t.unidadeId is null then 0 else 1 end, t.atualizadoEm desc
             """)
@@ -44,12 +44,35 @@ public interface TemplateMailingRepository extends JpaRepository<TemplateMailing
     Optional<TemplateMailing> padraoDaUnidade(@Param("unidadeId") Long unidadeId,
             @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
 
-    /** Padrao ativo da finalidade para o sistema todo. */
+    /** Padrao ativo de fabrica (compartilhado por todas as empresas) da finalidade. */
+    @Query("""
+            select t from TemplateMailing t
+            where t.unidadeId is null and t.empresaId is null and t.finalidade = :finalidade and t.padrao and t.ativo
+              and t.eventoId is null
+            """)
+    Optional<TemplateMailing> padraoDeFabrica(
+            @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
+
+    /**
+     * Padroes gerais (sem unidade) que valem para a unidade: o da empresa dela primeiro, depois o de fabrica. Sem
+     * unidade, so o de fabrica.
+     */
     @Query("""
             select t from TemplateMailing t
             where t.unidadeId is null and t.finalidade = :finalidade and t.padrao and t.ativo and t.eventoId is null
+              and (t.empresaId is null or t.empresaId = (select u.empresa.id from Unidade u where u.id = :unidadeId))
+            order by case when t.empresaId is null then 1 else 0 end
             """)
-    Optional<TemplateMailing> padraoDoSistema(
+    List<TemplateMailing> padroesGerais(@Param("unidadeId") Long unidadeId,
+            @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
+
+    /** Padrao ativo geral (sem unidade) da propria empresa para a finalidade. */
+    @Query("""
+            select t from TemplateMailing t
+            where t.unidadeId is null and t.empresaId = :empresaId and t.finalidade = :finalidade and t.padrao
+              and t.ativo and t.eventoId is null
+            """)
+    Optional<TemplateMailing> padraoDaEmpresa(@Param("empresaId") Long empresaId,
             @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
 
     /** Modelos de uma finalidade para escolher no evento: os do sistema (de fabrica primeiro) e os da unidade. */
@@ -57,19 +80,19 @@ public interface TemplateMailingRepository extends JpaRepository<TemplateMailing
             select t from TemplateMailing t
             where t.escopo = com.nexordem.mailing.enumerator.EscopoTemplate.EVENTO_TRANSACIONAL
               and t.finalidade = :finalidade and t.ativo and t.eventoId is null
-              and (t.unidadeId is null or t.unidadeId = :unidadeId)
+              and (t.unidadeId = :unidadeId or (t.unidadeId is null and (t.empresaId is null or t.empresaId = (select u.empresa.id from Unidade u where u.id = :unidadeId))))
             order by t.padrao desc, t.sistema desc, t.nome
             """)
     List<TemplateMailing> modelosDaFinalidade(@Param("unidadeId") Long unidadeId,
             @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
 
-    /** Padroes ativos da finalidade no nivel (unidade ou sistema), para trocar o padrao. */
+    /** Padroes ativos da finalidade no nivel (unidade, ou geral da empresa), para trocar o padrao. */
     @Query("""
             select t from TemplateMailing t
-            where ((:unidadeId is null and t.unidadeId is null) or t.unidadeId = :unidadeId)
+            where ((:unidadeId is null and t.unidadeId is null and t.empresaId = :empresaId) or t.unidadeId = :unidadeId)
               and t.finalidade = :finalidade and t.padrao and t.ativo and t.eventoId is null
             """)
-    List<TemplateMailing> padroesNoNivel(@Param("unidadeId") Long unidadeId,
+    List<TemplateMailing> padroesNoNivel(@Param("empresaId") Long empresaId, @Param("unidadeId") Long unidadeId,
             @Param("finalidade") com.nexordem.enumerator.FinalidadeEmailEvento finalidade);
 
     /** Templates criados na migracao a partir de um modelo antigo. */
@@ -78,7 +101,7 @@ public interface TemplateMailingRepository extends JpaRepository<TemplateMailing
     /** Pontos de partida das campanhas do evento: divulgacao e comunicado, de fabrica e da unidade. */
     @Query("""
             select t from TemplateMailing t
-            where t.ativo and t.eventoId is null and (t.unidadeId is null or t.unidadeId = :unidadeId)
+            where t.ativo and t.eventoId is null and (t.unidadeId = :unidadeId or (t.unidadeId is null and (t.empresaId is null or t.empresaId = (select u.empresa.id from Unidade u where u.id = :unidadeId))))
               and (t.escopo = com.nexordem.mailing.enumerator.EscopoTemplate.EVENTO_DIVULGACAO
                    or (t.escopo = com.nexordem.mailing.enumerator.EscopoTemplate.EVENTO_TRANSACIONAL
                        and t.finalidade = com.nexordem.enumerator.FinalidadeEmailEvento.COMUNICADO_PARTICIPANTES))

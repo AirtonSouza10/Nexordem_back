@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.nexordem.dto.DadosParticipanteDTO;
 import com.nexordem.dto.PessoaResponseDTO;
 import com.nexordem.entidade.CategoriaParticipante;
+import com.nexordem.entidade.Empresa;
 import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.TipoPessoa;
 import com.nexordem.enumerator.AcaoAuditoria;
@@ -39,7 +40,7 @@ public class ParticipanteEventoService {
     private final AuditoriaService auditoria;
 
     @Transactional
-    public Pessoa localizarOuCriar(DadosParticipanteDTO dto, CategoriaParticipante categoria) {
+    public Pessoa localizarOuCriar(Empresa empresa, DadosParticipanteDTO dto, CategoriaParticipante categoria) {
         String cpf = CpfUtils.normalizar(dto.cpf());
         if (cpf == null || !CpfUtils.isValido(cpf)) {
             throw new NegocioException("CPF_INVALIDO", "CPF inválido.");
@@ -54,8 +55,9 @@ public class ParticipanteEventoService {
             throw new NegocioException("OAB_INVALIDA", "Número da OAB inválido: use só os números (ex.: 12345).");
         }
 
-        Optional<Pessoa> porCpf = pessoaRepository.findByCpf(cpf);
-        Optional<Pessoa> porOab = oab == null ? Optional.empty() : pessoaRepository.findByOabNumeroAndOabUf(oab, oabUf);
+        Optional<Pessoa> porCpf = pessoaRepository.findByEmpresaIdAndCpf(empresa.getId(), cpf);
+        Optional<Pessoa> porOab = oab == null ? Optional.empty()
+                : pessoaRepository.findByEmpresaIdAndOabNumeroAndOabUf(empresa.getId(), oab, oabUf);
         boolean conflito = porCpf.isPresent() && porOab.isPresent() && !porCpf.get().getId().equals(porOab.get().getId())
                 || porCpf.isEmpty() && porOab.isPresent() && porOab.get().getCpf() != null;
         if (conflito) {
@@ -68,13 +70,14 @@ public class ParticipanteEventoService {
         Pessoa pessoa = porCpf.or(() -> porOab).orElse(null);
         if (pessoa == null) {
             pessoa = new Pessoa();
+            pessoa.setEmpresa(empresa);
             pessoa.setNomeCompleto(dto.nomeCompleto().trim().replaceAll("\\s+", " "));
             pessoa.setCpf(cpf);
             pessoa.setOabNumero(oab);
             pessoa.setOabUf(oabUf);
             pessoa.setEmail(email);
             pessoa.setTelefone(telefone.isEmpty() ? null : telefone);
-            pessoa.setTipo(tipoPara(categoria, oab));
+            pessoa.setTipo(tipoPara(empresa.getId(), categoria, oab));
             pessoaRepository.saveAndFlush(pessoa);
             auditoria.registrar("Pessoa", pessoa.getId(), AcaoAuditoria.CRIACAO, null, mapper.toResponse(pessoa));
             return pessoa;
@@ -107,11 +110,11 @@ public class ParticipanteEventoService {
     }
 
     /** Tipo de pessoa de um cadastro novo: com OAB e advogado; estudante/estagiario; senao, ouvinte. */
-    private TipoPessoa tipoPara(CategoriaParticipante categoria, String oab) {
+    private TipoPessoa tipoPara(Long empresaId, CategoriaParticipante categoria, String oab) {
         String codigo = oab != null ? TipoPessoa.ADVOGADO
                 : CATEGORIAS_ESTUDANTE.contains(categoria.getCodigo()) ? TipoPessoa.ESTUDANTE
                 : TipoPessoa.MEMBRO_OUVINTE;
-        return tipoRepository.findByCodigo(codigo)
+        return tipoRepository.findByEmpresaIdAndCodigo(empresaId, codigo)
                 .orElseThrow(() -> new IllegalStateException("Tipo de pessoa padrão ausente: " + codigo));
     }
 }

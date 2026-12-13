@@ -10,17 +10,19 @@ import com.nexordem.entidade.TipoPessoa;
 
 public interface TipoPessoaRepository extends JpaRepository<TipoPessoa, Long> {
 
-    Optional<TipoPessoa> findByCodigo(String codigo);
+    Optional<TipoPessoa> findByEmpresaIdAndCodigo(Long empresaId, String codigo);
 
-    boolean existsByCodigo(String codigo);
+    Optional<TipoPessoa> findByIdAndEmpresaId(Long id, Long empresaId);
 
-    boolean existsByNomeIgnoreCase(String nome);
+    boolean existsByEmpresaIdAndCodigo(Long empresaId, String codigo);
 
-    boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
+    boolean existsByEmpresaIdAndNomeIgnoreCase(Long empresaId, String nome);
 
-    List<TipoPessoa> findAllByOrderByOrdemAscNomeAsc();
+    boolean existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(Long empresaId, String nome, Long id);
 
-    List<TipoPessoa> findByAtivoTrueAndPublicoTrueOrderByOrdemAscNomeAsc();
+    List<TipoPessoa> findByEmpresaIdOrderByOrdemAscNomeAsc(Long empresaId);
+
+    List<TipoPessoa> findByEmpresaIdAndAtivoTrueAndPublicoTrueOrderByOrdemAscNomeAsc(Long empresaId);
 
     @Query("select count(p) from Pessoa p where p.tipo.id = :id")
     long contarPessoas(Long id);

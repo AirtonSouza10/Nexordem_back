@@ -102,6 +102,7 @@ public class CertificadoService {
     private static final String PREFIXO_ASSINATURA = "assinatura-";
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    private final com.nexordem.hub.EmpresaDaUnidade empresaDaUnidade;
     private final EventoRepository eventos;
     private final EventoAcessoService acesso;
     private final CertificadoRepository repository;
@@ -815,7 +816,8 @@ public class CertificadoService {
         }
         return templates.findById(id)
                 .filter(t -> t.isAtivo() && t.getArquivadoEm() == null)
-                .filter(t -> t.getUnidade() == null || t.getUnidade().getId().equals(e.getUnidade().getId()))
+                .filter(t -> t.getUnidade() == null ? t.visivelPara(empresaDaUnidade.id(e.getUnidade().getId()))
+                        : t.getUnidade().getId().equals(e.getUnidade().getId()))
                 .filter(t -> t.getEventoId() == null || t.getEventoId().equals(e.getId()))
                 .orElseThrow(() -> new NegocioException("TEMPLATE_INVALIDO",
                         "Modelo de certificado não encontrado ou inativo para este evento."));

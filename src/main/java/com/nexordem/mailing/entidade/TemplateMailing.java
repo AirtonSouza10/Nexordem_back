@@ -33,6 +33,10 @@ public class TemplateMailing extends EntidadeBase {
     @Column(name = "unidade_id")
     private Long unidadeId;
 
+    /** Empresa dona do registro; nula nos itens de fabrica (compartilhados por todas, so leitura). */
+    @Column(name = "empresa_id")
+    private Long empresaId;
+
     @Column(length = 60)
     private String chave;
 
@@ -110,5 +114,10 @@ public class TemplateMailing extends EntidadeBase {
 
     public boolean isGlobal() {
         return unidadeId == null;
+    }
+
+    /** De fabrica (sem empresa) ou da empresa informada. */
+    public boolean visivelPara(Long empresa) {
+        return empresaId == null || empresaId.equals(empresa);
     }
 }

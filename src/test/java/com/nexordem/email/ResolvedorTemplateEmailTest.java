@@ -2,6 +2,7 @@ package com.nexordem.email;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,7 +39,6 @@ class ResolvedorTemplateEmailTest {
     void vazio() {
         when(templates.findFirstByEventoIdAndFinalidadeAndAtivoTrue(any(), any())).thenReturn(Optional.empty());
         when(templates.padraoDaUnidade(any(), any())).thenReturn(Optional.empty());
-        when(templates.padraoDoSistema(any())).thenReturn(Optional.empty());
         when(modelos.ativosPara(any(), any())).thenReturn(List.of());
     }
 
@@ -46,7 +46,7 @@ class ResolvedorTemplateEmailTest {
     void personalizadoDoEventoVemPrimeiro() {
         when(templates.findFirstByEventoIdAndFinalidadeAndAtivoTrue(10L, F)).thenReturn(Optional.of(template(1L)));
         when(templates.padraoDaUnidade(2L, F)).thenReturn(Optional.of(template(2L)));
-        when(templates.padraoDoSistema(F)).thenReturn(Optional.of(template(3L)));
+        when(templates.padroesGerais(any(), eq(F))).thenReturn(List.of(template(3L)));
         var r = resolvedor.resolver(10L, 2L, F).orElseThrow();
         assertThat(r.origem()).isEqualTo(OrigemTemplateEmail.EVENTO);
         assertThat(r.id()).isEqualTo(1L);
@@ -55,7 +55,7 @@ class ResolvedorTemplateEmailTest {
     @Test
     void semPersonalizadoUsaOPadraoDaUnidadeDepoisODoSistema() {
         when(templates.padraoDaUnidade(2L, F)).thenReturn(Optional.of(template(2L)));
-        when(templates.padraoDoSistema(F)).thenReturn(Optional.of(template(3L)));
+        when(templates.padroesGerais(any(), eq(F))).thenReturn(List.of(template(3L)));
         assertThat(resolvedor.resolver(10L, 2L, F).orElseThrow().origem()).isEqualTo(OrigemTemplateEmail.UNIDADE);
         // outra unidade, sem padrao proprio
         assertThat(resolvedor.resolver(11L, 5L, F).orElseThrow().origem()).isEqualTo(OrigemTemplateEmail.SISTEMA);
@@ -81,7 +81,7 @@ class ResolvedorTemplateEmailTest {
         daUnidade.setId(8L);
         daUnidade.setUnidade(new com.nexordem.entidade.Unidade());
         when(modelos.ativosPara(FinalidadeEmail.CONFIRMACAO_INSCRICAO, 2L)).thenReturn(List.of(daUnidade));
-        when(templates.padraoDoSistema(F)).thenReturn(Optional.of(template(3L)));
+        when(templates.padroesGerais(any(), eq(F))).thenReturn(List.of(template(3L)));
         assertThat(resolvedor.resolver(10L, 2L, F).orElseThrow().modelo()).isSameAs(daUnidade);
         // o modelo antigo do sistema perde para o padrao novo do sistema
         ModeloEmail doSistema = new ModeloEmail();

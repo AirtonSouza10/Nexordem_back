@@ -10,6 +10,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.enumerator.AcaoAuditoria;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
@@ -36,6 +37,7 @@ public class SupressaoService {
     private static final String ENTIDADE = "SupressaoEmail";
 
     private final SupressaoEmailRepository repository;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final ContatoRepository contatos;
     private final DescadastroService descadastroEventos;
     private final MailingAcessoService acesso;
@@ -133,7 +135,7 @@ public class SupressaoService {
         for (var lote : lotes(normais)) {
             r.addAll(repository.suprimidos(unidadeId, lote));
         }
-        r.addAll(descadastroEventos.descadastrados(normais));
+        r.addAll(descadastroEventos.descadastrados(empresaDaUnidade.id(unidadeId), normais));
         return r;
     }
 

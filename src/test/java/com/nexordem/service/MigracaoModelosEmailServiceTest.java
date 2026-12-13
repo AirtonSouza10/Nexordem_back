@@ -1,5 +1,7 @@
 package com.nexordem.service;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -55,12 +57,12 @@ class MigracaoModelosEmailServiceTest {
     @BeforeEach
     void preparar() {
         Usuario u = new Usuario();
+        u.setEmpresa(EmpresasTeste.oabdf());
         u.setId(1L);
         when(escopo.isSuperAdmin()).thenReturn(true);
         when(escopo.usuarioLogado()).thenReturn(u);
         when(templates.findByLegadoModeloId(any())).thenReturn(List.of());
         when(templates.padraoDaUnidade(any(), any())).thenReturn(Optional.empty());
-        when(templates.padraoDoSistema(any())).thenReturn(Optional.empty());
         when(templates.saveAndFlush(any())).thenAnswer(i -> {
             TemplateMailing t = i.getArgument(0);
             t.setId(ids.incrementAndGet());
@@ -81,7 +83,7 @@ class MigracaoModelosEmailServiceTest {
     @Test
     void modeloEmUsoDaUnidadeViraPadraoEmCadaEmailQueEleCobre() {
         ModeloEmail m = modelo(1L, unidade(2L), FinalidadeEmail.INSCRICAO_RECEBIDA, true, "2026-01-02T10:00");
-        when(modelos.paraMigrar()).thenReturn(List.of(m));
+        when(modelos.paraMigrar(any())).thenReturn(List.of(m));
 
         RelatorioMigracaoEmailDTO r = service.executar();
 
@@ -108,7 +110,7 @@ class MigracaoModelosEmailServiceTest {
     @Test
     void simulacaoNaoGrava() {
         ModeloEmail m = modelo(1L, unidade(2L), FinalidadeEmail.LEMBRETE, true, "2026-01-02T10:00");
-        when(modelos.paraMigrar()).thenReturn(List.of(m));
+        when(modelos.paraMigrar(any())).thenReturn(List.of(m));
 
         RelatorioMigracaoEmailDTO r = service.simular();
 
@@ -126,7 +128,7 @@ class MigracaoModelosEmailServiceTest {
         ModeloEmail recente = modelo(1L, u, FinalidadeEmail.LEMBRETE, true, "2026-03-01T10:00");
         ModeloEmail antigo = modelo(2L, u, FinalidadeEmail.LEMBRETE, true, "2025-01-01T10:00");
         ModeloEmail inativo = modelo(3L, u, FinalidadeEmail.LEMBRETE, false, "2026-04-01T10:00");
-        when(modelos.paraMigrar()).thenReturn(List.of(recente, antigo, inativo));
+        when(modelos.paraMigrar(any())).thenReturn(List.of(recente, antigo, inativo));
 
         RelatorioMigracaoEmailDTO r = service.executar();
 
@@ -141,7 +143,7 @@ class MigracaoModelosEmailServiceTest {
         padrao.setId(50L);
         when(templates.padraoDaUnidade(5L, FinalidadeEmailEvento.LEMBRETE)).thenReturn(Optional.of(padrao));
         ModeloEmail outro = modelo(9L, unidade(5L), FinalidadeEmail.LEMBRETE, true, "2026-03-01T10:00");
-        when(modelos.paraMigrar()).thenReturn(List.of(outro));
+        when(modelos.paraMigrar(any())).thenReturn(List.of(outro));
         service.executar();
         assertThat(gravados).hasSize(1).allSatisfy(t -> assertThat(t.isPadrao()).isFalse());
     }
@@ -151,7 +153,7 @@ class MigracaoModelosEmailServiceTest {
         ModeloEmail comunicado = modelo(1L, unidade(2L), FinalidadeEmail.COMUNICADO, true, "2026-01-02T10:00");
         ModeloEmail migrado = modelo(2L, unidade(2L), FinalidadeEmail.LEMBRETE, true, "2026-01-02T10:00");
         migrado.setMigradoEm(LocalDateTime.now());
-        when(modelos.paraMigrar()).thenReturn(List.of(comunicado, migrado));
+        when(modelos.paraMigrar(any())).thenReturn(List.of(comunicado, migrado));
 
         RelatorioMigracaoEmailDTO r = service.executar();
 
@@ -171,7 +173,7 @@ class MigracaoModelosEmailServiceTest {
         m.setVisual(true);
         m.setEditorJson("{\"pages\":[]}");
         m.setCorpoHtml("<html><body><p>Olá, {{participante.primeiroNome}}!</p></body></html>");
-        when(modelos.paraMigrar()).thenReturn(List.of(m));
+        when(modelos.paraMigrar(any())).thenReturn(List.of(m));
 
         service.executar();
 
@@ -193,6 +195,7 @@ class MigracaoModelosEmailServiceTest {
     private static ModeloEmail modelo(Long id, Unidade u, FinalidadeEmail f, boolean ativo, String atualizado) {
         ModeloEmail m = new ModeloEmail();
         m.setId(id);
+        m.setEmpresaId(1L);
         m.setUnidade(u);
         m.setNome("Modelo " + id);
         m.setFinalidade(f);

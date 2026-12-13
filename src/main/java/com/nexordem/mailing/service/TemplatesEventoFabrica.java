@@ -130,10 +130,10 @@ public class TemplatesEventoFabrica {
 
     /** Sem outro padrao do sistema e com o modelo antigo do sistema intocado (ou inexistente). */
     boolean podeVirarPadrao(FinalidadeEmailEvento f) {
-        if (repository.padraoDoSistema(f).isPresent()) {
+        if (repository.padraoDeFabrica(f).isPresent()) {
             return false;
         }
-        return modelos.ativosPara(f.legado(), null).stream().filter(m -> m.getUnidade() == null)
+        return modelos.ativosGeraisPara(f.legado()).stream()
                 .allMatch(TemplatesEventoFabrica::original);
     }
 
