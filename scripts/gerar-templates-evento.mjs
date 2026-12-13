@@ -365,14 +365,14 @@ const FINALIDADES = [
   {
     finalidade: 'CERTIFICADO_DISPONIVEL',
     rotulo: 'Certificado',
-    titulo: 'Seu certificado está pronto',
-    assunto: 'Seu certificado: {{evento.titulo}}',
+    titulo: 'Seu {{certificado.documento}} está pronto',
+    assunto: 'Seu {{certificado.documento}}: {{evento.titulo}}',
     preHeader: 'O PDF está em anexo, com código de validação',
     descricao: 'Envio do certificado em PDF, com código e link de validação.',
     corpo: (l) => [
-      B.texto(l, `${OLA}<br><br>Obrigado por participar de <strong>{{evento.titulo}}</strong>. O seu certificado está em anexo, em PDF.`),
+      B.texto(l, `${OLA}<br><br>Obrigado por participar de <strong>{{evento.titulo}}</strong>. O seu {{certificado.documento}} está em anexo, em PDF.`),
       B.certificado(l),
-      B.botoes(l, ['Validar certificado', '{{certificado.urlValidacao}}']),
+      B.botoes(l, ['Validar {{certificado.documento}}', '{{certificado.urlValidacao}}']),
     ],
   },
   {

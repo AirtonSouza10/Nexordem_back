@@ -123,6 +123,12 @@ public class EventoCertificadoController {
         return service.reemitir(eventoId, id);
     }
 
+    @Operation(summary = "Termo de posse: revoga os termos de quem não tem presença registrada no evento")
+    @PostMapping("/revogar-ausentes")
+    public com.nexordem.dto.RevogacaoAusentesDTO revogarAusentes(@PathVariable Long eventoId) {
+        return service.revogarAusentes(eventoId);
+    }
+
     @PostMapping("/{id}/revogar")
     public CertificadoResumoDTO revogar(@PathVariable Long eventoId, @PathVariable Long id,
             @RequestBody @Valid RevogarCertificadoDTO dto) {

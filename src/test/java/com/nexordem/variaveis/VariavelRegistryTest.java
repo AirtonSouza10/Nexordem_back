@@ -105,4 +105,27 @@ class VariavelRegistryTest {
         assertThat(registry.problemas(ContextoVariaveis.EVENTO_GERAL, null, "{{evento.titulo}} {{evento.link}}"))
                 .isEmpty();
     }
+
+    @Test
+    void extensoSoValeParaDatasEApareceNoMenuDasDatas() {
+        assertThat(registry.problemas(ContextoVariaveis.CERTIFICADO, null, "{{posse.data | extenso}}")).isEmpty();
+        assertThat(registry.problemas(ContextoVariaveis.CERTIFICADO, null, "{{posse.comissao | extenso}}"))
+                .singleElement().asString().contains("só vale para datas");
+        assertThatThrownBy(() -> registry.validar(ContextoVariaveis.CERTIFICADO, null, "{{participante.nome | extenso}}"))
+                .isInstanceOf(NegocioException.class);
+        VariavelDTO data = registry.menu(ContextoVariaveis.CERTIFICADO, null).grupos().stream()
+                .flatMap(g -> g.variaveis().stream()).filter(v -> v.chave().equals("posse.data")).findFirst()
+                .orElseThrow();
+        assertThat(data.formatacoes()).extracting(VariavelDTO.FormatacaoDTO::exemplo)
+                .contains("Aos dez dias do mês de dezembro do ano de dois mil e vinte e seis");
+    }
+
+    @Test
+    void variaveisDaPosseNoCertificado() {
+        Set<String> chaves = new HashSet<>();
+        CatalogoVariaveis.de(ContextoVariaveis.CERTIFICADO).forEach(d -> chaves.add(d.chave()));
+        assertThat(chaves).contains("posse.data", "posse.comissao", "posse.cargo", "posse.mandato");
+        assertThat(CatalogoVariaveis.exemplos(ContextoVariaveis.CERTIFICADO)).containsEntry("posse.mandato",
+                "para o ano de 2026");
+    }
 }

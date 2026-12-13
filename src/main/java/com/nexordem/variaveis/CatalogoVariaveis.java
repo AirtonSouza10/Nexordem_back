@@ -92,6 +92,8 @@ public final class CatalogoVariaveis {
             CERTIFICADO, "8F2K-91QX-7TZ3");
     static final DefinicaoVariavel CERT_URL = texto("certificado.urlValidacao", "Link de validação do certificado",
             CERTIFICADO, "https://exemplo/validar/8F2K-91QX-7TZ3").tipo(TipoVariavel.URL, null);
+    static final DefinicaoVariavel CERT_DOCUMENTO = texto("certificado.documento", "Nome do documento", CERTIFICADO,
+            "certificado").descrita("\"certificado\" ou \"termo de posse\" (e-mail do certificado)");
 
     // ------------------------------ unidade e geral ------------------------------
     static final DefinicaoVariavel UNIDADE_NOME = texto("unidade.nome", "Nome da unidade", UNIDADE,
@@ -141,11 +143,11 @@ public final class CatalogoVariaveis {
             COMISSAO);
 
     private static final List<DefinicaoVariavel> EVENTO_INSCRICAO = juntar(PESSOA, DADOS_EVENTO, INSCRICAO_COMPLETA,
-            List.of(CERT_CODIGO, CERT_URL), ORGANIZACAO, List.of(EVENTO_LINK, EVENTO_TRANSMISSAO, INSCRICAO_LINK,
+            List.of(CERT_CODIGO, CERT_URL, CERT_DOCUMENTO), ORGANIZACAO, List.of(EVENTO_LINK, EVENTO_TRANSMISSAO, INSCRICAO_LINK,
                     DATA_HOJE));
 
     private static final List<DefinicaoVariavel> EVENTO_EQUIPE = juntar(PESSOA, DADOS_EVENTO,
-            List.of(CERT_CODIGO, CERT_URL), ORGANIZACAO, List.of(EVENTO_LINK, EVENTO_TRANSMISSAO, DATA_HOJE));
+            List.of(CERT_CODIGO, CERT_URL, CERT_DOCUMENTO), ORGANIZACAO, List.of(EVENTO_LINK, EVENTO_TRANSMISSAO, DATA_HOJE));
 
     private static final List<DefinicaoVariavel> EVENTO_GERAL = juntar(DADOS_EVENTO, List.of(EVENTO_INSTRUCOES),
             ORGANIZACAO, List.of(EVENTO_LINK, EVENTO_TRANSMISSAO, DATA_HOJE));
@@ -182,6 +184,15 @@ public final class CatalogoVariaveis {
                     .descrita("Data de emissão por extenso").tipo(TipoVariavel.DATA, EMISSAO),
             texto("certificado.texto", "Texto do certificado", CERTIFICADO, "")
                     .descrita("Texto do certificado (configurado no evento)").bruta(TipoVariavel.TEXTO),
+            texto("posse.data", "Data da posse", CERTIFICADO, "10 de dezembro de 2026")
+                    .descrita("Data da posse (início do evento). Use | extenso para o texto de ata")
+                    .tipo(TipoVariavel.DATA, EMISSAO),
+            texto("posse.comissao", "Comissão da posse", CERTIFICADO, "Comissão da Criança e Adolescente")
+                    .descrita("Comissão em que a pessoa toma posse (termo de posse)"),
+            texto("posse.cargo", "Cargo na comissão", CERTIFICADO, "membro(a)")
+                    .descrita("Cargo da pessoa na comissão da posse (membro(a), presidente...)"),
+            texto("posse.mandato", "Mandato / período da posse", CERTIFICADO, "para o ano de 2026")
+                    .descrita("Período da posse configurado no evento (padrão: para o ano de...)"),
             texto("certificado.qrcode", "QR code de validação", CERTIFICADO, "")
                     .descrita("QR code que abre a validação").bruta(TipoVariavel.IMAGEM),
             texto("assinaturas", "Assinaturas", CERTIFICADO, "")

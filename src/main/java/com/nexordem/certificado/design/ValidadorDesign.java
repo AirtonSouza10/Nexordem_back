@@ -128,6 +128,8 @@ public final class ValidadorDesign {
                 }
                 estiloTexto(p, extras);
                 opcional(p, "tamanhoMinimo", 4, 300);
+                // recuo da primeira linha do paragrafo, em mm (termo de posse)
+                opcional(p, "recuoPrimeiraLinha", 0, 50);
             }
             case "imagem" -> arquivo(p, "arquivo", true);
             case "forma" -> {

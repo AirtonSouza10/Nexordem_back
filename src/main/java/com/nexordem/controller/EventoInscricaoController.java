@@ -49,6 +49,7 @@ public class EventoInscricaoController {
 
     private final InscricaoEventoService service;
     private final InscricaoPlanilhaService planilhas;
+    private final com.nexordem.service.ComissaoPosseService comissoesPosse;
     private final PagamentoEventoService pagamentos;
     private final PerguntaFormularioService perguntas;
     private final ArquivoService arquivos;
@@ -133,6 +134,26 @@ public class EventoInscricaoController {
     public ResultadoImportacaoDTO loteComissao(@PathVariable Long eventoId,
             @RequestBody @Valid InscricaoLoteComissaoDTO dto) {
         return planilhas.inscreverComissao(eventoId, dto);
+    }
+
+    @Operation(summary = "Comissões em que o inscrito toma posse (termo de posse) e as que podem ser escolhidas")
+    @GetMapping("/inscricoes/{id}/comissoes-posse")
+    public com.nexordem.dto.ComissoesPosseDTO comissoesPosse(@PathVariable Long eventoId, @PathVariable Long id) {
+        return comissoesPosse.listar(eventoId, id);
+    }
+
+    @Operation(summary = "Acrescenta uma comissão da posse à inscrição (um termo por comissão)")
+    @PostMapping("/inscricoes/{id}/comissoes-posse")
+    public com.nexordem.dto.ComissoesPosseDTO adicionarComissaoPosse(@PathVariable Long eventoId, @PathVariable Long id,
+            @RequestBody @Valid com.nexordem.dto.ComissaoPosseRequestDTO dto) {
+        return comissoesPosse.adicionar(eventoId, id, dto.comissaoId());
+    }
+
+    @Operation(summary = "Tira uma comissão da posse da inscrição (os termos já emitidos não mudam)")
+    @DeleteMapping("/inscricoes/{id}/comissoes-posse/{comissaoId}")
+    public com.nexordem.dto.ComissoesPosseDTO removerComissaoPosse(@PathVariable Long eventoId, @PathVariable Long id,
+            @PathVariable Long comissaoId) {
+        return comissoesPosse.remover(eventoId, id, comissaoId);
     }
 
     @Operation(summary = "Importa inscrições de uma planilha .xlsx (colunas Nome, CPF, E-mail, Telefone, OAB, UF, Categoria)")

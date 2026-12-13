@@ -104,7 +104,7 @@
     "descricao": "Envio do certificado em PDF, com código e link de validação.",
     "finalidade": "CERTIFICADO_DISPONIVEL",
     "linha": "institucional",
-    "assunto": "Seu certificado: {{evento.titulo}}",
+    "assunto": "Seu {{certificado.documento}}: {{evento.titulo}}",
     "preHeader": "O PDF está em anexo, com código de validação",
     "padrao": true,
     "escopo": "EVENTO_TRANSACIONAL"
@@ -269,7 +269,7 @@
     "descricao": "Envio do certificado em PDF, com código e link de validação.",
     "finalidade": "CERTIFICADO_DISPONIVEL",
     "linha": "moderno",
-    "assunto": "Seu certificado: {{evento.titulo}}",
+    "assunto": "Seu {{certificado.documento}}: {{evento.titulo}}",
     "preHeader": "O PDF está em anexo, com código de validação",
     "padrao": false,
     "escopo": "EVENTO_TRANSACIONAL"

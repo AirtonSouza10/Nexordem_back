@@ -126,6 +126,7 @@ leva um link de descadastro assinado (HMAC com `JWT_SECRET`); quem se descadastr
 | `unidade.nome`, `unidade.descricao`, `unidade.cidade`, `comissao.nome` | organização |
 | `assinaturas` | bloco com as assinaturas configuradas no evento |
 | `evento.programacao` | tabela da programação (para o verso) |
+| `posse.data`, `posse.comissao`, `posse.cargo`, `posse.mandato` | termo de posse (veja abaixo) |
 
 Há três tipos de modelo:
 
@@ -158,6 +159,33 @@ Há três tipos de modelo:
    situação e o hash do arquivo. O participante baixa os seus em "Minha inscrição" (código + CPF).
 
 Tudo isso fica na auditoria: configuração, emissão, reemissão, revogação e envio por e-mail.
+
+### Termos de posse
+
+Um evento emite termos de posse quando o modelo dos **participantes** é da categoria "Termo de posse" (por exemplo
+o modelo de fábrica `termo-posse`). Nesse evento:
+
+1. **Comissões de cada pessoa**: a inscrição guarda as comissões em que a pessoa toma posse
+   (`inscricao_comissao_posse`; pode haver várias). "Inscrever integrantes de uma comissão" já preenche a comissão,
+   também em quem já estava inscrito. Na ficha da inscrição dá para acrescentar ou tirar comissões (só as ativas
+   da unidade do evento; comissão de outra empresa responde 404). Rotas:
+   `GET|POST /api/v1/eventos/{id}/inscricoes/{inscricaoId}/comissoes-posse` e
+   `DELETE .../comissoes-posse/{comissaoId}`.
+2. **Um termo por pessoa e por comissão**: a emissão mostra uma linha por pessoa e comissão. Quem não tem comissão
+   fica pendente ("Escolha a comissão da posse", `pendencia = ESCOLHER_COMISSAO`). A equipe sem modelo próprio
+   também fica pendente (`MODELO_EQUIPE`), porque o termo é só para os empossados.
+3. **Sem frequência e antes da posse**: a frequência mínima não vale para os termos e a emissão fica liberada desde a
+   publicação do evento, porque os termos são impressos antes. Na emissão de termos o e-mail só sai se for marcado
+   "enviar por e-mail" (o "emitir ao finalizar" não envia e-mail nesse evento).
+4. **Mandato**: campo "Mandato / período da posse" da configuração (`posseMandato`), em `{{posse.mandato}}`.
+5. **O termo guarda o que foi impresso**: `certificado.posse_comissao_id` e `posse_comissao_nome`. Renomear ou
+   tirar a comissão depois não muda o termo emitido; a reemissão usa os dados do momento.
+6. **Depois da posse**: marque a presença de quem compareceu e recebeu o termo no check-in. O botão "Revogar termos
+   de quem faltou" (`POST /api/v1/eventos/{id}/certificados/revogar-ausentes`) revoga os termos válidos de quem não
+   tem presença registrada, com o motivo "Não compareceu à posse".
+7. **Validação pública**: mostra "Termo de posse" e a comissão, sem carga horária.
+
+Os certificados comuns não mudam: continuam exigindo a frequência mínima e o início do evento.
 
 ## Painel e relatórios
 

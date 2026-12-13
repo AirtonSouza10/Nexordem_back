@@ -16,6 +16,7 @@ Há um registro único de variáveis (`variaveis/VariavelRegistry` + `CatalogoVa
 | Data com formato | `{{evento.dataInicio \| data:"dd/MM/yyyy"}}` |
 | Maiúsculas | `{{participante.nome \| maiusculas}}` |
 | Horas | `{{certificado.cargaHoraria \| horas}}` |
+| Data em ata (só datas) | `{{posse.data \| extenso}}` → "Aos dez dias do mês de dezembro do ano de dois mil e vinte e seis" |
 | Trecho opcional | `{{#comissao.nome}}por meio da {{comissao.nome}}{{/comissao.nome}}` (e `{{^x}}` para "quando vazio") |
 | Bloco "Exibir só se…" (editor) | classe `nx-se-evento__linkTransmissao` ou `nx-senao-...` no bloco |
 
@@ -94,7 +95,8 @@ Elementos: `texto` (texto rico com variáveis, ajuste "reduzir para caber" com m
 `forma` (retângulo, círculo, linha), `qrcode`, `assinatura`, `assinaturas` (todas as do evento), `logotipo`
 (do cadastro da unidade e dos parceiros do evento), `moldura` (ornamentos SVG de fábrica, com a cor da paleta) e
 `programacao` (tabela das sessões, para o verso). Todos têm `x`, `y`, `largura`, `altura`, `rotacao`, `opacidade`,
-`travado`, `editavel` (modo conteúdo) e `regra` ("Exibir só se…").
+`travado`, `editavel` (modo conteúdo) e `regra` ("Exibir só se…"). O `texto` aceita `recuoPrimeiraLinha` (mm, de 0 a
+50; vira `text-indent`), usado no texto de ata do termo de posse.
 
 O validador (`ValidadorDesign`) recusa CSS com `url()`, fontes fora do catálogo, arquivos que não são do
 armazenamento do sistema e SVG não limpo pelo `SanitizadorSvg`.
@@ -123,7 +125,30 @@ PDF rasterizado, para cada modelo de fábrica, com nome comum e com nome longo. 
 `/modelos-certificado` mostra os templates do sistema, da unidade e (no evento) as cópias do evento, com miniatura.
 Cada salvamento é uma versão imutável; dá para ver e restaurar versões, duplicar, ativar, desativar e arquivar.
 Modos de edição: `LIVRE` (layout à vontade) e `CONTEUDO` (quem configura o evento só troca os textos marcados).
-Seis modelos de fábrica: Clássico, Moderno, Institucional, Minimalista, Moldura dourada e Retrato (palestrante).
+Sete modelos de fábrica: Clássico, Moderno, Institucional, Minimalista, Moldura dourada, Retrato (palestrante) e
+Termo de posse. Categorias (filtro da galeria): participação, palestrante, organização, outro e **termo de posse**
+(`POSSE`).
+
+### Termo de posse
+
+Modelo de fábrica `termo-posse` (A4 em pé, categoria `POSSE`), feito a partir do termo da OAB/DF: borda fina,
+logotipo da unidade, cabeçalho em três linhas (a terceira é `{{unidade.descricao | maiusculas}}`), título, texto de
+ata justificado com recuo de 12,7 mm, a assinatura nº 1 do evento (presidente) e a linha do empossado(a). Fontes:
+Inter no cabeçalho e EB Garamond no resto (o sistema não tem Arial, Times nem Cambria). Todos os textos são
+editáveis no modo conteúdo (para outra seccional, troque "OAB/DF" e "Conselho Seccional..." no texto). O QR code e o
+texto de validação vêm **ocultos**: reexiba as duas camadas no editor para imprimi-los.
+
+Variáveis da posse (contexto `CERTIFICADO`):
+
+| Variável | Valor |
+|---|---|
+| `posse.data` | data de início do evento (use `\| extenso` para o texto de ata) |
+| `posse.comissao` | comissão em que a pessoa toma posse (um termo por comissão) |
+| `posse.cargo` | cargo da pessoa nessa comissão ("membro(a)", "presidente"...), vazio sem vínculo aprovado |
+| `posse.mandato` | campo "Mandato / período da posse" do evento; vazio = "para o ano de {ano da posse}" |
+
+No e-mail do certificado, `{{certificado.documento}}` vale "certificado" ou "termo de posse" (os dois templates de
+fábrica de "certificado disponível" usam a variável no assunto, no título e no texto).
 
 ### Modelo por tipo no evento
 

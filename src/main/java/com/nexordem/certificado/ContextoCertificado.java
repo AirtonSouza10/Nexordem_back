@@ -49,9 +49,22 @@ public class ContextoCertificado {
     public record Assinatura(String nome, String cargo, UUID arquivoId) {
     }
 
+    /**
+     * Termo de posse. comissao e cargo vazios fora do termo; mandato vazio = "para o ano de {ano da posse}".
+     */
+    public record Posse(String comissao, String cargo, String mandato) {
+
+        public static final Posse NENHUMA = new Posse("", "", null);
+    }
+
     /** Dados para preencher um certificado. */
     public record Dados(Evento evento, Pessoa pessoa, TipoCertificado tipo, String funcao, SessaoEvento sessao,
-            int cargaHoraria, String codigo, LocalDateTime emitidoEm, String nomeImpresso) {
+            int cargaHoraria, String codigo, LocalDateTime emitidoEm, String nomeImpresso, Posse posse) {
+
+        public Dados(Evento evento, Pessoa pessoa, TipoCertificado tipo, String funcao, SessaoEvento sessao,
+                int cargaHoraria, String codigo, LocalDateTime emitidoEm, String nomeImpresso) {
+            this(evento, pessoa, tipo, funcao, sessao, cargaHoraria, codigo, emitidoEm, nomeImpresso, Posse.NENHUMA);
+        }
     }
 
     /**
@@ -126,6 +139,7 @@ public class ContextoCertificado {
         v.put("certificado.dataEmissao" + Formatadores.BRUTO, d.emitidoEm().toString());
         unidade(v, e.getUnidade());
         v.put("comissao.nome", e.getComissao() == null ? "" : e.getComissao().getNome());
+        posse(v, e.getDataInicio().toLocalDate(), d.posse() == null ? Posse.NENHUMA : d.posse());
 
         Map<String, String> brutos = new LinkedHashMap<>();
         brutos.put("certificado.texto", template.texto(textoTemplate, v));
@@ -164,6 +178,35 @@ public class ContextoCertificado {
                 new FundoCertificadoPdf.AssinaturaImagem("Dra. Ana Lúcia Ribeiro", "Presidente da Subseção", null),
                 new FundoCertificadoPdf.AssinaturaImagem("Dr. Carlos Eduardo Lima", "Presidente da Comissão", null)),
                 logos);
+    }
+
+    /** Variaveis posse.*: a data da posse e a data de inicio do evento. */
+    static void posse(Map<String, String> v, LocalDate data, Posse p) {
+        v.put("posse.data", data.format(EXTENSO));
+        v.put("posse.data" + Formatadores.BRUTO, data.toString());
+        v.put("posse.comissao", p.comissao() == null ? "" : p.comissao());
+        v.put("posse.cargo", p.cargo() == null ? "" : p.cargo());
+        v.put("posse.mandato", mandato(p.mandato(), data));
+    }
+
+    public static String mandato(String configurado, LocalDate data) {
+        return configurado == null || configurado.isBlank() ? "para o ano de " + data.getYear() : configurado.trim();
+    }
+
+    /** Cargo do vinculo no texto do termo ("membro(a)", "presidente"...). */
+    public static String cargoPosse(com.nexordem.enumerator.Cargo c) {
+        if (c == null) {
+            return "";
+        }
+        return switch (c) {
+            case PRESIDENTE -> "presidente";
+            case VICE_PRESIDENTE -> "vice-presidente";
+            case SECRETARIO_GERAL -> "secretário(a)-geral";
+            case SECRETARIO_ADJUNTO -> "secretário(a)-adjunto(a)";
+            case MEMBRO -> "membro(a)";
+            case ESTUDANTE -> "estudante";
+            case OUVINTE -> "ouvinte";
+        };
     }
 
     private static void unidade(Map<String, String> v, Unidade u) {

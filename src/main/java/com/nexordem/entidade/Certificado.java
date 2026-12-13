@@ -74,6 +74,13 @@ public class Certificado extends EntidadeBase {
     @Column(nullable = false)
     private int versao = 1;
 
+    /** Termo de posse: a comissao impressa (id e nome do momento da emissao). Nulo nos certificados comuns. */
+    @Column(name = "posse_comissao_id")
+    private Long posseComissaoId;
+
+    @Column(name = "posse_comissao_nome", length = 200)
+    private String posseComissaoNome;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 12)
     private StatusCertificado status = StatusCertificado.VALIDO;

@@ -1,4 +1,4 @@
-/* Gerado por nexordem_front/scripts/gerar-render-certificado.mjs: nao edite aqui. Fonte: src/app/features/certificados/render. sha256-fontes: 286f58688d9dd31ec3812fe693fab874294549c57433f286626250c2b8f17ea1 */
+/* Gerado por nexordem_front/scripts/gerar-render-certificado.mjs: nao edite aqui. Fonte: src/app/features/certificados/render. sha256-fontes: 0b0f903d7ccbb7a5f63a0db71f6c72ad2b7c1ed4d288f68d04dfa2d76d9296f7 */
 (() => {
   // src/app/features/certificados/render/design-certificado.ts
   var FONTES_CERTIFICADO = [
@@ -324,6 +324,9 @@
     textoRico(ctx.doc, p.texto ?? "", t);
     aplicarEstilo(ctx, t, p);
     t.style.whiteSpace = p.quebrar === false ? "pre" : "pre-wrap";
+    if (p.recuoPrimeiraLinha) {
+      t.style.textIndent = `${Number(p.recuoPrimeiraLinha)}mm`;
+    }
     if (p.ajuste === "reduzir") {
       el.dataset["ajuste"] = "reduzir";
       el.dataset["tamanho"] = String(p.tamanho);
