@@ -115,6 +115,15 @@ class MigracoesHubTest {
                 assertThat(numero(st, "select count(*) from usuario_unidade")).isEqualTo(1);
                 assertThat(numero(st, "select count(*) from comissao")).isEqualTo(1);
                 assertThat(numero(st, "select count(*) from pessoa where empresa_id = 1")).isEqualTo(1);
+                // V35: papel pelo perfil antigo e os membros com o sistema atual, no mesmo perfil
+                assertThat(numero(st, "select count(*) from usuario where perfil = 'SUPER_ADMIN' and papel = 'ADMIN_EMPRESA'"))
+                        .isEqualTo(1);
+                assertThat(numero(st, "select count(*) from usuario where papel = 'MEMBRO'")).isEqualTo(4);
+                assertThat(numero(st, "select count(*) from usuario_sistema us join usuario u on u.id = us.usuario_id "
+                        + "where us.sistema_id = 1 and us.perfil = u.perfil and us.ativo")).isEqualTo(4);
+                assertThat(numero(st, "select count(*) from usuario_sistema us join usuario u on u.id = us.usuario_id "
+                        + "where u.papel <> 'MEMBRO'")).isZero();
+
                 // cadastros e modelos de antes do hub ficam com a OAB/DF (V34)
                 for (String tabela : new String[] { "tipo_pessoa", "categoria_participante", "modelo_email",
                         "modelo_certificado", "regra_desconto", "logotipo", "email_descadastrado" }) {
@@ -149,14 +158,14 @@ class MigracoesHubTest {
                         .isEqualTo(1);
 
                 // regras novas: so o master fica sem empresa
-                assertThatThrownBy(() -> st.execute("insert into usuario (nome, email, senha_hash, perfil) "
-                        + "values ('Sem empresa', 'sem.empresa@teste.local', 'hash', 'GESTOR')"))
+                assertThatThrownBy(() -> st.execute("insert into usuario (nome, email, senha_hash, perfil, papel) "
+                        + "values ('Sem empresa', 'sem.empresa@teste.local', 'hash', 'GESTOR', 'MEMBRO')"))
                         .hasMessageContaining("ck_usuario_empresa");
-                assertThatThrownBy(() -> st.execute("insert into usuario (nome, email, senha_hash, perfil, empresa_id) "
-                        + "values ('Master errado', 'master.errado@teste.local', 'hash', 'ADMIN_MASTER', 1)"))
+                assertThatThrownBy(() -> st.execute("insert into usuario (nome, email, senha_hash, perfil, papel, empresa_id) "
+                        + "values ('Master errado', 'master.errado@teste.local', 'hash', 'ADMIN_MASTER', 'ADMIN_MASTER', 1)"))
                         .hasMessageContaining("ck_usuario_empresa");
-                st.execute("insert into usuario (nome, email, senha_hash, perfil) "
-                        + "values ('Master', 'master@teste.local', 'hash', 'ADMIN_MASTER')");
+                st.execute("insert into usuario (nome, email, senha_hash, perfil, papel) "
+                        + "values ('Master', 'master@teste.local', 'hash', 'ADMIN_MASTER', 'ADMIN_MASTER')");
                 assertThatThrownBy(() -> st.execute("insert into unidade (nome, tipo, uf) values ('Sem empresa', 'SEDE', 'DF')"))
                         .hasMessageContaining("empresa_id");
             }

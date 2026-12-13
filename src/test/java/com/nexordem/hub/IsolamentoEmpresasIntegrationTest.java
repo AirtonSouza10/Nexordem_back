@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
+import com.nexordem.EmpresasTeste;
 import com.nexordem.TestcontainersConfiguration;
 import com.nexordem.entidade.Empresa;
 import com.nexordem.entidade.Unidade;
@@ -72,6 +73,8 @@ class IsolamentoEmpresasIntegrationTest {
     private PasswordEncoder encoder;
     @Autowired
     private CadastrosPadraoEmpresa cadastrosPadrao;
+    @Autowired
+    private com.nexordem.repository.EmpresaSistemaRepository liberacoes;
 
     private Unidade sedeA;
     private Unidade sedeB;
@@ -98,6 +101,7 @@ class IsolamentoEmpresasIntegrationTest {
                     return unidades.save(u);
                 });
         cadastrosPadrao.criar(b.getId());
+        EmpresasTeste.liberarSistemaAtual(liberacoes, b);
         criarUsuario(ADMIN_B, b, Perfil.SUPER_ADMIN, Set.of());
         criarUsuario(GESTOR_B, b, Perfil.GESTOR, Set.of(sedeB));
     }

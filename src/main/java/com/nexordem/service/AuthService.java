@@ -29,12 +29,16 @@ public class AuthService {
     private final UsuarioRepository usuarioRepository;
     private final UnidadeMapper unidadeMapper;
     private final PreferenciasUsuarioService preferenciasService;
+    private final com.nexordem.hub.AcessoSistemaService acessoSistemas;
+    private final com.nexordem.repository.EmpresaRepository empresaRepository;
 
     @Transactional(readOnly = true)
     public LoginResponseDTO login(LoginRequestDTO dto) {
         var credenciais = new UsernamePasswordAuthenticationToken(dto.email().trim().toLowerCase(), dto.senha());
         var auth = authenticationManager.authenticate(credenciais);
-        return gerarTokens((Usuario) auth.getPrincipal());
+        Usuario usuario = (Usuario) auth.getPrincipal();
+        exigirAcessoAoHub(usuario);
+        return gerarTokens(usuario);
     }
 
     @Transactional(readOnly = true)
@@ -46,6 +50,7 @@ public class AuthService {
         Usuario usuario = usuarioRepository.findByEmailIgnoreCase(login)
                 .filter(Usuario::isAtivo)
                 .orElseThrow(() -> new BadCredentialsException("Usuário inativo"));
+        exigirAcessoAoHub(usuario);
         return gerarTokens(usuario);
     }
 
@@ -53,6 +58,13 @@ public class AuthService {
     public UsuarioLogadoDTO usuarioLogado() {
         Long id = UsuarioLogadoUtil.getUsuarioLogado().getId();
         return toDTO(usuarioRepository.findById(id).orElseThrow());
+    }
+
+    /** Empresa suspensa ou usuario sem nenhum sistema liberado nao entram (o master sempre entra). */
+    private void exigirAcessoAoHub(Usuario usuario) {
+        acessoSistemas.bloqueioDeLogin(usuario).ifPresent(a -> {
+            throw new com.nexordem.exceptions.AcessoNegadoException(a.codigoErro(), a.mensagem());
+        });
     }
 
     private LoginResponseDTO gerarTokens(Usuario usuario) {
@@ -67,7 +79,18 @@ public class AuthService {
                 .map(unidadeMapper::toResumo)
                 .sorted(Comparator.comparing(UnidadeResumoDTO::nome))
                 .toList();
-        return new UsuarioLogadoDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getPerfil(), unidades,
-                preferenciasService.ler(usuario));
+        var empresa = usuario.getEmpresa() == null ? null
+                : empresaRepository.findById(usuario.getEmpresa().getId())
+                        .map(e -> new UsuarioLogadoDTO.EmpresaResumo(e.getId(), e.getNome(), e.getNomeExibicao(),
+                                e.getSlug(), e.getLogotipoArquivoId() == null ? null
+                                        : ArquivoService.URL_PUBLICA + e.getLogotipoArquivoId()))
+                        .orElse(null);
+        var sistemas = acessoSistemas.sistemasDoUsuario(usuario).stream()
+                .map(s -> new UsuarioLogadoDTO.SistemaLiberado(s.sistema().getCodigo(), s.sistema().getNome(),
+                        s.sistema().getDescricaoCurta(), s.sistema().getIcone(), s.sistema().getCor(),
+                        s.sistema().getRotaEntrada(), s.perfil()))
+                .toList();
+        return new UsuarioLogadoDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getPerfilGravado(),
+                unidades, preferenciasService.ler(usuario), usuario.getPapel(), empresa, sistemas);
     }
 }

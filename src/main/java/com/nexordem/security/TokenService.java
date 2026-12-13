@@ -46,7 +46,10 @@ public class TokenService {
         String roles = usuario.getAuthorities().stream()
                 .map(a -> a.getAuthority())
                 .collect(Collectors.joining(","));
-        return gerar(usuario, TIPO_ACCESS, getAccessExpiration()).withClaim("roles", roles).sign(algorithm);
+        // "roles" fica so por compatibilidade: as permissoes vem do banco a cada requisicao
+        return gerar(usuario, TIPO_ACCESS, getAccessExpiration()).withClaim("roles", roles)
+                .withClaim("eid", usuario.getEmpresa() == null ? null : usuario.getEmpresa().getId())
+                .withClaim("pap", usuario.getPapel() == null ? null : usuario.getPapel().name()).sign(algorithm);
     }
 
     public String generateRefreshToken(Usuario usuario) {

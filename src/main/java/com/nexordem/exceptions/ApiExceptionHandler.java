@@ -37,7 +37,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler({ AcessoNegadoException.class, AuthorizationDeniedException.class })
     public ResponseEntity<ErroResponse> acessoNegado(RuntimeException ex) {
         String msg = ex instanceof AcessoNegadoException ? ex.getMessage() : "Você não tem permissão para esta operação.";
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErroResponse.of("ACESSO_NEGADO", msg));
+        String codigo = ex instanceof AcessoNegadoException a ? a.getCodigo() : "ACESSO_NEGADO";
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErroResponse.of(codigo, msg));
     }
 
     @ExceptionHandler({ BadCredentialsException.class, DisabledException.class })

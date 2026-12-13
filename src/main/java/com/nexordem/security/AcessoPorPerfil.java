@@ -19,7 +19,10 @@ import com.nexordem.enumerator.Perfil;
  * <li>MARKETING: so o Mailing e o necessario para o shell (proprio usuario, unidades e logotipos para leitura).</li>
  * <li>Demais perfis: seguem as regras de cada endpoint.</li>
  * </ul>
- * Na Fase 3 do hub este controle vira o controle por sistema (cada sistema declara os seus prefixos).
+ * Antes disso vale o controle por sistema: o SecurityFilter descobre o sistema dono da rota
+ * ({@link com.nexordem.hub.CatalogoSistemas}) e, se a empresa estiver suspensa, o sistema nao estiver liberado ou o
+ * usuario nao tiver acesso, a requisicao e recusada com o codigo proprio (EMPRESA_SUSPENSA, SISTEMA_NAO_LIBERADO,
+ * SISTEMA_SEM_ACESSO).
  */
 public final class AcessoPorPerfil implements AuthorizationManager<RequestAuthorizationContext> {
 
@@ -27,7 +30,7 @@ public final class AcessoPorPerfil implements AuthorizationManager<RequestAuthor
     private static final String ROLE_MASTER = Perfil.ADMIN_MASTER.getRole();
 
     /** Rotas comuns do hub, livres para qualquer usuario logado. */
-    private static final List<String> COMUNS = List.of("/api/v1/usuarios/me/", "/api/v1/auth/");
+    private static final List<String> COMUNS = List.of("/api/v1/usuarios/me/", "/api/v1/auth/", "/api/v1/hub/");
     private static final List<String> COMUNS_EXATAS = List.of("/api/v1/usuarios/me");
 
     private static final List<String> MARKETING_LIVRES = List.of("/api/v1/mailing/");
@@ -38,6 +41,10 @@ public final class AcessoPorPerfil implements AuthorizationManager<RequestAuthor
             RequestAuthorizationContext contexto) {
         Authentication a = autenticacao.get();
         if (a == null || !a.isAuthenticated() || a.getPrincipal() == null || "anonymousUser".equals(a.getPrincipal())) {
+            return new AuthorizationDecision(false);
+        }
+        // controle por sistema (SecurityFilter): empresa suspensa, sistema nao liberado ou usuario sem acesso
+        if (contexto.getRequest().getAttribute(SecurityFilter.ACESSO_NEGADO) != null) {
             return new AuthorizationDecision(false);
         }
         boolean master = temRole(a, ROLE_MASTER);

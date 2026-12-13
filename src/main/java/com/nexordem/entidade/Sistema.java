@@ -20,6 +20,8 @@ public class Sistema extends EntidadeBase {
 
     /** O sistema atual inteiro: comissoes, eventos, certificados e mailing. */
     public static final String GESTAO_COMISSOES_EVENTOS = "GESTAO_COMISSOES_EVENTOS";
+    /** Id fixo (V31) do sistema GESTAO_COMISSOES_EVENTOS. */
+    public static final Long ID_GESTAO_COMISSOES_EVENTOS = 1L;
 
     @Column(nullable = false, length = 50, unique = true, updatable = false)
     private String codigo;
