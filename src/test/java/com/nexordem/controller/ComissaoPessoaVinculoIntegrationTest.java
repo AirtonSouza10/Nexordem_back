@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.startsWith;
@@ -87,6 +89,7 @@ class ComissaoPessoaVinculoIntegrationTest {
             return;
         }
         Usuario u = new Usuario();
+        u.setEmpresa(EmpresasTeste.oabdf());
         u.setNome("Gestor " + email);
         u.setEmail(email);
         u.setSenhaHash(passwordEncoder.encode(SENHA));

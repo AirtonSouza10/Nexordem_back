@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.is;
@@ -78,6 +80,7 @@ class AuthEscopoIntegrationTest {
             return;
         }
         Usuario u = new Usuario();
+        u.setEmpresa(EmpresasTeste.oabdf());
         u.setNome("Usuário " + email);
         u.setEmail(email);
         u.setSenhaHash(passwordEncoder.encode(SENHA));

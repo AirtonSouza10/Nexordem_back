@@ -54,7 +54,7 @@ public class SecurityConfigurations {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/error").permitAll()
-                        .anyRequest().access(new AcessoMarketing()))
+                        .anyRequest().access(new AcessoPorPerfil()))
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) -> escreverErro(res, HttpServletResponse.SC_UNAUTHORIZED,
                                 "NAO_AUTENTICADO", "Autenticação necessária."))

@@ -22,6 +22,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -54,6 +55,11 @@ public class Usuario extends EntidadeBase implements UserDetails {
 
     @Column(nullable = false)
     private boolean ativo = true;
+
+    /** Empresa do usuario. Nula somente para o ADMIN_MASTER (dono da plataforma). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "empresa_id")
+    private Empresa empresa;
 
     /** JSON com as preferencias de interface ({@link com.nexordem.dto.PreferenciasUsuarioDTO}). */
     @JdbcTypeCode(SqlTypes.JSON)

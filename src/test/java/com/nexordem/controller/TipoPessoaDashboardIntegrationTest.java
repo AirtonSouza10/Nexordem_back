@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -74,6 +76,7 @@ class TipoPessoaDashboardIntegrationTest {
                 });
         if (!usuarioRepository.existsByEmailIgnoreCase(GESTOR)) {
             Usuario u = new Usuario();
+            u.setEmpresa(EmpresasTeste.oabdf());
             u.setNome("Gestor F5");
             u.setEmail(GESTOR);
             u.setSenhaHash(passwordEncoder.encode(SENHA));

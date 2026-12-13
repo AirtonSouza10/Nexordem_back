@@ -134,6 +134,7 @@ public class EquipeEventoService {
         if (dto.usuarioId() != null) {
             usuario = usuarioRepository.findById(dto.usuarioId())
                     .filter(Usuario::isAtivo)
+                    .filter(u -> u.getPerfil() != Perfil.ADMIN_MASTER)
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário", dto.usuarioId()));
         } else if (dto.email() != null && !dto.email().isBlank()) {
             String email = dto.email().trim().toLowerCase();
@@ -149,6 +150,7 @@ public class EquipeEventoService {
             usuario.setEmail(email);
             usuario.setSenhaHash(passwordEncoder.encode(dto.senha()));
             usuario.setPerfil(Perfil.EQUIPE_EVENTO);
+            usuario.setEmpresa(m.getEvento().getUnidade().getEmpresa());
             usuarioRepository.save(usuario);
             auditoria.registrar("Usuario", usuario.getId(), AcaoAuditoria.CRIACAO, null,
                     new UsuarioOpcaoDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getPerfil()));
@@ -166,7 +168,8 @@ public class EquipeEventoService {
     @Transactional(readOnly = true)
     public List<UsuarioOpcaoDTO> usuariosParaAcesso(Long eventoId, String termo) {
         acesso.exigirGestao(eventoService.carregar(eventoId));
-        Specification<Usuario> spec = (root, query, cb) -> cb.isTrue(root.get("ativo"));
+        Specification<Usuario> spec = (root, query, cb) -> cb.and(cb.isTrue(root.get("ativo")),
+                cb.notEqual(root.get("perfil"), Perfil.ADMIN_MASTER));
         if (termo != null && !termo.isBlank()) {
             String t = "%" + termo.trim().toLowerCase() + "%";
             spec = spec.and((root, query, cb) -> cb.or(cb.like(cb.lower(root.get("nome")), t),

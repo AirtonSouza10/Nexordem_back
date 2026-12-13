@@ -1,0 +1,132 @@
+package com.nexordem.hub;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.Map;
+
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+
+/**
+ * Migrations do hub (V31 e V32) em dois cenarios: banco vazio e banco com os dados de hoje (migrado ate a V30,
+ * com unidades e usuarios de todos os perfis antes de aplicar as migrations do hub).
+ */
+class MigracoesHubTest {
+
+    private static final Map<String, String> PLACEHOLDERS = Map.of("adminSenha", "SenhaAdminTeste#1",
+            "adminEmail", "admin@teste.local", "adminNome", "Administrador");
+
+    private static Flyway flyway(PostgreSQLContainer pg, String alvo) {
+        var config = Flyway.configure().dataSource(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword())
+                .locations("classpath:db/migration").placeholders(PLACEHOLDERS);
+        if (alvo != null) {
+            config.target(alvo);
+        }
+        return config.load();
+    }
+
+    private static Connection conectar(PostgreSQLContainer pg) throws SQLException {
+        return DriverManager.getConnection(pg.getJdbcUrl(), pg.getUsername(), pg.getPassword());
+    }
+
+    private static long numero(Statement st, String sql) throws SQLException {
+        try (ResultSet rs = st.executeQuery(sql)) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    @Test
+    void bancoVazio() throws Exception {
+        try (var pg = new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"))) {
+            pg.start();
+            flyway(pg, null).migrate();
+            try (Connection c = conectar(pg); Statement st = c.createStatement()) {
+                assertThat(numero(st, "select count(*) from empresa where id = 1 and slug = 'oabdf' and situacao = 'ATIVA'"))
+                        .isEqualTo(1);
+                assertThat(numero(st, "select count(*) from sistema where codigo = 'GESTAO_COMISSOES_EVENTOS'"))
+                        .isEqualTo(1);
+                assertThat(numero(st, "select count(*) from empresa_sistema es join sistema s on s.id = es.sistema_id "
+                        + "where es.empresa_id = 1 and s.codigo = 'GESTAO_COMISSOES_EVENTOS' and es.situacao = 'ATIVA' "
+                        + "and es.fim is null")).isEqualTo(1);
+                assertThat(numero(st, "select count(*) from unidade where empresa_id is distinct from 1")).isZero();
+                assertThat(numero(st, "select count(*) from unidade")).isEqualTo(2);
+                assertThat(numero(st, "select count(*) from usuario where perfil = 'SUPER_ADMIN' and empresa_id = 1"))
+                        .isEqualTo(1);
+
+                // proximos ids nao colidem com os fixos da migration
+                st.execute("insert into empresa (nome, nome_exibicao, slug) values ('Empresa B', 'B', 'empresa-b')");
+                assertThat(numero(st, "select max(id) from empresa")).isEqualTo(2);
+                st.execute("insert into sistema (codigo, nome, descricao_curta, icone, cor, rota_entrada) "
+                        + "values ('OUTRO', 'Outro', 'x', 'apps', '#000000', '/outro')");
+                assertThat(numero(st, "select max(id) from sistema")).isEqualTo(2);
+
+                // mesmo nome de unidade em empresas diferentes e permitido; na mesma empresa, nao
+                st.execute("insert into unidade (nome, tipo, uf, empresa_id) values ('OAB/DF - Sede', 'SEDE', 'DF', 2)");
+                assertThatThrownBy(() -> st.execute(
+                        "insert into unidade (nome, tipo, uf, empresa_id) values ('OAB/DF - Sede', 'SEDE', 'DF', 1)"))
+                        .hasMessageContaining("uk_unidade_empresa_nome_tipo");
+                assertThatThrownBy(() -> st.execute(
+                        "insert into empresa (nome, nome_exibicao, slug) values ('X', 'X', 'Slug Invalido')"))
+                        .hasMessageContaining("ck_empresa_slug");
+            }
+        }
+    }
+
+    @Test
+    void bancoComOsDadosDeHoje() throws Exception {
+        try (var pg = new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"))) {
+            pg.start();
+            flyway(pg, "30").migrate();
+            try (Connection c = conectar(pg); Statement st = c.createStatement()) {
+                // dados como os de producao antes do hub: mais unidades e usuarios de todos os perfis
+                st.execute("insert into unidade (nome, tipo, cidade, uf, unidade_pai_id) "
+                        + "select 'Taguatinga', 'SUBSECAO', 'Taguatinga', 'DF', id from unidade where tipo = 'SEDE'");
+                st.execute("insert into unidade (nome, tipo, uf, ativo) values ('Sede antiga', 'SEDE', 'DF', false)");
+                for (String perfil : new String[] { "GESTOR", "PRESIDENTE_COMISSAO", "EQUIPE_EVENTO", "MARKETING" }) {
+                    st.execute("insert into usuario (nome, email, senha_hash, perfil) values ('" + perfil + "', '"
+                            + perfil.toLowerCase() + "@teste.local', 'hash', '" + perfil + "')");
+                }
+                st.execute("insert into usuario_unidade (usuario_id, unidade_id) select u.id, un.id from usuario u, "
+                        + "unidade un where u.perfil = 'GESTOR' and un.nome = 'Ceilândia'");
+                st.execute("insert into comissao (unidade_id, nome, nome_normalizado) select id, 'Comissão X', "
+                        + "'comissao x' from unidade where nome = 'Ceilândia'");
+            }
+
+            var resultado = flyway(pg, null).migrate();
+            assertThat(resultado.success).isTrue();
+
+            try (Connection c = conectar(pg); Statement st = c.createStatement()) {
+                assertThat(numero(st, "select count(*) from unidade")).isEqualTo(4);
+                assertThat(numero(st, "select count(*) from unidade where empresa_id = 1")).isEqualTo(4);
+                assertThat(numero(st, "select count(*) from usuario")).isEqualTo(5);
+                assertThat(numero(st, "select count(*) from usuario where empresa_id = 1")).isEqualTo(5);
+                // nada mais mudou
+                assertThat(numero(st, "select count(*) from usuario_unidade")).isEqualTo(1);
+                assertThat(numero(st, "select count(*) from comissao")).isEqualTo(1);
+                assertThat(numero(st, "select count(*) from unidade where nome = 'Sede antiga' and not ativo"))
+                        .isEqualTo(1);
+
+                // regras novas: so o master fica sem empresa
+                assertThatThrownBy(() -> st.execute("insert into usuario (nome, email, senha_hash, perfil) "
+                        + "values ('Sem empresa', 'sem.empresa@teste.local', 'hash', 'GESTOR')"))
+                        .hasMessageContaining("ck_usuario_empresa");
+                assertThatThrownBy(() -> st.execute("insert into usuario (nome, email, senha_hash, perfil, empresa_id) "
+                        + "values ('Master errado', 'master.errado@teste.local', 'hash', 'ADMIN_MASTER', 1)"))
+                        .hasMessageContaining("ck_usuario_empresa");
+                st.execute("insert into usuario (nome, email, senha_hash, perfil) "
+                        + "values ('Master', 'master@teste.local', 'hash', 'ADMIN_MASTER')");
+                assertThatThrownBy(() -> st.execute("insert into unidade (nome, tipo, uf) values ('Sem empresa', 'SEDE', 'DF')"))
+                        .hasMessageContaining("empresa_id");
+            }
+        }
+    }
+}

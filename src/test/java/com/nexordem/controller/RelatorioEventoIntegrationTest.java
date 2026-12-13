@@ -1,5 +1,7 @@
 package com.nexordem.controller;
 
+import com.nexordem.EmpresasTeste;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -80,6 +82,7 @@ class RelatorioEventoIntegrationTest {
                 .orElseThrow();
         if (!usuarioRepository.existsByEmailIgnoreCase(GESTOR)) {
             Usuario u = new Usuario();
+            u.setEmpresa(EmpresasTeste.oabdf());
             u.setNome("Gestor relatório");
             u.setEmail(GESTOR);
             u.setSenhaHash(passwordEncoder.encode(SENHA));
@@ -220,6 +223,7 @@ class RelatorioEventoIntegrationTest {
                         return unidadeRepository.save(u);
                     });
             Usuario u = new Usuario();
+            u.setEmpresa(EmpresasTeste.oabdf());
             u.setNome("Gestor de outra unidade (relatório)");
             u.setEmail(email);
             u.setSenhaHash(passwordEncoder.encode(SENHA));
