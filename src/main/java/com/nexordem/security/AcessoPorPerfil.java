@@ -31,6 +31,8 @@ public final class AcessoPorPerfil implements AuthorizationManager<RequestAuthor
 
     /** Rotas comuns do hub, livres para qualquer usuario logado. */
     private static final List<String> COMUNS = List.of("/api/v1/usuarios/me/", "/api/v1/auth/", "/api/v1/hub/");
+    /** Area do administrador master: so ele entra (os endpoints exigem ADMIN_MASTER). */
+    private static final String MASTER = "/api/v1/master/";
     private static final List<String> COMUNS_EXATAS = List.of("/api/v1/usuarios/me");
 
     private static final List<String> MARKETING_LIVRES = List.of("/api/v1/mailing/");
@@ -58,7 +60,7 @@ public final class AcessoPorPerfil implements AuthorizationManager<RequestAuthor
             return new AuthorizationDecision(true);
         }
         if (master) {
-            return new AuthorizationDecision(false);
+            return new AuthorizationDecision(uri.startsWith(MASTER));
         }
         if (MARKETING_LIVRES.stream().anyMatch(uri::startsWith) || uri.equals("/api/v1/mailing")) {
             return new AuthorizationDecision(true);
