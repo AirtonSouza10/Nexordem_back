@@ -14,5 +14,8 @@ public interface AuditoriaRepository extends JpaRepository<Auditoria, Long>, Jpa
     @Query("select distinct a.entidade from Auditoria a where a.empresaId = :empresaId order by a.entidade")
     List<String> findEntidades(@Param("empresaId") Long empresaId);
 
+    @Query("select distinct a.entidade from Auditoria a order by a.entidade")
+    List<String> findTodasEntidades();
+
     List<Auditoria> findByEntidadeAndEntidadeIdOrderByIdAsc(String entidade, Long entidadeId);
 }
