@@ -20,4 +20,16 @@ public final class TextoUtils {
     public static String somenteDigitos(String texto) {
         return texto == null ? null : texto.replaceAll("\\D", "");
     }
+
+    /**
+     * Digitos de um termo de busca que parece documento (CPF, CNPJ, OAB): so numeros e pontuacao de mascara,
+     * com UF opcional na frente ("DF 12.345").
+     * Termo com letras ("Maria 2") e busca por nome, entao retorna string vazia.
+     */
+    public static String digitosDeDocumento(String termo) {
+        if (termo == null || !termo.trim().matches("(?i)([a-z]{2}[\\s/-]*)?[\\d.\\-/\\s]+")) {
+            return "";
+        }
+        return termo.replaceAll("\\D", "");
+    }
 }

@@ -35,7 +35,6 @@ import com.nexordem.enumerator.OrigemInscricao;
 import com.nexordem.enumerator.StatusInscricao;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.repository.CategoriaParticipanteRepository;
-import com.nexordem.repository.ComissaoRepository;
 import com.nexordem.repository.InscricaoEventoRepository;
 import com.nexordem.repository.VinculoComissaoRepository;
 import com.nexordem.security.EventoAcessoService;
@@ -56,6 +55,7 @@ public class InscricaoPlanilhaService {
     public static final int MAX_LINHAS = 2000;
 
     private final InscricaoEventoService inscricoes;
+    private final ComissaoPosseService comissoesPosse;
     private final EmpresaDaUnidade empresaDaUnidade;
     private final InscricaoEventoRepository repository;
     private final EventoService eventoService;
@@ -64,7 +64,6 @@ public class InscricaoPlanilhaService {
     private final CategoriaParticipanteRepository categoriaRepository;
     private final ParticipanteEventoService participantes;
     private final PerguntaFormularioService perguntas;
-    private final ComissaoRepository comissaoRepository;
     private final VinculoComissaoRepository vinculoRepository;
     private final AuditoriaService auditoria;
     private final TransactionTemplate transacao;
@@ -74,23 +73,43 @@ public class InscricaoPlanilhaService {
 
     // ---------------------------- lote por comissao ----------------------------
 
+    /**
+     * Inscreve os integrantes aprovados da comissao e registra a comissao como a da posse de cada um (termo de
+     * posse). Quem ja esta inscrito(a) ganha a comissao na inscricao existente (uma inscricao pode ter varias).
+     */
     public ResultadoImportacaoDTO inscreverComissao(Long eventoId, InscricaoLoteComissaoDTO dto) {
         Evento evento = eventoService.carregar(eventoId);
         acesso.exigirOrganizacao(evento);
-        Comissao comissao = comissaoRepository.findById(dto.comissaoId())
-                .filter(c -> c.getUnidade().getId().equals(evento.getUnidade().getId()))
-                .orElseThrow(() -> new NegocioException("COMISSAO_INVALIDA",
-                        "Escolha uma comissão da mesma unidade do evento."));
+        Comissao comissao = comissoesPosse.daUnidadeDoEvento(evento, dto.comissaoId());
         CategoriaParticipante categoria = categoriaService.ativa(empresaDaUnidade.id(evento.getUnidade().getId()),
                 dto.categoriaId());
+        Long usuarioId = com.nexordem.security.UsuarioLogadoUtil.getUsuarioLogado().getId();
         List<Pessoa> pessoas = vinculoRepository.findPessoasAprovadasDaComissao(comissao.getId());
         Contador c = new Contador();
         for (Pessoa p : pessoas) {
-            processar(c, p.getNomeCompleto(), () -> {
-                Evento travado = inscricoes.travarParaEquipe(eventoId);
-                inscricoes.inscrever(travado, new InscricaoEventoService.Pedido(p, categoria, null, null, null,
-                        OrigemInscricao.MANUAL, false, Boolean.TRUE.equals(dto.comprovanteAprovado())));
-            });
+            try {
+                boolean criada = Boolean.TRUE.equals(transacao.execute(s -> {
+                    Evento travado = inscricoes.travarParaEquipe(eventoId);
+                    InscricaoEvento existente = repository.findByEventoIdAndPessoaId(eventoId, p.getId())
+                            .filter(i -> i.getStatus().isAtiva()).orElse(null);
+                    if (existente != null) {
+                        comissoesPosse.vincular(existente, comissao, usuarioId);
+                        return false;
+                    }
+                    InscricaoEvento nova = inscricoes.inscrever(travado, new InscricaoEventoService.Pedido(p, categoria,
+                            null, null, null, OrigemInscricao.MANUAL, false,
+                            Boolean.TRUE.equals(dto.comprovanteAprovado())));
+                    comissoesPosse.vincular(nova, comissao, usuarioId);
+                    return true;
+                }));
+                if (criada) {
+                    c.criadas++;
+                } else {
+                    c.jaInscritas++;
+                }
+            } catch (NegocioException e) {
+                c.falhas.add(new ResultadoImportacaoDTO.Falha(p.getNomeCompleto(), e.getMessage()));
+            }
         }
         return c.resultado();
     }

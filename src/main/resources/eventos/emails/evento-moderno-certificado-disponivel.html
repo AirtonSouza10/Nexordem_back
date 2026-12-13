@@ -1,4 +1,4 @@
-<!-- mjml-sha256:5fdeb1a5b73a9df11f0f86f2544de11cfaefd7c29c033d77df596d557a3d7d12 -->
+<!-- mjml-sha256:afa6c11740f0e25ce0883af16097f4a53fb908d911538297758dc9870e14bd58 -->
 <!doctype html>
 <html lang="und" dir="auto" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
   <head>
@@ -179,7 +179,7 @@ a { color: #0e7c70; }
                   
       <div
          style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:26px;font-weight:700;line-height:1.25;text-align:center;color:#0b1b3f;"
-      >Seu certificado está pronto</div>
+      >Seu {{certificado.documento}} está pronto</div>
     
                 </td>
               </tr>
@@ -229,7 +229,7 @@ a { color: #0e7c70; }
                   
       <div
          style="font-family:Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;line-height:1.6;text-align:left;color:#111827;"
-      >Olá, {{participante.primeiroNome}}!<br><br>Obrigado por participar de <strong>{{evento.titulo}}</strong>. O seu certificado está em anexo, em PDF.</div>
+      >Olá, {{participante.primeiroNome}}!<br><br>Obrigado por participar de <strong>{{evento.titulo}}</strong>. O seu {{certificado.documento}} está em anexo, em PDF.</div>
     
                 </td>
               </tr>
@@ -338,7 +338,7 @@ a { color: #0e7c70; }
               <a
                  href="{{certificado.urlValidacao}}" style="display:inline-block;background:#0e7c70;color:#ffffff;font-family:Inter, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;font-size:15px;font-weight:600;line-height:120%;margin:0;text-decoration:none;text-transform:none;padding:12px 24px;mso-padding-alt:0px;border-radius:999px;" target="_blank"
               >
-                Validar certificado
+                Validar {{certificado.documento}}
               </a>
             </td>
           </tr>

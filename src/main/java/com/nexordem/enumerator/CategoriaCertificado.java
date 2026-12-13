@@ -5,5 +5,7 @@ public enum CategoriaCertificado {
     PARTICIPACAO,
     PALESTRANTE,
     ORGANIZACAO,
-    OUTRO
+    OUTRO,
+    /** Termo de posse em comissao: um por pessoa e por comissao, sem exigir frequencia. */
+    POSSE
 }

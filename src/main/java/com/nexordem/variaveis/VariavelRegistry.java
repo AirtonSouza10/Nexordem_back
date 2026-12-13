@@ -84,6 +84,8 @@ public class VariavelRegistry {
      */
     public List<String> problemas(ContextoVariaveis contexto, Long unidadeId, String... textos) {
         Set<String> conhecidas = conhecidas(contexto, unidadeId);
+        Map<String, TipoVariavel> tipos = new LinkedHashMap<>();
+        definicoes(contexto, unidadeId).forEach(d -> tipos.put(d.chave(), d.tipo()));
         boolean extrasLivres = contexto == ContextoVariaveis.MAILING_CONTATO && unidadeId == null;
         Set<String> desconhecidas = new LinkedHashSet<>();
         Set<String> formatacoes = new LinkedHashSet<>();
@@ -97,6 +99,10 @@ public class VariavelRegistry {
                 }
                 for (Formatadores.Filtro f : e.filtros()) {
                     String p = Formatadores.problema(f);
+                    if (p == null && !f.padrao() && Formatadores.SO_DATA.contains(f.nome())
+                            && tipos.containsKey(e.nome()) && tipos.get(e.nome()) != TipoVariavel.DATA) {
+                        p = "a formatação \"" + f.nome() + "\" só vale para datas";
+                    }
                     if (p != null) {
                         formatacoes.add(e.original() + ": " + p);
                     }
@@ -135,6 +141,7 @@ public class VariavelRegistry {
                     new String[] { "data:\"d 'de' MMMM 'de' yyyy\"", "Data por extenso" },
                     new String[] { "data:\"EEEE, d 'de' MMMM\"", "Dia da semana e data" },
                     new String[] { "data:\"MMMM 'de' yyyy\"", "Mês e ano" },
+                    new String[] { "extenso", "Data em ata (Aos dez dias do mês de...)" },
                     new String[] { "horas", "Só a hora" });
             case NUMERO -> List.<String[]>of(new String[] { "horas", "Horas abreviadas" });
             case TEXTO -> List.<String[]>of(new String[] { "maiusculas", "Maiúsculas" },

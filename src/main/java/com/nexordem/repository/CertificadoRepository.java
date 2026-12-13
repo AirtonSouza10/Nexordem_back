@@ -45,5 +45,14 @@ public interface CertificadoRepository extends JpaRepository<Certificado, Long> 
 
     long countByInscricaoId(Long inscricaoId);
 
+    long countByInscricaoIdAndPosseComissaoIdIsNull(Long inscricaoId);
+
+    long countByInscricaoIdAndPosseComissaoId(Long inscricaoId, Long posseComissaoId);
+
+    boolean existsByInscricaoIdAndPosseComissaoIdAndStatus(Long inscricaoId, Long posseComissaoId,
+            StatusCertificado status);
+
+    boolean existsByInscricaoIdAndPosseComissaoIdIsNullAndStatus(Long inscricaoId, StatusCertificado status);
+
     long countByEquipeId(Long equipeId);
 }

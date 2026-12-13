@@ -248,6 +248,55 @@ def retrato_palestrante():
     return design(p, frente)
 
 
+# Texto do termo de posse (OAB/DF). Os trechos fixos podem ser trocados no modo "so conteudo" (outra seccional).
+CORPO_POSSE = (
+    "{{posse.data | extenso}}, perante a Presidente da {{unidade.descricao}} - OAB/DF, compareceu o(a) senhor(a) "
+    "<b>{{participante.nome}}</b>, que subscreve o presente Termo, para tomar posse na "
+    "<b>{{posse.comissao | maiusculas}}</b> da {{unidade.descricao}} – OAB/DF, {{posse.mandato}}, que prestou o "
+    "compromisso legal, previsto no artigo 53 do Regulamento Geral do Estatuto da Advocacia e da OAB; "
+    "<i>“Prometo manter, defender e cumprir os princípios e finalidades da OAB, exercer com dedicação e ética as "
+    "atribuições que me são delegadas e pugnar pela dignidade, independência, prerrogativas e valorização da "
+    "advocacia”</i>. Após isso, a Presidente declarou empossado(a), sendo lavrado e assinado o presente termo."
+)
+
+
+def termo_posse():
+    """Termo de posse em comissao: A4 em pe, como o documento da OAB/DF (Carta reposicionada na proporcao)."""
+    p = RETRATO
+    preto, borda = "#111827", "#404040"
+    serifada = "EB Garamond"
+    frente = pagina("frente", "Frente", {"tipo": "cor", "cor": "#ffffff"}, [
+        {"id": "borda", "nome": "Borda da página", "tipo": "forma", **caixa(8.5, 8.5, 193, 280), "travado": True,
+         "props": {"forma": "retangulo", "borda": borda, "espessura": 0.26}},
+        logo("logo", "Logotipo da unidade", 89.5, 22, 31, 16.5, "unidade.logo"),
+        texto("cabecalho", "Cabeçalho", 20, 44, 170, 15,
+              "ORDEM DOS ADVOGADOS DO BRASIL\nCONSELHO SECCIONAL DO DISTRITO FEDERAL\n"
+              "{{unidade.descricao | maiusculas}}", "Inter", 10, peso=700, cor=preto, alinhamento="centro",
+              entrelinha=1.2, vertical="meio"),
+        texto("titulo", "Título", 20, 68, 170, 9, "TERMO DE POSSE", serifada, 15, peso=700, cor=preto,
+              alinhamento="centro", vertical="meio", quebrar=False),
+        texto("corpo", "Texto do termo", 25, 82, 160, 70, CORPO_POSSE, serifada, 12, cor=preto,
+              alinhamento="justificado", entrelinha=1.5, recuoPrimeiraLinha=12.7, ajuste="reduzir",
+              tamanhoMinimo=9),
+        {"id": "assinatura-presidente", "nome": "Assinatura da presidente", "tipo": "assinatura",
+         **caixa(30, 150, 72, 40),
+         "props": {"indice": 1, "fonte": serifada, "tamanho": 12, "peso": 400, "cor": preto, "alinhamento": "centro",
+                   "corLinha": preto, "mostrarImagem": True, "mostrarCargo": True}},
+        linha("linha-empossado", "Linha do empossado(a)", 125, 182.5, 56, preto, 0.25),
+        texto("empossado", "Empossado(a)", 115, 184, 76, 6, "Empossado(a)", serifada, 12, cor=preto,
+              alinhamento="centro", vertical="meio"),
+        # validacao: o documento original nao tem; fica oculta (reexiba as duas camadas no editor para usar)
+        {**qr(20, 266, 16, borda), "oculto": True},
+        {**texto("validacao", "Texto de validação", 39, 268, 150, 12,
+                 "Confira a autenticidade em {{certificado.urlValidacao}}\nCódigo {{certificado.codigo}}", "Inter",
+                 7, cor="#6b7280", vertical="meio", entrelinha=1.4), "oculto": True},
+    ])
+    for e in frente["elementos"]:
+        if e["tipo"] == "texto":
+            e["editavel"] = True
+    return design(p, frente)
+
+
 MODELOS = [
     ("classico", "Clássico", "PARTICIPACAO", "Moldura clássica, nome manuscrito e programação no verso.", None),
     ("moderno", "Moderno", "PARTICIPACAO", "Faixa lateral azul-marinho com o QR code e programação no verso.",
@@ -260,6 +309,8 @@ MODELOS = [
      "Moldura art déco dourada, tipografia serifada e nome manuscrito.", moldura_dourada),
     ("retrato-palestrante", "Retrato para palestrante", "PALESTRANTE",
      "Página em pé com faixa no topo, para palestrantes e convidados.", retrato_palestrante),
+    ("termo-posse", "Termo de posse", "POSSE",
+     "Termo de posse em comissão: texto de ata, assinatura da presidente e linha do empossado(a).", termo_posse),
 ]
 
 
