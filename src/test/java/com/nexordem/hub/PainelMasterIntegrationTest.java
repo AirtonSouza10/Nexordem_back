@@ -165,6 +165,7 @@ class PainelMasterIntegrationTest {
         String nome = JsonPath.read(json, "$[0].nome");
         String icone = JsonPath.read(json, "$[0].icone");
         String cor = JsonPath.read(json, "$[0].cor");
+        String longa = JsonPath.read(json, "$[0].descricaoLonga");
 
         enviar(put("/api/v1/master/sistemas/1"), master, """
                 {"nome":"%s","descricaoCurta":"Texto novo da vitrine","descricaoLonga":null,"icone":"%s","cor":"%s",
@@ -178,8 +179,10 @@ class PainelMasterIntegrationTest {
 
         // volta o texto original
         enviar(put("/api/v1/master/sistemas/1"), master, """
-                {"nome":"%s","descricaoCurta":"%s","icone":"%s","cor":"%s","ativo":true,"naLanding":true,"ordem":1}"""
-                .formatted(nome, descricao, icone, cor)).andExpect(status().isOk());
+                {"nome":"%s","descricaoCurta":"%s","descricaoLonga":%s,"icone":"%s","cor":"%s","ativo":true,
+                 "naLanding":true,"ordem":1}""".formatted(nome, descricao,
+                longa == null ? "null" : "\"" + longa.replace("\"", "\\\"") + "\"", icone, cor))
+                .andExpect(status().isOk());
     }
 
     // ------------------------------------------------------------------ apoio
