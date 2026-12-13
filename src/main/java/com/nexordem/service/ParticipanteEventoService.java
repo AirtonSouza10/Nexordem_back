@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.nexordem.dto.DadosParticipanteDTO;
 import com.nexordem.dto.PessoaResponseDTO;
 import com.nexordem.entidade.CategoriaParticipante;
+import com.nexordem.entidade.Empresa;
 import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.TipoPessoa;
 import com.nexordem.enumerator.AcaoAuditoria;
@@ -39,7 +40,7 @@ public class ParticipanteEventoService {
     private final AuditoriaService auditoria;
 
     @Transactional
-    public Pessoa localizarOuCriar(DadosParticipanteDTO dto, CategoriaParticipante categoria) {
+    public Pessoa localizarOuCriar(Empresa empresa, DadosParticipanteDTO dto, CategoriaParticipante categoria) {
         String cpf = CpfUtils.normalizar(dto.cpf());
         if (cpf == null || !CpfUtils.isValido(cpf)) {
             throw new NegocioException("CPF_INVALIDO", "CPF inválido.");
@@ -54,8 +55,9 @@ public class ParticipanteEventoService {
             throw new NegocioException("OAB_INVALIDA", "Número da OAB inválido: use só os números (ex.: 12345).");
         }
 
-        Optional<Pessoa> porCpf = pessoaRepository.findByCpf(cpf);
-        Optional<Pessoa> porOab = oab == null ? Optional.empty() : pessoaRepository.findByOabNumeroAndOabUf(oab, oabUf);
+        Optional<Pessoa> porCpf = pessoaRepository.findByEmpresaIdAndCpf(empresa.getId(), cpf);
+        Optional<Pessoa> porOab = oab == null ? Optional.empty()
+                : pessoaRepository.findByEmpresaIdAndOabNumeroAndOabUf(empresa.getId(), oab, oabUf);
         boolean conflito = porCpf.isPresent() && porOab.isPresent() && !porCpf.get().getId().equals(porOab.get().getId())
                 || porCpf.isEmpty() && porOab.isPresent() && porOab.get().getCpf() != null;
         if (conflito) {
@@ -68,6 +70,7 @@ public class ParticipanteEventoService {
         Pessoa pessoa = porCpf.or(() -> porOab).orElse(null);
         if (pessoa == null) {
             pessoa = new Pessoa();
+            pessoa.setEmpresa(empresa);
             pessoa.setNomeCompleto(dto.nomeCompleto().trim().replaceAll("\\s+", " "));
             pessoa.setCpf(cpf);
             pessoa.setOabNumero(oab);

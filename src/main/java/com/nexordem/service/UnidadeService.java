@@ -89,6 +89,7 @@ public class UnidadeService {
     @Transactional
     public UnidadeResponseDTO atualizar(Long id, UnidadeRequestDTO dto) {
         Unidade unidade = carregar(id);
+        escopo.verificarAcesso(unidade.getId());
         verificarPodeGerenciar(unidade.getTipo(), unidade.getUnidadePai());
         Unidade pai = validarHierarquia(dto, unidade);
         verificarPodeGerenciar(dto.tipo(), pai);
@@ -106,6 +107,7 @@ public class UnidadeService {
     @Transactional
     public UnidadeResponseDTO alterarStatus(Long id, boolean ativo) {
         Unidade unidade = carregar(id);
+        escopo.verificarAcesso(unidade.getId());
         verificarPodeGerenciar(unidade.getTipo(), unidade.getUnidadePai());
 
         if (!ativo && unidade.getTipo() == TipoUnidade.SEDE) {
@@ -144,7 +146,8 @@ public class UnidadeService {
     }
 
     /**
-     * SUPER_ADMIN gerencia qualquer unidade. GESTOR so gerencia subsecoes ligadas a uma sede da qual e gestor.
+     * SUPER_ADMIN gerencia as unidades da empresa dele. GESTOR so gerencia subsecoes ligadas a uma sede da qual e
+     * gestor.
      */
     private void verificarPodeGerenciar(TipoUnidade tipo, Unidade pai) {
         if (escopo.isSuperAdmin()) {
@@ -171,6 +174,7 @@ public class UnidadeService {
             throw new NegocioException("PAI_INVALIDO", "Uma unidade não pode ser pai de si mesma.");
         }
         Unidade pai = carregar(dto.unidadePaiId());
+        escopo.verificarAcesso(pai.getId()); // a sede precisa ser da empresa (e do escopo) de quem cadastra
         if (pai.getTipo() != TipoUnidade.SEDE) {
             throw new NegocioException("PAI_INVALIDO", "A unidade pai deve ser uma sede.");
         }
@@ -186,9 +190,10 @@ public class UnidadeService {
 
     private void validarNomeUnico(UnidadeRequestDTO dto, Long id) {
         String nome = dto.nome().trim();
+        Long empresaId = escopo.exigirEmpresaId();
         boolean existe = id == null
-                ? unidadeRepository.existsByNomeIgnoreCaseAndTipo(nome, dto.tipo())
-                : unidadeRepository.existsByNomeIgnoreCaseAndTipoAndIdNot(nome, dto.tipo(), id);
+                ? unidadeRepository.existsByEmpresaIdAndNomeIgnoreCaseAndTipo(empresaId, nome, dto.tipo())
+                : unidadeRepository.existsByEmpresaIdAndNomeIgnoreCaseAndTipoAndIdNot(empresaId, nome, dto.tipo(), id);
         if (existe) {
             throw new NegocioException("UNIDADE_DUPLICADA", "Já existe uma unidade com este nome e tipo.");
         }

@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.dominio.EventosDominio;
 import com.nexordem.dto.DadosParticipanteDTO;
 import com.nexordem.dto.InscricaoEventoDTO;
@@ -85,6 +86,7 @@ public class InscricaoEventoService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final InscricaoEventoRepository repository;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final EventoRepository eventoRepository;
     private final PagamentoRepository pagamentoRepository;
     private final RegraDescontoRepository regraRepository;
@@ -185,7 +187,7 @@ public class InscricaoEventoService {
     public InscricaoEventoDTO criarManual(Long eventoId, InscricaoManualDTO dto) {
         Evento evento = travarParaEquipe(eventoId);
         CategoriaParticipante categoria = categorias.ativa(dto.categoriaId());
-        Pessoa pessoa = pessoaDoPedido(dto.pessoaId(), dto.participante(), categoria);
+        Pessoa pessoa = pessoaDoPedido(evento, dto.pessoaId(), dto.participante(), categoria);
         String respostas = perguntas.validarRespostas(eventoId, dto.respostas());
         InscricaoEvento i = inscrever(evento, new Pedido(pessoa, categoria, dto.cupom(), respostas, null,
                 OrigemInscricao.MANUAL, false, Boolean.TRUE.equals(dto.comprovanteAprovado())));
@@ -193,15 +195,17 @@ public class InscricaoEventoService {
     }
 
     /** Pessoa ja cadastrada (por id) ou dados de uma nova. */
-    Pessoa pessoaDoPedido(Long pessoaId, DadosParticipanteDTO dados, CategoriaParticipante categoria) {
+    Pessoa pessoaDoPedido(Evento evento, Long pessoaId, DadosParticipanteDTO dados, CategoriaParticipante categoria) {
+        var empresa = empresaDaUnidade.referencia(evento.getUnidade().getId());
         if (pessoaId != null) {
-            return pessoaRepository.findById(pessoaId)
+            // so pessoas da empresa do evento
+            return pessoaRepository.findByIdAndEmpresaId(pessoaId, empresa.getId())
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Pessoa", pessoaId));
         }
         if (dados == null) {
             throw new NegocioException("PARTICIPANTE_OBRIGATORIO", "Escolha a pessoa ou informe os dados dela.");
         }
-        return participantes.localizarOuCriar(dados, categoria);
+        return participantes.localizarOuCriar(empresa, dados, categoria);
     }
 
     // ---------------------------- situacao ----------------------------

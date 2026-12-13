@@ -16,7 +16,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * Migrations do hub (V31 e V32) em dois cenarios: banco vazio e banco com os dados de hoje (migrado ate a V30,
+ * Migrations do hub (V31 a V33) em dois cenarios: banco vazio e banco com os dados de hoje (migrado ate a V30,
  * com unidades e usuarios de todos os perfis antes de aplicar as migrations do hub).
  */
 class MigracoesHubTest {
@@ -99,6 +99,8 @@ class MigracoesHubTest {
                         + "unidade un where u.perfil = 'GESTOR' and un.nome = 'Ceilândia'");
                 st.execute("insert into comissao (unidade_id, nome, nome_normalizado) select id, 'Comissão X', "
                         + "'comissao x' from unidade where nome = 'Ceilândia'");
+                st.execute("insert into pessoa (nome_completo, cpf, oab_numero, oab_uf, tipo) "
+                        + "values ('Pessoa Antiga', '52998224725', '12345', 'DF', 'ADVOGADO')");
             }
 
             var resultado = flyway(pg, null).migrate();
@@ -112,6 +114,18 @@ class MigracoesHubTest {
                 // nada mais mudou
                 assertThat(numero(st, "select count(*) from usuario_unidade")).isEqualTo(1);
                 assertThat(numero(st, "select count(*) from comissao")).isEqualTo(1);
+                assertThat(numero(st, "select count(*) from pessoa where empresa_id = 1")).isEqualTo(1);
+
+                // CPF e OAB passam a ser unicos por empresa
+                st.execute("insert into empresa (nome, nome_exibicao, slug) values ('Empresa B', 'B', 'empresa-b')");
+                st.execute("insert into pessoa (nome_completo, cpf, oab_numero, oab_uf, tipo, empresa_id) "
+                        + "values ('Mesma pessoa em B', '52998224725', '12345', 'DF', 'ADVOGADO', 2)");
+                assertThatThrownBy(() -> st.execute("insert into pessoa (nome_completo, cpf, tipo, empresa_id) "
+                        + "values ('Duplicada', '52998224725', 'ADVOGADO', 1)"))
+                        .hasMessageContaining("uk_pessoa_empresa_cpf");
+                assertThatThrownBy(() -> st.execute("insert into pessoa (nome_completo, oab_numero, oab_uf, tipo, "
+                        + "empresa_id) values ('Duplicada', '12345', 'DF', 'ADVOGADO', 2)"))
+                        .hasMessageContaining("uk_pessoa_empresa_oab");
                 assertThat(numero(st, "select count(*) from unidade where nome = 'Sede antiga' and not ativo"))
                         .isEqualTo(1);
 

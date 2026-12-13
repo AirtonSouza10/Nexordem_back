@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.dto.AcessoEquipeRequestDTO;
 import com.nexordem.dto.EquipeEventoDTO;
 import com.nexordem.dto.EquipeEventoRequestDTO;
@@ -48,6 +49,7 @@ public class EquipeEventoService {
     private static final Set<FuncaoEquipe> COM_ACESSO = EnumSet.of(FuncaoEquipe.ORGANIZADOR, FuncaoEquipe.CHECKIN);
 
     private final EquipeEventoRepository repository;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final SessaoEventoRepository sessaoRepository;
     private final PessoaRepository pessoaRepository;
     private final UsuarioRepository usuarioRepository;
@@ -135,6 +137,8 @@ public class EquipeEventoService {
             usuario = usuarioRepository.findById(dto.usuarioId())
                     .filter(Usuario::isAtivo)
                     .filter(u -> u.getPerfil() != Perfil.ADMIN_MASTER)
+                    .filter(u -> u.getEmpresa() != null
+                            && u.getEmpresa().getId().equals(empresaDaUnidade.id(m.getEvento().getUnidade().getId())))
                     .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário", dto.usuarioId()));
         } else if (dto.email() != null && !dto.email().isBlank()) {
             String email = dto.email().trim().toLowerCase();
@@ -150,7 +154,7 @@ public class EquipeEventoService {
             usuario.setEmail(email);
             usuario.setSenhaHash(passwordEncoder.encode(dto.senha()));
             usuario.setPerfil(Perfil.EQUIPE_EVENTO);
-            usuario.setEmpresa(m.getEvento().getUnidade().getEmpresa());
+            usuario.setEmpresa(empresaDaUnidade.referencia(m.getEvento().getUnidade().getId()));
             usuarioRepository.save(usuario);
             auditoria.registrar("Usuario", usuario.getId(), AcaoAuditoria.CRIACAO, null,
                     new UsuarioOpcaoDTO(usuario.getId(), usuario.getNome(), usuario.getEmail(), usuario.getPerfil()));
@@ -167,9 +171,12 @@ public class EquipeEventoService {
     /** Usuarios ativos para ligar a um organizador/check-in (busca por nome ou e-mail). */
     @Transactional(readOnly = true)
     public List<UsuarioOpcaoDTO> usuariosParaAcesso(Long eventoId, String termo) {
-        acesso.exigirGestao(eventoService.carregar(eventoId));
+        Evento evento = eventoService.carregar(eventoId);
+        acesso.exigirGestao(evento);
+        Long empresaId = empresaDaUnidade.id(evento.getUnidade().getId());
+        // so usuarios ativos da empresa do evento (o master, sem empresa, nunca aparece)
         Specification<Usuario> spec = (root, query, cb) -> cb.and(cb.isTrue(root.get("ativo")),
-                cb.notEqual(root.get("perfil"), Perfil.ADMIN_MASTER));
+                cb.equal(root.get("empresa").get("id"), empresaId));
         if (termo != null && !termo.isBlank()) {
             String t = "%" + termo.trim().toLowerCase() + "%";
             spec = spec.and((root, query, cb) -> cb.or(cb.like(cb.lower(root.get("nome")), t),
@@ -198,7 +205,8 @@ public class EquipeEventoService {
 
     private void preencher(EquipeEvento m, EquipeEventoRequestDTO dto) {
         Long eventoId = m.getEvento().getId();
-        Pessoa pessoa = pessoaRepository.findById(dto.pessoaId())
+        Pessoa pessoa = pessoaRepository
+                .findByIdAndEmpresaId(dto.pessoaId(), empresaDaUnidade.id(m.getEvento().getUnidade().getId()))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Pessoa", dto.pessoaId()));
         if (!pessoa.isAtivo()) {
             throw new NegocioException("PESSOA_INATIVA", "O cadastro desta pessoa está inativo.");

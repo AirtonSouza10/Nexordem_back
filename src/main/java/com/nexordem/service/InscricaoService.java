@@ -20,6 +20,7 @@ import com.nexordem.dto.PessoaResponseDTO;
 import com.nexordem.dto.UnidadePublicaDTO;
 import com.nexordem.dto.VinculoResponseDTO;
 import com.nexordem.entidade.Comissao;
+import com.nexordem.entidade.Empresa;
 import com.nexordem.entidade.Pessoa;
 import com.nexordem.entidade.Unidade;
 import com.nexordem.entidade.VinculoComissao;
@@ -104,7 +105,7 @@ public class InscricaoService {
             throw new NegocioException("COMISSAO_INVALIDA", "Selecione comissões ativas da unidade escolhida.");
         }
 
-        Pessoa pessoa = localizarOuCriar(dto, tipoInformado, cpf, oab, oabUf);
+        Pessoa pessoa = localizarOuCriar(unidade.getEmpresa(), dto, tipoInformado, cpf, oab, oabUf);
         Cargo cargo = pessoa.getTipo().getCargoPadrao();
         RegrasCargo.validar(pessoa, cargo);
 
@@ -133,9 +134,11 @@ public class InscricaoService {
         return InscricaoRecebidaDTO.PADRAO;
     }
 
-    private Pessoa localizarOuCriar(InscricaoPublicaDTO dto, TipoPessoa tipo, String cpf, String oab, String oabUf) {
-        Optional<Pessoa> porCpf = pessoaRepository.findByCpf(cpf);
-        Optional<Pessoa> porOab = oab == null ? Optional.empty() : pessoaRepository.findByOabNumeroAndOabUf(oab, oabUf);
+    private Pessoa localizarOuCriar(Empresa empresa, InscricaoPublicaDTO dto, TipoPessoa tipo, String cpf, String oab,
+            String oabUf) {
+        Optional<Pessoa> porCpf = pessoaRepository.findByEmpresaIdAndCpf(empresa.getId(), cpf);
+        Optional<Pessoa> porOab = oab == null ? Optional.empty()
+                : pessoaRepository.findByEmpresaIdAndOabNumeroAndOabUf(empresa.getId(), oab, oabUf);
         boolean conflito = porCpf.isPresent() && porOab.isPresent() && !porCpf.get().getId().equals(porOab.get().getId())
                 || porCpf.isEmpty() && porOab.isPresent() && porOab.get().getCpf() != null;
         if (conflito) {
@@ -150,6 +153,7 @@ public class InscricaoService {
         Pessoa pessoa = porCpf.or(() -> porOab).orElse(null);
         if (pessoa == null) {
             pessoa = new Pessoa();
+            pessoa.setEmpresa(empresa);
             pessoa.setNomeCompleto(dto.nomeCompleto().trim().replaceAll("\\s+", " "));
             pessoa.setCpf(cpf);
             pessoa.setOabNumero(tipo.exigeOab() || Boolean.TRUE.equals(dto.licenciadoOab()) ? oab : null);

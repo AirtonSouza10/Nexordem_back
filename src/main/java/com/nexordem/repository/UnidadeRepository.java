@@ -17,9 +17,16 @@ public interface UnidadeRepository extends JpaRepository<Unidade, Long>, JpaSpec
     @Query("select u.id from Unidade u where u.unidadePai.id in :paisIds")
     Set<Long> findIdsFilhas(@Param("paisIds") Collection<Long> paisIds);
 
-    boolean existsByNomeIgnoreCaseAndTipo(String nome, TipoUnidade tipo);
+    @Query("select u.empresa.id from Unidade u where u.id = :unidadeId")
+    Long findEmpresaId(@Param("unidadeId") Long unidadeId);
 
-    boolean existsByNomeIgnoreCaseAndTipoAndIdNot(String nome, TipoUnidade tipo, Long id);
+    /** Ids de todas as unidades de uma empresa. */
+    @Query("select u.id from Unidade u where u.empresa.id = :empresaId")
+    Set<Long> findIdsDaEmpresa(@Param("empresaId") Long empresaId);
+
+    boolean existsByEmpresaIdAndNomeIgnoreCaseAndTipo(Long empresaId, String nome, TipoUnidade tipo);
+
+    boolean existsByEmpresaIdAndNomeIgnoreCaseAndTipoAndIdNot(Long empresaId, String nome, TipoUnidade tipo, Long id);
 
     java.util.List<com.nexordem.entidade.Unidade> findByAtivoTrueOrderByTipoAscNomeAsc();
 }
