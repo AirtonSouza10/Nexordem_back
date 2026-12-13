@@ -39,6 +39,7 @@ import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.repository.VinculoComissaoRepository;
 import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.utils.CpfUtils;
+import com.nexordem.utils.TextoUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -235,7 +236,7 @@ public class InscricaoService {
         }
         if (termo != null && !termo.isBlank()) {
             String t = "%" + termo.trim().toLowerCase() + "%";
-            String digitos = termo.replaceAll("\\D", "");
+            String digitos = TextoUtils.digitosDeDocumento(termo);
             spec = spec.and((root, query, cb) -> {
                 var pessoa = root.get("pessoa");
                 var porNome = cb.like(cb.lower(pessoa.get("nomeCompleto")), t);

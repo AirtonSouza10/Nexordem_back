@@ -53,6 +53,7 @@ import com.nexordem.repository.UsuarioRepository;
 import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.security.EventoAcessoService;
 import com.nexordem.utils.CpfUtils;
+import com.nexordem.utils.TextoUtils;
 
 import jakarta.persistence.criteria.Join;
 import lombok.RequiredArgsConstructor;
@@ -434,7 +435,7 @@ public class InscricaoEventoService {
         }
         if (f.termo() != null && !f.termo().isBlank()) {
             String termo = f.termo().trim();
-            String digitos = termo.replaceAll("\\D", "");
+            String digitos = TextoUtils.digitosDeDocumento(termo);
             String nome = "%" + termo.toLowerCase() + "%";
             spec = spec.and((root, q, cb) -> {
                 Join<InscricaoEvento, Pessoa> p = root.join("pessoa");

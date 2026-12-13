@@ -28,6 +28,7 @@ import com.nexordem.repository.PessoaRepository;
 import com.nexordem.repository.VinculoComissaoRepository;
 import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.utils.CpfUtils;
+import com.nexordem.utils.TextoUtils;
 
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
@@ -57,10 +58,10 @@ public class PessoaService {
         Specification<Pessoa> spec = (root, query, cb) -> cb.equal(root.get("empresa").get("id"), empresaId);
         if (termo != null && !termo.isBlank()) {
             String t = termo.trim().toLowerCase();
-            String digitos = CpfUtils.normalizar(t);
+            String digitos = TextoUtils.digitosDeDocumento(t);
             spec = spec.and((root, query, cb) -> {
                 var porNome = cb.like(cb.lower(root.get("nomeCompleto")), "%" + t + "%");
-                if (digitos == null) {
+                if (digitos.isEmpty()) {
                     return porNome;
                 }
                 return cb.or(porNome, cb.like(root.get("cpf"), "%" + digitos + "%"),
