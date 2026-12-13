@@ -54,6 +54,8 @@ Para gerar o jar: `./mvnw clean package` e depois `java -jar target/nexordem-bac
 | `JWT_ACCESS_MINUTOS`, `JWT_REFRESH_HORAS` | validade dos tokens | 15 min, 168 h |
 | `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | administrador da OAB/DF (SUPER_ADMIN) criado na primeira execução | `ADMIN_SENHA` obrigatória |
 | `MASTER_EMAIL`, `MASTER_SENHA`, `MASTER_NOME` | administrador master do hub (dono da plataforma), criado na subida se ainda não existir; sem e-mail ou senha, nada é criado. Senha com pelo menos 8 caracteres | vazio |
+| `HUB_CONTATO_EMAIL` | e-mail que recebe os pedidos do "Fale conosco" da página pública; vazio = só grava no banco | vazio |
+| `HUB_CONTATO_LIMITE`, `HUB_CONTATO_JANELA_MINUTOS` | limite de envios do "Fale conosco" por IP | 5 a cada 60 min |
 | `CORS_ORIGENS` | origens do frontend, separadas por vírgula | `http://localhost:4200` |
 | `INSCRICAO_LIMITE`, `INSCRICAO_JANELA_MINUTOS` | limite de envios do formulário público por IP | 5 a cada 10 min |
 | `SWAGGER_HABILITADO` | liga/desliga o Swagger (desligue em produção) | `true` |
