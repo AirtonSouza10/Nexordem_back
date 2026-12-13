@@ -1,16 +1,22 @@
 package com.nexordem.hub.master;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import com.nexordem.controller.RequestMappingConstants;
+import com.nexordem.dto.AuditoriaPlataformaDTO;
+import com.nexordem.enumerator.AcaoAuditoria;
+import com.nexordem.enumerator.PapelPlataforma;
 import com.nexordem.enumerator.SituacaoEmpresa;
+import com.nexordem.service.AuditoriaService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 public class MasterController {
 
     private final MasterService service;
+    private final AuditoriaService auditoria;
 
     @Operation(summary = "Empresas (busca por nome, identificador ou CNPJ)")
     @GetMapping("/empresas")
@@ -103,5 +110,22 @@ public class MasterController {
     @PutMapping("/sistemas/{id}")
     public MasterDTOs.Sistema atualizarSistema(@PathVariable Long id, @RequestBody @Valid MasterDTOs.SistemaRequest dto) {
         return service.atualizarSistema(id, dto);
+    }
+
+    @Operation(summary = "Auditoria das ações do master e dos administradores das empresas, mais recentes primeiro")
+    @GetMapping("/auditoria")
+    public Page<AuditoriaPlataformaDTO> auditoria(@RequestParam(required = false) PapelPlataforma autor,
+            @RequestParam(required = false) Long empresaId, @RequestParam(required = false) String entidade,
+            @RequestParam(required = false) AcaoAuditoria acao,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return auditoria.listarDosAdministradores(autor, empresaId, entidade, acao, de, ate, pageable);
+    }
+
+    @Operation(summary = "Nomes de entidades com registros (para o filtro da auditoria)")
+    @GetMapping("/auditoria/entidades")
+    public List<String> entidadesAuditadas() {
+        return auditoria.todasAsEntidades();
     }
 }

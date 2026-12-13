@@ -8,6 +8,10 @@ campanhas, certificados em PDF com validação pública, painel e relatórios do
 (detalhes em [docs/eventos.md](docs/eventos.md)) e o **módulo de mailing**: contatos, campanhas com editor
 visual, rastreamento e LGPD (instalação, SPF/DKIM/DMARC e entregabilidade em [docs/mailing.md](docs/mailing.md)).
 
+A plataforma funciona como um **hub de sistemas**: várias empresas, cada uma com os sistemas liberados pelo
+administrador master e usuários com perfil por sistema. O modelo e o passo a passo para plugar um sistema novo
+estão em [docs/hub-sistemas.md](docs/hub-sistemas.md).
+
 O frontend Angular está em [Nexordem_front](https://github.com/AirtonSouza10/Nexordem_front).
 
 ## Stack

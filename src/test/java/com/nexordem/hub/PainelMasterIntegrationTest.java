@@ -133,6 +133,23 @@ class PainelMasterIntegrationTest {
         ler("/api/v1/auditoria?entidade=EmpresaSistema", novo).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", not(empty())));
 
+        // o que o administrador faz na empresa entra na auditoria do painel master, com o papel e a empresa
+        enviar(post("/api/v1/unidades"), novo, """
+                {"nome":"Sede do instituto","tipo":"SEDE","cidade":"Recife","uf":"PE"}""")
+                .andExpect(status().isCreated());
+        ler("/api/v1/master/auditoria?empresaId=" + empresa + "&autor=ADMIN_EMPRESA", master)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].entidade", is("Unidade")))
+                .andExpect(jsonPath("$.content[0].usuarioPapel", is("ADMIN_EMPRESA")))
+                .andExpect(jsonPath("$.content[0].empresaNome", is("Instituto Teste")));
+        ler("/api/v1/master/auditoria?empresaId=" + empresa + "&autor=ADMIN_MASTER&entidade=EmpresaSistema", master)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content", hasSize(3)))
+                .andExpect(jsonPath("$.content[0].usuarioNome", is("Master do painel")));
+        // usuarios comuns ficam de fora da consulta do master
+        ler("/api/v1/master/auditoria?autor=MEMBRO", master).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.codigo", is("AUTOR_INVALIDO")));
+        ler("/api/v1/master/auditoria", novo).andExpect(status().isForbidden());
+
         enviar(patch("/api/v1/master/empresas/" + empresa + "/administradores/" + admin + "/status"), master,
                 "{\"ativo\":false}").andExpect(status().isOk()).andExpect(jsonPath("$.ativo", is(false)));
         login(email, "SenhaNova#Admin2").andExpect(status().isUnauthorized());
