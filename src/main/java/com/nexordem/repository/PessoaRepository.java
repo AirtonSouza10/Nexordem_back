@@ -9,7 +9,9 @@ import com.nexordem.entidade.Pessoa;
 
 public interface PessoaRepository extends JpaRepository<Pessoa, Long>, JpaSpecificationExecutor<Pessoa> {
 
-    Optional<Pessoa> findByCpf(String cpf);
+    Optional<Pessoa> findByEmpresaIdAndCpf(Long empresaId, String cpf);
 
-    Optional<Pessoa> findByOabNumeroAndOabUf(String oabNumero, String oabUf);
+    Optional<Pessoa> findByEmpresaIdAndOabNumeroAndOabUf(Long empresaId, String oabNumero, String oabUf);
+
+    Optional<Pessoa> findByIdAndEmpresaId(Long id, Long empresaId);
 }

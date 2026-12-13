@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.dto.DadosParticipanteDTO;
 import com.nexordem.dto.InscricaoLoteComissaoDTO;
 import com.nexordem.dto.PerguntaFormularioDTO;
@@ -55,6 +56,7 @@ public class InscricaoPlanilhaService {
     public static final int MAX_LINHAS = 2000;
 
     private final InscricaoEventoService inscricoes;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final InscricaoEventoRepository repository;
     private final EventoService eventoService;
     private final EventoAcessoService acesso;
@@ -129,7 +131,8 @@ public class InscricaoPlanilhaService {
                     throw new NegocioException("EMAIL_OBRIGATORIO", "Informe o e-mail.");
                 }
                 Evento travado = inscricoes.travarParaEquipe(eventoId);
-                Pessoa p = participantes.localizarOuCriar(new DadosParticipanteDTO(l.getOrDefault("nome", ""),
+                Pessoa p = participantes.localizarOuCriar(
+                        empresaDaUnidade.referencia(travado.getUnidade().getId()), new DadosParticipanteDTO(l.getOrDefault("nome", ""),
                         l.getOrDefault("cpf", ""), l.get("email"), l.get("telefone"), l.get("oab"), l.get("uf")), cat);
                 inscricoes.inscrever(travado, new InscricaoEventoService.Pedido(p, cat, null, null, null,
                         OrigemInscricao.IMPORTACAO, false, false));

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.dto.ConsultaInscricaoDTO;
 import com.nexordem.dto.EventoPublicoDTO;
 import com.nexordem.dto.EventoPublicoResumoDTO;
@@ -56,6 +57,7 @@ public class InscricaoPublicaEventoService {
             StatusEvento.INSCRICOES_ENCERRADAS, StatusEvento.EM_ANDAMENTO);
 
     private final EventoRepository eventoRepository;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final SessaoEventoRepository sessaoRepository;
     private final EquipeEventoRepository equipeRepository;
     private final LoteIngressoRepository loteRepository;
@@ -171,7 +173,7 @@ public class InscricaoPublicaEventoService {
         }
         CategoriaParticipante categoria = categorias.ativa(dto.categoriaId());
         String respostas = perguntas.validarRespostas(e.getId(), dto.respostas());
-        Pessoa pessoa = participantes.localizarOuCriar(dto.participante(), categoria);
+        Pessoa pessoa = participantes.localizarOuCriar(empresaDaUnidade.referencia(e.getUnidade().getId()), dto.participante(), categoria);
         Arquivo arquivo = comprovante == null || comprovante.isEmpty() ? null
                 : arquivos.receber(comprovante, TipoUpload.IMAGEM_OU_PDF, false);
         InscricaoEvento i = inscricoes.inscrever(e, new InscricaoEventoService.Pedido(pessoa, categoria, dto.cupom(),

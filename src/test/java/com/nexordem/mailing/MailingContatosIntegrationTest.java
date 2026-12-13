@@ -293,7 +293,7 @@ class MailingContatosIntegrationTest {
 
     private Long pessoa(String nome, String email, Long comissao) {
         Long id = jdbc.queryForObject("""
-                insert into pessoa (nome_completo, oab_numero, email, tipo) values (?, ?, ?, 'ADVOGADO') returning id""",
+                insert into pessoa (nome_completo, oab_numero, email, tipo, empresa_id) values (?, ?, ?, 'ADVOGADO', 1) returning id""",
                 Long.class, nome, String.valueOf(Math.abs(UUID.randomUUID().getMostSignificantBits()) % 10_000_000),
                 email);
         jdbc.update("""

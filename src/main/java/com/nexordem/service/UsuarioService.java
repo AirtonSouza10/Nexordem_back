@@ -17,6 +17,7 @@ import com.nexordem.entidade.Unidade;
 import com.nexordem.entidade.Usuario;
 import com.nexordem.enumerator.AcaoAuditoria;
 import com.nexordem.enumerator.Perfil;
+import com.nexordem.exceptions.AcessoNegadoException;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.mapper.UsuarioMapper;
@@ -43,8 +44,9 @@ public class UsuarioService {
     @Transactional(readOnly = true)
     public Page<UsuarioResponseDTO> listar(String termo, Perfil perfil, Boolean ativo, Long unidadeId,
             Pageable pageable) {
-        // o administrador master e da plataforma: nao aparece no cadastro de usuarios das empresas
-        Specification<Usuario> spec = (root, query, cb) -> cb.notEqual(root.get("perfil"), Perfil.ADMIN_MASTER);
+        // so os usuarios da empresa de quem consulta (o master, sem empresa, nunca aparece)
+        Long empresaId = empresaDoLogado();
+        Specification<Usuario> spec = (root, query, cb) -> cb.equal(root.get("empresa").get("id"), empresaId);
         if (termo != null && !termo.isBlank()) {
             String t = "%" + termo.trim().toLowerCase() + "%";
             spec = spec.and((root, query, cb) -> cb.or(cb.like(cb.lower(root.get("nome")), t),
@@ -139,8 +141,18 @@ public class UsuarioService {
     // ------------------------------------------------------------------
 
     private Usuario carregar(Long id) {
+        Long empresaId = empresaDoLogado();
         return usuarioRepository.findById(id).filter(u -> u.getPerfil() != Perfil.ADMIN_MASTER)
+                .filter(u -> u.getEmpresa() != null && u.getEmpresa().getId().equals(empresaId))
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário", id));
+    }
+
+    private static Long empresaDoLogado() {
+        var empresa = UsuarioLogadoUtil.getUsuarioLogado().getEmpresa();
+        if (empresa == null) {
+            throw new AcessoNegadoException("Somente usuários de uma empresa gerenciam usuários.");
+        }
+        return empresa.getId();
     }
 
     /** O administrador master so e criado pela configuracao da plataforma, nunca por este cadastro. */
@@ -170,6 +182,10 @@ public class UsuarioService {
         }
         List<Unidade> unidades = unidadeRepository.findAllById(ids);
         if (unidades.size() != ids.size()) {
+            throw new NegocioException("UNIDADE_INEXISTENTE", "Uma ou mais unidades informadas não existem.");
+        }
+        Long empresaId = empresaDoLogado();
+        if (unidades.stream().anyMatch(u -> !u.getEmpresa().getId().equals(empresaId))) {
             throw new NegocioException("UNIDADE_INEXISTENTE", "Uma ou mais unidades informadas não existem.");
         }
         if (unidades.stream().anyMatch(u -> !u.isAtivo())) {
