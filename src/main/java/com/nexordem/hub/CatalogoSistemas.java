@@ -13,10 +13,13 @@ import com.nexordem.enumerator.Perfil;
  */
 public final class CatalogoSistemas {
 
-    /** Rotas comuns do hub: valem para qualquer usuario logado, fora do controle por sistema. */
-    private static final List<String> COMUNS = List.of("/api/v1/auth/", "/api/v1/usuarios/me/", "/api/v1/hub/",
+    /**
+     * Rotas comuns do hub: valem para qualquer usuario logado, fora do controle por sistema. Os usuarios da empresa
+     * ficam aqui porque o administrador da empresa os gerencia para todos os sistemas (o endpoint exige o papel).
+     */
+    private static final List<String> COMUNS = List.of("/api/v1/auth/", "/api/v1/usuarios/", "/api/v1/hub/",
             "/api/v1/master/", "/api/v1/publico/");
-    private static final Set<String> COMUNS_EXATAS = Set.of("/api/v1/auth", "/api/v1/usuarios/me", "/api/v1/hub",
+    private static final Set<String> COMUNS_EXATAS = Set.of("/api/v1/auth", "/api/v1/usuarios", "/api/v1/hub",
             "/api/v1/master", "/api/v1/publico");
 
     /** Um sistema: codigo, prefixos de API e perfis aceitos (alem do administrador da empresa). */

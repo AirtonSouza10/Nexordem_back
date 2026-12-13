@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
+import com.nexordem.dto.SistemaDisponivelDTO;
 import com.nexordem.dto.StatusRequestDTO;
 import com.nexordem.dto.UsuarioRequestDTO;
 import com.nexordem.dto.UsuarioResponseDTO;
@@ -30,7 +33,7 @@ import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequestMapping(RequestMappingConstants.USUARIOS)
-@Tag(name = "Usuários (gestores)")
+@Tag(name = "Usuários da empresa")
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 @RequiredArgsConstructor
 public class UsuarioController {
@@ -47,20 +50,26 @@ public class UsuarioController {
         return usuarioService.listar(termo, perfil, ativo, unidadeId, pageable);
     }
 
+    @Operation(summary = "Sistemas liberados para a empresa e os perfis de cada um")
+    @GetMapping("/sistemas-disponiveis")
+    public List<SistemaDisponivelDTO> sistemasDisponiveis() {
+        return usuarioService.sistemasDisponiveis();
+    }
+
     @Operation(summary = "Detalhe do usuário")
     @GetMapping("/{id}")
     public UsuarioResponseDTO buscar(@PathVariable Long id) {
         return usuarioService.buscar(id);
     }
 
-    @Operation(summary = "Cria usuário e vincula às unidades")
+    @Operation(summary = "Cria usuário com unidades e acesso aos sistemas")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioResponseDTO criar(@RequestBody @Valid UsuarioRequestDTO dto) {
         return usuarioService.criar(dto);
     }
 
-    @Operation(summary = "Atualiza usuário (senha opcional) e vínculos com unidades")
+    @Operation(summary = "Atualiza usuário (senha opcional), unidades e acesso aos sistemas")
     @PutMapping("/{id}")
     public UsuarioResponseDTO atualizar(@PathVariable Long id, @RequestBody @Valid UsuarioRequestDTO dto) {
         return usuarioService.atualizar(id, dto);
