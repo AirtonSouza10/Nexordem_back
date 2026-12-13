@@ -34,6 +34,7 @@ import com.nexordem.repository.SistemaRepository;
 import com.nexordem.repository.UnidadeRepository;
 import com.nexordem.repository.UsuarioRepository;
 import com.nexordem.service.AuditoriaService;
+import com.nexordem.utils.TextoUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -62,7 +63,7 @@ public class MasterService {
         Specification<Empresa> spec = (r, q, cb) -> cb.conjunction();
         if (busca != null && !busca.isBlank()) {
             String termo = "%" + busca.trim().toLowerCase() + "%";
-            String digitos = busca.replaceAll("\\D", "");
+            String digitos = TextoUtils.digitosDeDocumento(busca);
             spec = spec.and((r, q, cb) -> cb.or(
                     cb.like(cb.lower(r.get("nome")), termo),
                     cb.like(cb.lower(r.get("nomeExibicao")), termo),
