@@ -37,6 +37,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
+import com.nexordem.EmpresasTeste;
 import com.nexordem.TestcontainersConfiguration;
 import com.nexordem.entidade.Empresa;
 import com.nexordem.entidade.Unidade;
@@ -75,6 +76,8 @@ class IsolamentoCadastrosIntegrationTest {
     @Autowired
     private CadastrosPadraoEmpresa cadastrosPadrao;
     @Autowired
+    private com.nexordem.repository.EmpresaSistemaRepository liberacoes;
+    @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     private Unidade sedeB;
@@ -89,6 +92,7 @@ class IsolamentoCadastrosIntegrationTest {
             return empresas.save(e);
         });
         cadastrosPadrao.criar(b.getId());
+        EmpresasTeste.liberarSistemaAtual(liberacoes, b);
         sedeB = unidades.findAll().stream().filter(u -> u.getEmpresa().getId().equals(b.getId())).findFirst()
                 .orElseGet(() -> {
                     Unidade u = new Unidade();
