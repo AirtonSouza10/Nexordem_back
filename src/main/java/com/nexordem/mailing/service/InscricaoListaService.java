@@ -55,6 +55,7 @@ public class InscricaoListaService {
     static final int MINUTOS_ENTRE_PEDIDOS = 10;
     static final int DIAS_VALIDADE = 7;
 
+    private final com.nexordem.hub.EmpresaDaUnidade empresaDaUnidade;
     private final FormularioMailingRepository formularios;
     private final InscricaoPendenteMailingRepository pendentes;
     private final CategoriaContatoRepository categorias;
@@ -172,6 +173,7 @@ public class InscricaoListaService {
             }
             Contato c = registrarContato(p, categoria);
             p.setConfirmadoEm(LocalDateTime.now());
+            com.nexordem.hub.EmpresaDaAcaoPublica.marcar(empresaDaUnidade.id(p.getUnidadeId()));
             auditoria.registrarComo(null, ENTIDADE, p.getUnidadeId(), AcaoAuditoria.APROVACAO, null,
                     Map.of("acao", "inscricao-confirmada", "contatoId", c.getId(), "email", p.getEmail(),
                             "ip", p.getIp() == null ? "" : p.getIp()));

@@ -1,5 +1,6 @@
 package com.nexordem.service;
 
+import com.nexordem.hub.EmpresaDaUnidade;
 import com.nexordem.dto.ConteudoModeloCampanhaDTO;
 import com.nexordem.dto.ModeloEmailEventoDTO;
 import com.nexordem.mailing.service.EditorEmailService;
@@ -96,6 +97,7 @@ public class CampanhaEmailService {
     static final String REPETIDO = "E-mail repetido (já recebe por outra pessoa)";
 
     private final EnvioEmailRepository repository;
+    private final EmpresaDaUnidade empresaDaUnidade;
     private final EmailMensagemRepository mensagens;
     private final InscricaoEventoRepository inscricoes;
     private final EquipeEventoRepository equipes;
@@ -132,8 +134,10 @@ public class CampanhaEmailService {
             EscopoUnidadeService escopo, CertificadoService certificados, ContextoEmail contexto,
             ContextoCertificado contextoCertificado, TemplateEmail template, FilaEmailService fila,
             DescadastroService descadastro, ArquivoService arquivos, AuditoriaService auditoria, ObjectMapper json,
-            PlatformTransactionManager transacoes, com.nexordem.variaveis.VariavelRegistry variaveis) {
+            PlatformTransactionManager transacoes, com.nexordem.variaveis.VariavelRegistry variaveis,
+            EmpresaDaUnidade empresaDaUnidade) {
         this.repository = repository;
+        this.empresaDaUnidade = empresaDaUnidade;
         this.mensagens = mensagens;
         this.inscricoes = inscricoes;
         this.equipes = equipes;
@@ -486,7 +490,7 @@ public class CampanhaEmailService {
             alvos.putIfAbsent(q.getPessoa().getId(), new Alvo(null, q, q.getPessoa(), cert, origem, null));
         }
 
-        Set<String> bloqueados = descadastro.descadastrados(alvos.values().stream()
+        Set<String> bloqueados = descadastro.descadastrados(empresaDaUnidade.id(e.getUnidade().getId()), alvos.values().stream()
                 .map(a -> a.pessoa().getEmail()).filter(x -> x != null && !x.isBlank()).toList());
         Set<String> usados = new HashSet<>();
         List<Alvo> r = new ArrayList<>();

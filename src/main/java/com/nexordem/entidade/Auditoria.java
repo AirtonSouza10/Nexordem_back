@@ -33,6 +33,10 @@ public class Auditoria {
     @Column(name = "usuario_id")
     private Long usuarioId;
 
+    /** Empresa do usuario que fez a acao; nula nas acoes do administrador master (plataforma). */
+    @Column(name = "empresa_id")
+    private Long empresaId;
+
     @Column(nullable = false, length = 60)
     private String entidade;
 

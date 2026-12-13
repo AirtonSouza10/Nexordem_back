@@ -34,6 +34,11 @@ public class MailingAcessoService {
         return usuario().getId();
     }
 
+    /** Empresa do usuario logado (recusa quem nao pertence a uma empresa). */
+    public Long empresaId() {
+        return escopo.exigirEmpresaId();
+    }
+
     public boolean isSuperAdmin() {
         return escopo.isSuperAdmin();
     }

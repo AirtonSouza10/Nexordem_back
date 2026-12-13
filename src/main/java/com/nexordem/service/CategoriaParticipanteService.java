@@ -12,11 +12,12 @@ import com.nexordem.enumerator.AcaoAuditoria;
 import com.nexordem.exceptions.NegocioException;
 import com.nexordem.exceptions.RecursoNaoEncontradoException;
 import com.nexordem.repository.CategoriaParticipanteRepository;
+import com.nexordem.security.EscopoUnidadeService;
 import com.nexordem.utils.TextoUtils;
 
 import lombok.RequiredArgsConstructor;
 
-/** Categorias de participante dos eventos (cadastro global, mantido pelo SUPER_ADMIN). */
+/** Categorias de participante dos eventos (cadastro de cada empresa, mantido pelo administrador dela). */
 @Service
 @RequiredArgsConstructor
 public class CategoriaParticipanteService {
@@ -25,27 +26,36 @@ public class CategoriaParticipanteService {
 
     private final CategoriaParticipanteRepository repository;
     private final AuditoriaService auditoria;
+    private final EscopoUnidadeService escopo;
 
     @Transactional(readOnly = true)
     public List<CategoriaParticipanteDTO> listar(Boolean ativo) {
+        return listar(escopo.exigirEmpresaId(), ativo);
+    }
+
+    /** Categorias de uma empresa (usado tambem nas telas publicas do evento). */
+    @Transactional(readOnly = true)
+    public List<CategoriaParticipanteDTO> listar(Long empresaId, Boolean ativo) {
         List<CategoriaParticipante> lista = Boolean.TRUE.equals(ativo)
-                ? repository.findByAtivoTrueOrderByOrdemAscNomeAsc()
-                : repository.findAllByOrderByOrdemAscNomeAsc();
+                ? repository.findByEmpresaIdAndAtivoTrueOrderByOrdemAscNomeAsc(empresaId)
+                : repository.findByEmpresaIdOrderByOrdemAscNomeAsc(empresaId);
         return lista.stream().filter(c -> ativo == null || c.isAtivo() == ativo).map(CategoriaParticipanteService::toDTO)
                 .toList();
     }
 
     @Transactional
     public CategoriaParticipanteDTO criar(CategoriaParticipanteRequestDTO dto) {
+        Long empresaId = escopo.exigirEmpresaId();
         String nome = nome(dto.nome());
-        if (repository.existsByNomeIgnoreCase(nome)) {
+        if (repository.existsByEmpresaIdAndNomeIgnoreCase(empresaId, nome)) {
             throw new NegocioException("CATEGORIA_DUPLICADA", "Já existe uma categoria com este nome.");
         }
-        String codigo = dto.codigo() == null || dto.codigo().isBlank() ? gerarCodigo(nome) : dto.codigo();
-        if (repository.existsByCodigo(codigo)) {
+        String codigo = dto.codigo() == null || dto.codigo().isBlank() ? gerarCodigo(empresaId, nome) : dto.codigo();
+        if (repository.existsByEmpresaIdAndCodigo(empresaId, codigo)) {
             throw new NegocioException("CATEGORIA_DUPLICADA", "Já existe uma categoria com este código.");
         }
         CategoriaParticipante c = new CategoriaParticipante();
+        c.setEmpresaId(empresaId);
         c.setCodigo(codigo);
         preencher(c, dto, nome);
         repository.saveAndFlush(c);
@@ -56,9 +66,9 @@ public class CategoriaParticipanteService {
 
     @Transactional
     public CategoriaParticipanteDTO atualizar(Long id, CategoriaParticipanteRequestDTO dto) {
-        CategoriaParticipante c = carregar(id);
+        CategoriaParticipante c = carregar(escopo.exigirEmpresaId(), id);
         String nome = nome(dto.nome());
-        if (repository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
+        if (repository.existsByEmpresaIdAndNomeIgnoreCaseAndIdNot(c.getEmpresaId(), nome, id)) {
             throw new NegocioException("CATEGORIA_DUPLICADA", "Já existe uma categoria com este nome.");
         }
         CategoriaParticipanteDTO antes = toDTO(c);
@@ -71,7 +81,7 @@ public class CategoriaParticipanteService {
 
     @Transactional
     public CategoriaParticipanteDTO alterarStatus(Long id, boolean ativo) {
-        CategoriaParticipante c = carregar(id);
+        CategoriaParticipante c = carregar(escopo.exigirEmpresaId(), id);
         CategoriaParticipanteDTO antes = toDTO(c);
         c.setAtivo(ativo);
         repository.saveAndFlush(c);
@@ -80,13 +90,14 @@ public class CategoriaParticipanteService {
         return depois;
     }
 
-    public CategoriaParticipante carregar(Long id) {
-        return repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Categoria", id));
+    /** Categoria da empresa informada; a de outra empresa e tratada como inexistente. */
+    public CategoriaParticipante carregar(Long empresaId, Long id) {
+        return repository.findByIdAndEmpresaId(id, empresaId).orElseThrow(() -> new RecursoNaoEncontradoException("Categoria", id));
     }
 
     /** Categoria escolhida numa inscricao ou regra: precisa estar ativa. */
-    public CategoriaParticipante ativa(Long id) {
-        CategoriaParticipante c = carregar(id);
+    public CategoriaParticipante ativa(Long empresaId, Long id) {
+        CategoriaParticipante c = carregar(empresaId, id);
         if (!c.isAtivo()) {
             throw new NegocioException("CATEGORIA_INATIVA", "A categoria \"" + c.getNome() + "\" está inativa.");
         }
@@ -108,12 +119,12 @@ public class CategoriaParticipanteService {
         return nome.trim().replaceAll("\\s+", " ");
     }
 
-    private String gerarCodigo(String nome) {
+    private String gerarCodigo(Long empresaId, String nome) {
         String base = TextoUtils.normalizar(nome).toUpperCase().replaceAll("[^A-Z0-9]+", "_").replaceAll("^_|_$", "");
         base = base.isEmpty() || !Character.isLetter(base.charAt(0)) ? "CAT_" + base : base;
         base = base.substring(0, Math.min(base.length(), 26));
         String codigo = base;
-        for (int i = 2; repository.existsByCodigo(codigo); i++) {
+        for (int i = 2; repository.existsByEmpresaIdAndCodigo(empresaId, codigo); i++) {
             codigo = base + "_" + i;
         }
         return codigo;

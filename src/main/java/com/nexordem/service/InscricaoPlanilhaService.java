@@ -81,7 +81,8 @@ public class InscricaoPlanilhaService {
                 .filter(c -> c.getUnidade().getId().equals(evento.getUnidade().getId()))
                 .orElseThrow(() -> new NegocioException("COMISSAO_INVALIDA",
                         "Escolha uma comissão da mesma unidade do evento."));
-        CategoriaParticipante categoria = categoriaService.ativa(dto.categoriaId());
+        CategoriaParticipante categoria = categoriaService.ativa(empresaDaUnidade.id(evento.getUnidade().getId()),
+                dto.categoriaId());
         List<Pessoa> pessoas = vinculoRepository.findPessoasAprovadasDaComissao(comissao.getId());
         Contador c = new Contador();
         for (Pessoa p : pessoas) {
@@ -106,9 +107,11 @@ public class InscricaoPlanilhaService {
         if (arquivo == null || arquivo.isEmpty()) {
             throw new NegocioException("ARQUIVO_VAZIO", "Envie a planilha.");
         }
-        CategoriaParticipante padrao = categoriaPadraoId == null ? null : categoriaService.ativa(categoriaPadraoId);
+        Long empresaId = empresaDaUnidade.id(evento.getUnidade().getId());
+        CategoriaParticipante padrao = categoriaPadraoId == null ? null
+                : categoriaService.ativa(empresaId, categoriaPadraoId);
         Map<String, CategoriaParticipante> porNome = new HashMap<>();
-        for (CategoriaParticipante cat : categoriaRepository.findByAtivoTrueOrderByOrdemAscNomeAsc()) {
+        for (CategoriaParticipante cat : categoriaRepository.findByEmpresaIdAndAtivoTrueOrderByOrdemAscNomeAsc(empresaId)) {
             porNome.put(chave(cat.getCodigo()), cat);
             porNome.put(chave(cat.getNome()), cat);
         }

@@ -70,6 +70,8 @@ class IsolamentoEmpresasIntegrationTest {
     private UsuarioRepository usuarios;
     @Autowired
     private PasswordEncoder encoder;
+    @Autowired
+    private CadastrosPadraoEmpresa cadastrosPadrao;
 
     private Unidade sedeA;
     private Unidade sedeB;
@@ -95,6 +97,7 @@ class IsolamentoEmpresasIntegrationTest {
                     u.setUf("SP");
                     return unidades.save(u);
                 });
+        cadastrosPadrao.criar(b.getId());
         criarUsuario(ADMIN_B, b, Perfil.SUPER_ADMIN, Set.of());
         criarUsuario(GESTOR_B, b, Perfil.GESTOR, Set.of(sedeB));
     }

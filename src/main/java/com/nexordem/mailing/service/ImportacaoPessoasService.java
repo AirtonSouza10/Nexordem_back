@@ -69,7 +69,7 @@ public class ImportacaoPessoasService {
                 from evento e where e.unidade_id = :unidade order by e.data_inicio desc limit 200""", p,
                 (rs, i) -> new OpcoesImportarPessoasDTO.Evento(rs.getLong(1), rs.getString(2),
                         rs.getTimestamp(3).toLocalDateTime(), rs.getLong(4)));
-        var tipos = jdbc.query("select codigo, nome from tipo_pessoa where ativo order by ordem, nome", p,
+        var tipos = jdbc.query("select codigo, nome from tipo_pessoa where ativo and empresa_id = (select u.empresa_id from unidade u where u.id = :unidade) order by ordem, nome", p,
                 (rs, i) -> new OpcoesImportarPessoasDTO.Tipo(rs.getString(1), rs.getString(2)));
         return new OpcoesImportarPessoasDTO(comissoes, eventos, tipos);
     }

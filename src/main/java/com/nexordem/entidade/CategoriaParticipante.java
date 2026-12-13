@@ -15,7 +15,11 @@ import lombok.Setter;
 @NoArgsConstructor
 public class CategoriaParticipante extends EntidadeBase {
 
-    @Column(nullable = false, length = 30, unique = true)
+    /** Empresa dona do registro. */
+    @Column(name = "empresa_id", nullable = false, updatable = false)
+    private Long empresaId;
+
+    @Column(nullable = false, length = 30)
     private String codigo;
 
     @Column(nullable = false, length = 80)

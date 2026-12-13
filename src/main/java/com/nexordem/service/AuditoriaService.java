@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.nexordem.hub.EmpresaDaAcaoPublica;
 import com.nexordem.entidade.Auditoria;
 import com.nexordem.entidade.Usuario;
 import com.nexordem.enumerator.AcaoAuditoria;
@@ -50,6 +51,7 @@ public class AuditoriaService {
             Object depois) {
         Auditoria a = new Auditoria();
         a.setUsuarioId(usuarioId);
+        a.setEmpresaId(empresaDaAcao(usuarioId));
         a.setEntidade(entidade);
         a.setEntidadeId(entidadeId);
         a.setAcao(acao);
@@ -58,11 +60,12 @@ public class AuditoriaService {
         auditoriaRepository.save(a);
     }
 
-    /** Consulta (SUPER_ADMIN): mais recentes primeiro, com filtros opcionais. */
+    /** Consulta (administrador da empresa): so a auditoria da empresa dele, mais recentes primeiro. */
     @Transactional(readOnly = true)
     public Page<AuditoriaDTO> listar(String entidade, Long entidadeId, Long usuarioId, AcaoAuditoria acao,
             LocalDate de, LocalDate ate, Pageable pageable) {
-        Specification<Auditoria> spec = (root, query, cb) -> cb.conjunction();
+        Long empresaId = empresaDoLogado();
+        Specification<Auditoria> spec = (root, query, cb) -> cb.equal(root.get("empresaId"), empresaId);
         if (entidade != null && !entidade.isBlank()) {
             spec = spec.and((root, query, cb) -> cb.equal(root.get("entidade"), entidade.trim()));
         }
@@ -101,7 +104,35 @@ public class AuditoriaService {
 
     @Transactional(readOnly = true)
     public List<String> entidades() {
-        return auditoriaRepository.findEntidades();
+        return auditoriaRepository.findEntidades(empresaDoLogado());
+    }
+
+    /**
+     * Empresa do registro: a do usuario que fez a acao; sem usuario (formularios e links publicos), a empresa
+     * informada pelo fluxo publico. Nula nas acoes do administrador master.
+     */
+    private Long empresaDaAcao(Long usuarioId) {
+        try {
+            Usuario logado = UsuarioLogadoUtil.getUsuarioLogado();
+            if (usuarioId != null && usuarioId.equals(logado.getId())) {
+                return logado.getEmpresa() == null ? null : logado.getEmpresa().getId();
+            }
+        } catch (RuntimeException e) {
+            // sem usuario logado nesta thread
+        }
+        if (usuarioId != null) {
+            return usuarioRepository.findById(usuarioId).map(u -> u.getEmpresa() == null ? null : u.getEmpresa().getId())
+                    .orElse(EmpresaDaAcaoPublica.atual());
+        }
+        return EmpresaDaAcaoPublica.atual();
+    }
+
+    private static Long empresaDoLogado() {
+        Usuario u = UsuarioLogadoUtil.getUsuarioLogado();
+        if (u.getEmpresa() == null) {
+            throw new com.nexordem.exceptions.AcessoNegadoException("Somente usuários de uma empresa consultam a auditoria.");
+        }
+        return u.getEmpresa().getId();
     }
 
     private JsonNode arvore(String json) {

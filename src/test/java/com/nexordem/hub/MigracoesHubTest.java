@@ -115,9 +115,28 @@ class MigracoesHubTest {
                 assertThat(numero(st, "select count(*) from usuario_unidade")).isEqualTo(1);
                 assertThat(numero(st, "select count(*) from comissao")).isEqualTo(1);
                 assertThat(numero(st, "select count(*) from pessoa where empresa_id = 1")).isEqualTo(1);
+                // cadastros e modelos de antes do hub ficam com a OAB/DF (V34)
+                for (String tabela : new String[] { "tipo_pessoa", "categoria_participante", "modelo_email",
+                        "modelo_certificado", "regra_desconto", "logotipo", "email_descadastrado" }) {
+                    assertThat(numero(st, "select count(*) from " + tabela + " where empresa_id is distinct from 1"))
+                            .as(tabela).isZero();
+                }
+                assertThat(numero(st, "select count(*) from tipo_pessoa")).isEqualTo(3);
+                assertThat(numero(st, "select count(*) from categoria_participante")).isEqualTo(7);
+                // itens de fabrica continuam sem empresa (compartilhados)
+                assertThat(numero(st, "select count(*) from mailing_template where sistema and empresa_id is not null"))
+                        .isZero();
+                assertThat(numero(st, "select count(*) from certificado_template where fabrica and empresa_id is not null"))
+                        .isZero();
 
                 // CPF e OAB passam a ser unicos por empresa
                 st.execute("insert into empresa (nome, nome_exibicao, slug) values ('Empresa B', 'B', 'empresa-b')");
+                // a pessoa so pode usar um tipo da propria empresa (V34)
+                assertThatThrownBy(() -> st.execute("insert into pessoa (nome_completo, cpf, tipo, empresa_id) "
+                        + "values ('Sem tipo em B', '11144477735', 'ADVOGADO', 2)"))
+                        .hasMessageContaining("fk_pessoa_tipo");
+                st.execute("insert into tipo_pessoa (empresa_id, codigo, nome, cargo_padrao, permite_diretoria, sistema) "
+                        + "values (2, 'ADVOGADO', 'Advogado(a)', 'MEMBRO', true, true)");
                 st.execute("insert into pessoa (nome_completo, cpf, oab_numero, oab_uf, tipo, empresa_id) "
                         + "values ('Mesma pessoa em B', '52998224725', '12345', 'DF', 'ADVOGADO', 2)");
                 assertThatThrownBy(() -> st.execute("insert into pessoa (nome_completo, cpf, tipo, empresa_id) "
